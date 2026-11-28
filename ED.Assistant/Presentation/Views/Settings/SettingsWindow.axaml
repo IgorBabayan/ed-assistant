@@ -9,12 +9,13 @@
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
 		x:Class="ED.Assistant.Presentation.Views.Settings.SettingsWindow"
 		x:DataType="vm:SettingsViewModel"
-		WindowDecorations="None"
-		WindowStartupLocation="Manual"
-		TransparencyLevelHint="Transparent"
-		Background="Transparent"
-		SizeToContent="Manual"
+		Title="Settings"
+		WindowStartupLocation="CenterOwner"
+		Background="{DynamicResource CardBackgroundBrush}"
+		SizeToContent="WidthAndHeight"
 		CanResize="False"
+		CanMinimize="False"
+		CanMaximize="False"
 		ShowInTaskbar="False">
 	<Window.Styles>
 		<Style Selector="TabItem">
@@ -41,31 +42,13 @@
 		</Style>
 	</Window.Styles>
 
-	<Grid Background="Transparent">
-		<!-- Overlay background -->
-		<Border Background="{DynamicResource TransparentBackgroundBrush}" />
+	<Border Padding="20"
+			Width="600"
+			Height="460">
 
-		<!-- Dialog content -->
-		<Grid Background="Transparent">
-			<Border Background="{DynamicResource TransparentBackgroundBrush}" />
+				<Grid RowDefinitions="*,Auto" RowSpacing="{DynamicResource Spacing5}">
 
-			<Border Background="{DynamicResource CardBackgroundBrush}"
-					CornerRadius="12"
-					Padding="20"
-					Width="600"
-					Height="460"
-					HorizontalAlignment="Center"
-					VerticalAlignment="Center">
-
-				<Grid RowDefinitions="Auto,*,Auto" RowSpacing="{DynamicResource Spacing5}">
-
-					<TextBlock Grid.Row="0"
-							   Classes="primary"
-							   Text="Settings"
-							   FontSize="20"
-							   FontWeight="Bold" />
-
-					<TabControl Grid.Row="1" Padding="0">
+					<TabControl Grid.Row="0" Padding="0">
 
 						<!-- ============ General ============ -->
 						<TabItem Header="General">
@@ -234,7 +217,7 @@
 						</TabItem>
 					</TabControl>
 
-					<StackPanel Grid.Row="2"
+					<StackPanel Grid.Row="1"
 								Spacing="{DynamicResource Spacing5}"
 								Orientation="Horizontal"
 								HorizontalAlignment="Right">
@@ -248,7 +231,5 @@
 					</StackPanel>
 
 				</Grid>
-			</Border>
-		</Grid>
-	</Grid>
+	</Border>
 </Window>

@@ -7,36 +7,23 @@
 		mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
 		x:Class="ED.Assistant.Presentation.Views.Import.ImportFolderWindow"
 		x:DataType="vm:ImportFolderViewModel"
-		WindowDecorations="None"
-		WindowStartupLocation="Manual"
-		TransparencyLevelHint="Transparent"
-		Background="Transparent"
-		SizeToContent="Manual"
+		Title="Import bio-samples"
+		WindowStartupLocation="CenterOwner"
+		Background="{DynamicResource CardBackgroundBrush}"
+		SizeToContent="WidthAndHeight"
 		CanResize="False"
+		CanMinimize="False"
+		CanMaximize="False"
 		ShowInTaskbar="False">
 
 	<Window.KeyBindings>
 		<KeyBinding Gesture="Escape" Command="{Binding CancelCommand}"/>
 	</Window.KeyBindings>
 
-	<Grid Background="Transparent">
-		<!-- Overlay background -->
-		<Border Background="{DynamicResource TransparentBackgroundBrush}" />
-
-		<!-- Dialog content -->
-		<Border Background="{DynamicResource CardBackgroundBrush}"
-				CornerRadius="12"
-				Padding="20"
-				Width="600"
-				HorizontalAlignment="Center"
-				VerticalAlignment="Center">
+	<Border Padding="20"
+			Width="600">
 
 			<StackPanel Spacing="{DynamicResource Spacing5}">
-				<TextBlock Classes="primary"
-						   Text="Import bio-samples"
-						   FontSize="20"
-						   FontWeight="Bold" />
-
 				<TextBlock Text="Path to the folder with Journal.*.log files. Only samples that haven't been sold yet will appear in the Evaluator."
 						   Opacity="0.6"
 						   TextWrapping="Wrap"/>
@@ -78,6 +65,5 @@
 							Command="{Binding CancelCommand}"/>
 				</StackPanel>
 			</StackPanel>
-		</Border>
-	</Grid>
+	</Border>
 </Window>

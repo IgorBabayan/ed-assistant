@@ -32,10 +32,8 @@ internal class DialogService : IDialogService
             _ => throw new InvalidOperationException($"No dialog registered for {typeof(TViewModel).Name}")
         };
 
+        // Native OS window: sized to its content and centered on the owner by the XAML
         dialog.DataContext = viewModel;
-        dialog.Width = owner.Bounds.Width;
-        dialog.Height = owner.Bounds.Height;
-        dialog.Position = owner.Position;
         return await dialog.ShowDialog<TResult?>(owner);
     }
 }
