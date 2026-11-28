@@ -10,6 +10,7 @@ namespace ED.Assistant.Tests.Presentation;
 public sealed class NativeWindowDecorationsTests
 {
     private static readonly XNamespace Avalonia = "https://github.com/avaloniaui";
+    private static readonly XNamespace Xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
 
     private const string MainWindow = "Shell/MainWindow.axaml";
     private const string ElementRole = "WindowDecorationProperties.ElementRole";
@@ -83,10 +84,19 @@ public sealed class NativeWindowDecorationsTests
 
         Assert.Equal("True", (string?)window.Attribute("ExtendClientAreaToDecorationsHint"));
 
-        // Native minimize / maximize / close stay, the OS title text is replaced by our own bar
-        var parts = ((string?)window.Attribute("WindowDrawnDecorations.TitleBarDecorations") ?? "")
-            .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        Assert.Equal(new[] { "CloseButton", "MaximizeButton", "MinimizeButton" }, parts.Order());
+        // Native minimize / maximize / close stay (no WindowDecorations="None"),
+        // only the OS title text is hidden: our own bar shows the title
+        Assert.Equal("{DynamicResource MainWindowDecorations}", (string?)window.Attribute("WindowDecorationsTheme"));
+
+        var theme = Assert.Single(window.Descendants(Avalonia + "ControlTheme"), element => (string?)element.Attribute(Xaml + "Key") == "MainWindowDecorations");
+        Assert.Equal("WindowDrawnDecorations", (string?)theme.Attribute("TargetType"));
+        Assert.Equal("{StaticResource {x:Type WindowDrawnDecorations}}", (string?)theme.Attribute("BasedOn"));
+
+        var hiddenTitle = Assert.Single(theme.Elements(Avalonia + "Style"));
+        Assert.Equal("^ /template/ Panel#PART_TitleTextPanel > TextBlock", (string?)hiddenTitle.Attribute("Selector"));
+        var setter = Assert.Single(hiddenTitle.Elements(Avalonia + "Setter"));
+        Assert.Equal("IsVisible", (string?)setter.Attribute("Property"));
+        Assert.Equal("False", (string?)setter.Attribute("Value"));
 
         var titleBar = Assert.Single(window.Descendants(), element => (string?)element.Attribute(ElementRole) == "TitleBar");
         Assert.Contains(titleBar.Descendants(), element => (string?)element.Attribute("Text") == "ED Assistant");

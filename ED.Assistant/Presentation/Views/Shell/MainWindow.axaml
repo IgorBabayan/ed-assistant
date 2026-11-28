@@ -13,8 +13,20 @@
 		Title="ED Assistant"
 		ExtendClientAreaToDecorationsHint="True"
 		ExtendClientAreaTitleBarHeightHint="36"
-		WindowDrawnDecorations.TitleBarDecorations="MinimizeButton, MaximizeButton, CloseButton"
+		WindowDecorationsTheme="{DynamicResource MainWindowDecorations}"
 		WindowStartupLocation="CenterScreen">
+	<Window.Resources>
+		<!-- Fluent decorations without the OS title text: our own title bar shows it.
+		     Only on platforms that draw caption buttons in-app (Windows); macOS keeps its native ones. -->
+		<ControlTheme x:Key="MainWindowDecorations"
+		              TargetType="WindowDrawnDecorations"
+		              BasedOn="{StaticResource {x:Type WindowDrawnDecorations}}">
+			<Style Selector="^ /template/ Panel#PART_TitleTextPanel > TextBlock">
+				<Setter Property="IsVisible" Value="False"/>
+			</Style>
+		</ControlTheme>
+	</Window.Resources>
+
 	<Border Background="{StaticResource BackgroundBrush}">
 		<Grid RowDefinitions="36,*,36">
 
