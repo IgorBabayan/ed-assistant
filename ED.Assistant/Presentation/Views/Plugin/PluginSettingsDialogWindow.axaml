@@ -6,12 +6,13 @@
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
 		x:Class="ED.Assistant.Presentation.Views.Plugin.PluginSettingsDialogWindow"
 		x:DataType="vm:PluginSettingsDialogViewModel"
-		WindowDecorations="None"
-		WindowStartupLocation="Manual"
-		TransparencyLevelHint="Transparent"
-		Background="Transparent"
-		SizeToContent="Manual"
+		Title="{Binding Title}"
+		WindowStartupLocation="CenterOwner"
+		Background="{DynamicResource CardBackgroundBrush}"
+		SizeToContent="WidthAndHeight"
 		CanResize="False"
+		CanMinimize="False"
+		CanMaximize="False"
 		ShowInTaskbar="False">
 	<Window.Styles>
 		<Style Selector="TabItem">
@@ -25,27 +26,13 @@
 		</Style>
 	</Window.Styles>
 
-	<Grid Background="Transparent">
-		<!-- Overlay background -->
-		<Border Background="{DynamicResource TransparentBackgroundBrush}" />
+	<Border Padding="20"
+			Width="600"
+			Height="460">
 
-		<Border Background="{DynamicResource CardBackgroundBrush}"
-				CornerRadius="12"
-				Padding="20"
-				Width="600"
-				Height="460"
-				HorizontalAlignment="Center"
-				VerticalAlignment="Center">
+			<Grid RowDefinitions="*,Auto" RowSpacing="{DynamicResource Spacing5}">
 
-			<Grid RowDefinitions="Auto,*,Auto" RowSpacing="{DynamicResource Spacing5}">
-
-				<TextBlock Grid.Row="0"
-						   Classes="primary"
-						   Text="{Binding Title}"
-						   FontSize="20"
-						   FontWeight="Bold" />
-
-				<TabControl Grid.Row="1"
+				<TabControl Grid.Row="0"
 				            Padding="0"
 				            IsVisible="{Binding HasTabs}"
 				            ItemsSource="{Binding Tabs}"
@@ -70,14 +57,14 @@
 					</TabControl.ContentTemplate>
 				</TabControl>
 
-				<TextBlock Grid.Row="1"
+				<TextBlock Grid.Row="0"
 				           Text="This addon has no settings"
 				           IsVisible="{Binding !HasTabs}"
 				           Opacity="0.6"
 				           HorizontalAlignment="Center"
 				           VerticalAlignment="Center"/>
 
-				<Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Spacing5}">
+				<Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Spacing5}">
 					<TextBlock Text="{Binding SaveError}"
 					           IsVisible="{Binding HasSaveError}"
 					           Classes="plugin-error"
@@ -96,6 +83,5 @@
 					</StackPanel>
 				</Grid>
 			</Grid>
-		</Border>
-	</Grid>
+	</Border>
 </Window>

@@ -10,18 +10,39 @@
 		x:Class="ED.Assistant.Presentation.Views.Shell.MainWindow"
 		x:DataType="vm:MainWindowViewModel"
 		Icon="/Assets/logo.ico"
-		Background="Transparent"
 		Title="ED Assistant"
-		WindowDecorations="None"
+		ExtendClientAreaToDecorationsHint="True"
+		ExtendClientAreaTitleBarHeightHint="36"
+		WindowDecorationsTheme="{DynamicResource MainWindowDecorations}"
 		WindowStartupLocation="CenterScreen">
+	<Window.Resources>
+		<!-- Fluent decorations with only minimize / maximize / close: no OS title text (our own
+		     title bar shows it) and no full-screen button (it would cover our Settings button).
+		     Only on platforms that draw caption buttons in-app (Windows); macOS keeps its native ones. -->
+		<ControlTheme x:Key="MainWindowDecorations"
+		              TargetType="WindowDrawnDecorations"
+		              BasedOn="{StaticResource {x:Type WindowDrawnDecorations}}">
+			<Style Selector="^ /template/ Panel#PART_TitleTextPanel > TextBlock">
+				<Setter Property="IsVisible" Value="False"/>
+			</Style>
+			<Style Selector="^ /template/ Button#PART_FullScreenButton">
+				<Setter Property="IsVisible" Value="False"/>
+			</Style>
+		</ControlTheme>
+	</Window.Resources>
+
 	<Border Background="{StaticResource BackgroundBrush}">
 		<Grid RowDefinitions="36,*,36">
 
-			<!-- Title bar -->
+			<!-- Custom title bar: the whole bar is a native drag / double-click / snap region,
+			     minimize / maximize / close are the OS caption buttons drawn on top of it.
+			     The margin keeps our content clear of them: right on Windows, left on macOS;
+			     on Linux the window manager draws its own title bar above this row. -->
 			<Border Grid.Row="0"
 					Background="Transparent"
-					PointerPressed="OnPointerPressed">
-				<Grid ColumnDefinitions="Auto,*,Auto">
+					WindowDecorationProperties.ElementRole="TitleBar">
+				<Grid ColumnDefinitions="Auto,*,Auto"
+				      Margin="{OnPlatform '0,0,140,0', macOS='72,0,0,0', Linux='0'}">
 
 					<TextBlock Grid.Column="0"
 							   Classes="primary"
@@ -43,9 +64,11 @@
 						<TextBlock Text="{Binding Status}" />
 					</StackPanel>
 
+					<!-- Role "User": clicks reach the buttons instead of starting a window drag -->
 					<StackPanel Grid.Column="2"
 								Orientation="Horizontal"
-								VerticalAlignment="Top">
+								VerticalAlignment="Center"
+								WindowDecorationProperties.ElementRole="User">
 						<Button Classes="window-button"
 						        ToolTip.Tip="Create desktop file"
 						        IsVisible="{Binding IsLinux}"
@@ -75,26 +98,6 @@
 								Command="{Binding SettingsCommand}"
 								Margin="{StaticResource MarginRight15}">
 							<materialIcons:MaterialIcon Kind="Settings"/>
-						</Button>
-
-						<Button Classes="window-button"
-						        ToolTip.Tip="Minimize window"
-								Click="OnMinimizeClick"
-								IsVisible="{Binding IsNotHyprland}">
-							<materialIcons:MaterialIcon Kind="WindowMinimize"/>
-						</Button>
-
-						<Button Classes="window-button"
-						        ToolTip.Tip="Maximize window"
-								Click="OnMaximizeClick"
-								IsVisible="{Binding IsNotHyprland}">
-							<materialIcons:MaterialIcon Kind="WindowMaximize"/>
-						</Button>
-
-						<Button Classes="window-button close"
-						        ToolTip.Tip="Close window"
-								Click="OnCloseClick">
-							<materialIcons:MaterialIcon Kind="WindowClose"/>
 						</Button>
 					</StackPanel>
 				</Grid>

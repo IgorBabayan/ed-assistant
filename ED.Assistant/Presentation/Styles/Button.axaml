@@ -26,11 +26,6 @@
 		<Setter Property="Background" Value="{DynamicResource SecondaryAccentBrush}"/>
 	</Style>
 
-	<Style Selector="Button.window-button.close:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-		<Setter Property="Background" Value="#E81123"/>
-		<Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
-	</Style>
-
 	<Style Selector="Button.app-button">
 		<Setter Property="Padding" Value="12,8"/>
 		<Setter Property="Background" Value="{DynamicResource PrimaryAccentBrush}"/>

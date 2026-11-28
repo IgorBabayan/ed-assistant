@@ -85,8 +85,6 @@ public partial class MainWindowViewModel : LoadableViewModel
 
 	// Instance properties on purpose: compiled XAML bindings can't target static members
 #pragma warning disable CA1822
-	public bool IsNotHyprland => !DesktopEnvironmentHelper.IsHyprland();
-
 	public bool IsLinux => OperatingSystem.IsLinux();
 #pragma warning restore CA1822
 
