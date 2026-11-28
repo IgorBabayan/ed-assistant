@@ -11,15 +11,32 @@
 		x:DataType="vm:MainWindowViewModel"
 		Icon="/Assets/logo.ico"
 		Title="ED Assistant"
+		ExtendClientAreaToDecorationsHint="True"
+		ExtendClientAreaTitleBarHeightHint="36"
+		WindowDrawnDecorations.TitleBarDecorations="MinimizeButton, MaximizeButton, CloseButton"
 		WindowStartupLocation="CenterScreen">
 	<Border Background="{StaticResource BackgroundBrush}">
 		<Grid RowDefinitions="36,*,36">
 
-			<!-- Header: the OS draws the title bar and its minimize / maximize / close buttons -->
-			<Border Grid.Row="0">
-				<Grid ColumnDefinitions="*,Auto">
+			<!-- Custom title bar: the whole bar is a native drag / double-click / snap region,
+			     minimize / maximize / close are the OS caption buttons drawn on top of it.
+			     The margin keeps our content clear of them: right on Windows, left on macOS;
+			     on Linux the window manager draws its own title bar above this row. -->
+			<Border Grid.Row="0"
+					Background="Transparent"
+					WindowDecorationProperties.ElementRole="TitleBar">
+				<Grid ColumnDefinitions="Auto,*,Auto"
+				      Margin="{OnPlatform '0,0,140,0', macOS='72,0,0,0', Linux='0'}">
 
-					<StackPanel Grid.Column="0"
+					<TextBlock Grid.Column="0"
+							   Classes="primary"
+							   Text="ED Assistant"
+							   Margin="{StaticResource MarginLeft15}"
+							   FontWeight="Bold"
+							   HorizontalAlignment="Center"
+							   VerticalAlignment="Center" />
+
+					<StackPanel Grid.Column="1"
 								Orientation="Horizontal"
 								VerticalAlignment="Center"
 								HorizontalAlignment="Center"
@@ -31,9 +48,11 @@
 						<TextBlock Text="{Binding Status}" />
 					</StackPanel>
 
-					<StackPanel Grid.Column="1"
+					<!-- Role "User": clicks reach the buttons instead of starting a window drag -->
+					<StackPanel Grid.Column="2"
 								Orientation="Horizontal"
-								VerticalAlignment="Center">
+								VerticalAlignment="Center"
+								WindowDecorationProperties.ElementRole="User">
 						<Button Classes="window-button"
 						        ToolTip.Tip="Create desktop file"
 						        IsVisible="{Binding IsLinux}"

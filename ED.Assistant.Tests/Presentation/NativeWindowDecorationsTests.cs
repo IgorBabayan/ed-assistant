@@ -3,12 +3,16 @@ using System.Xml.Linq;
 namespace ED.Assistant.Tests.Presentation;
 
 /// <summary>
-/// Every window uses the OS title bar and its native minimize / maximize / close buttons
-/// instead of hand-drawn ones. Checked on the XAML sources, so no UI thread is needed.
+/// Every window uses the OS minimize / maximize / close buttons instead of hand-drawn ones.
+/// The main window keeps its custom title bar content, the dialogs use the plain OS title bar.
+/// Checked on the XAML sources, so no UI thread is needed.
 /// </summary>
 public sealed class NativeWindowDecorationsTests
 {
     private static readonly XNamespace Avalonia = "https://github.com/avaloniaui";
+
+    private const string MainWindow = "Shell/MainWindow.axaml";
+    private const string ElementRole = "WindowDecorationProperties.ElementRole";
 
     private static readonly string[] DialogWindows =
     [
@@ -44,7 +48,7 @@ public sealed class NativeWindowDecorationsTests
     {
         var windows = AllWindows().Select(row => (string)row[0]).ToArray();
 
-        Assert.Contains("Shell/MainWindow.axaml", windows);
+        Assert.Contains(MainWindow, windows);
         Assert.All(DialogWindows, dialog => Assert.Contains(dialog, windows));
     }
 
@@ -56,7 +60,6 @@ public sealed class NativeWindowDecorationsTests
 
         var decorations = (string?)window.Attribute("WindowDecorations");
         Assert.True(decorations is null or "Full", $"{relativePath} sets WindowDecorations=\"{decorations}\"");
-        Assert.Null(window.Attribute("ExtendClientAreaToDecorationsHint"));
     }
 
     [Theory]
@@ -73,6 +76,37 @@ public sealed class NativeWindowDecorationsTests
         Assert.Null(window.Descendants().FirstOrDefault(element => element.Attribute("PointerPressed") is not null));
     }
 
+    [Fact]
+    public void MainWindow_ExtendsCustomTitleBarUnderNativeCaptionButtons()
+    {
+        var window = LoadWindow(MainWindow);
+
+        Assert.Equal("True", (string?)window.Attribute("ExtendClientAreaToDecorationsHint"));
+
+        // Native minimize / maximize / close stay, the OS title text is replaced by our own bar
+        var parts = ((string?)window.Attribute("WindowDrawnDecorations.TitleBarDecorations") ?? "")
+            .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(new[] { "CloseButton", "MaximizeButton", "MinimizeButton" }, parts.Order());
+
+        var titleBar = Assert.Single(window.Descendants(), element => (string?)element.Attribute(ElementRole) == "TitleBar");
+        Assert.Contains(titleBar.Descendants(), element => (string?)element.Attribute("Text") == "ED Assistant");
+    }
+
+    [Fact]
+    public void MainWindow_TitleBarButtonsAreNotDragRegion()
+    {
+        var titleBar = LoadWindow(MainWindow).Descendants()
+            .Single(element => (string?)element.Attribute(ElementRole) == "TitleBar");
+
+        var buttons = titleBar.Descendants(Avalonia + "Button").ToArray();
+        Assert.NotEmpty(buttons);
+
+        // A button inside the drag region only gets clicks when an element up to the title bar has the "User" role
+        Assert.All(buttons, button => Assert.Contains(
+            button.AncestorsAndSelf().TakeWhile(element => element != titleBar),
+            element => (string?)element.Attribute(ElementRole) == "User"));
+    }
+
     [Theory]
     [MemberData(nameof(Dialogs))]
     public void Dialog_IsNativeModalWindowCenteredOnOwner(string relativePath)
@@ -86,7 +120,8 @@ public sealed class NativeWindowDecorationsTests
         Assert.Equal("False", (string?)window.Attribute("CanMaximize"));
         Assert.False(string.IsNullOrWhiteSpace((string?)window.Attribute("Title")), $"{relativePath} has no title for the OS title bar");
 
-        // The transparent full-window overlay is gone with the custom chrome
+        // Plain OS title bar, no transparent full-window overlay
+        Assert.Null(window.Attribute("ExtendClientAreaToDecorationsHint"));
         Assert.Null(window.Attribute("TransparencyLevelHint"));
         Assert.NotEqual("Transparent", (string?)window.Attribute("Background"));
     }

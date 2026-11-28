@@ -1,6 +1,6 @@
 namespace ED.Assistant.Presentation.Views.Shell;
 
-// The OS draws the title bar: move, minimize, maximize and close are native
+// Custom title bar content with native caption buttons and native move / maximize, see MainWindow.axaml
 public partial class MainWindow : Window
 {
     public MainWindow() => InitializeComponent();

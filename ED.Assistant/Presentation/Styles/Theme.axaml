@@ -28,6 +28,9 @@
 	<SolidColorBrush x:Key="CardBorderBrush" Color="{StaticResource CardBorder}" />
 	<SolidColorBrush x:Key="TransparentBackgroundBrush" Color="{StaticResource TransparentBackground}" />
 
+	<!-- Glyphs of the OS caption buttons over the dark custom title bar, whatever the system theme -->
+	<SolidColorBrush x:Key="CaptionButtonForeground" Color="{StaticResource PrimaryText}" />
+
 	<SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#3A4B66"/>
 	<SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#3A4B66"/>
 	<SolidColorBrush x:Key="TextControlBorderBrush" Color="#3A4B66"/>
