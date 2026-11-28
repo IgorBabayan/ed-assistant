@@ -17,6 +17,10 @@ env:
   UPDATE_REPO: ${{ github.repository }}    # baked into release builds for the auto-updater
 
 jobs:
+  # ─────────────────────── Tests (every build job waits for them) ───────────────────────
+  test:
+    uses: ./.github/workflows/tests.yml
+
   # ───────────────────────────── Version (computed once) ─────────────────────────────
   version:
     runs-on: ubuntu-latest
@@ -41,7 +45,7 @@ jobs:
 
   # ───────────────────────────── Linux (AppImage) ─────────────────────────────
   linux:
-    needs: version
+    needs: [test, version]
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.version.outputs.version }}
@@ -112,7 +116,7 @@ jobs:
 
   # ─────────────────────── Windows (portable zip + installer) ───────────────────────
   windows:
-    needs: version
+    needs: [test, version]
     runs-on: windows-latest
     env:
       VERSION: ${{ needs.version.outputs.version }}
@@ -162,7 +166,7 @@ jobs:
 
   # ─────────────────────────────── macOS (.dmg) ───────────────────────────────
   macos:
-    needs: version
+    needs: [test, version]
     runs-on: macos-latest
     strategy:
       matrix:
@@ -260,7 +264,7 @@ jobs:
   # so a single framework-dependent build works on every platform.
   # Every project in Plugins/*/ is picked up automatically.
   plugins:
-    needs: version
+    needs: [test, version]
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.version.outputs.version }}
@@ -310,7 +314,7 @@ jobs:
 
   # ───────────────────────────── Release (all platforms) ─────────────────────────────
   release:
-    needs: [version, linux, windows, macos, plugins]
+    needs: [test, version, linux, windows, macos, plugins]
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.version.outputs.version }}

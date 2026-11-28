@@ -6,4 +6,7 @@
     <Project Path="../Plugins/ED.Assistant.Plugins.MarketConnector/ED.Assistant.Plugins.MarketConnector.csproj" />
     <Project Path="../Plugins/ED.Assistant.Plugins.NoctaliaDesktopNotifier/ED.Assistant.Plugins.NoctaliaDesktopNotifier.csproj" />
   </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="../ED.Assistant.Tests/ED.Assistant.Tests.csproj" />
+  </Folder>
 </Solution>
