@@ -29,11 +29,16 @@ public sealed class NativeWindowDecorationsTests
     public static TheoryData<string> AllWindows()
     {
         var data = new TheoryData<string>();
-        foreach (var file in Directory.EnumerateFiles(ViewsFolder, "*Window.axaml", SearchOption.AllDirectories))
-            data.Add(Path.GetRelativePath(ViewsFolder, file).Replace('\\', '/'));
+        foreach (var window in FindWindows())
+            data.Add(window);
 
         return data;
     }
+
+    // Plain strings: enumerating TheoryData itself is ambiguous (it exposes several row types)
+    private static IEnumerable<string> FindWindows() =>
+        Directory.EnumerateFiles(ViewsFolder, "*Window.axaml", SearchOption.AllDirectories)
+            .Select(file => Path.GetRelativePath(ViewsFolder, file).Replace('\\', '/'));
 
     public static TheoryData<string> Dialogs()
     {
@@ -47,7 +52,7 @@ public sealed class NativeWindowDecorationsTests
     [Fact]
     public void AllWindows_FindsEveryKnownWindow()
     {
-        var windows = AllWindows().Select(row => (string)row[0]).ToArray();
+        var windows = FindWindows().ToArray();
 
         Assert.Contains(MainWindow, windows);
         Assert.All(DialogWindows, dialog => Assert.Contains(dialog, windows));
