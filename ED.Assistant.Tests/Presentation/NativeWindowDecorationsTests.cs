@@ -92,11 +92,19 @@ public sealed class NativeWindowDecorationsTests
         Assert.Equal("WindowDrawnDecorations", (string?)theme.Attribute("TargetType"));
         Assert.Equal("{StaticResource {x:Type WindowDrawnDecorations}}", (string?)theme.Attribute("BasedOn"));
 
-        var hiddenTitle = Assert.Single(theme.Elements(Avalonia + "Style"));
-        Assert.Equal("^ /template/ Panel#PART_TitleTextPanel > TextBlock", (string?)hiddenTitle.Attribute("Selector"));
-        var setter = Assert.Single(hiddenTitle.Elements(Avalonia + "Setter"));
-        Assert.Equal("IsVisible", (string?)setter.Attribute("Property"));
-        Assert.Equal("False", (string?)setter.Attribute("Value"));
+        // Only the OS title text and the full-screen button are hidden: minimize / maximize / close stay
+        var hidden = theme.Elements(Avalonia + "Style")
+            .Where(style => style.Elements(Avalonia + "Setter").Any(setter =>
+                (string?)setter.Attribute("Property") == "IsVisible" && (string?)setter.Attribute("Value") == "False"))
+            .Select(style => (string?)style.Attribute("Selector"))
+            .Order()
+            .ToArray();
+
+        Assert.Equal(new[]
+        {
+            "^ /template/ Button#PART_FullScreenButton",
+            "^ /template/ Panel#PART_TitleTextPanel > TextBlock",
+        }, hidden);
 
         var titleBar = Assert.Single(window.Descendants(), element => (string?)element.Attribute(ElementRole) == "TitleBar");
         Assert.Contains(titleBar.Descendants(), element => (string?)element.Attribute("Text") == "ED Assistant");

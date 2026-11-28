@@ -16,12 +16,16 @@
 		WindowDecorationsTheme="{DynamicResource MainWindowDecorations}"
 		WindowStartupLocation="CenterScreen">
 	<Window.Resources>
-		<!-- Fluent decorations without the OS title text: our own title bar shows it.
+		<!-- Fluent decorations with only minimize / maximize / close: no OS title text (our own
+		     title bar shows it) and no full-screen button (it would cover our Settings button).
 		     Only on platforms that draw caption buttons in-app (Windows); macOS keeps its native ones. -->
 		<ControlTheme x:Key="MainWindowDecorations"
 		              TargetType="WindowDrawnDecorations"
 		              BasedOn="{StaticResource {x:Type WindowDrawnDecorations}}">
 			<Style Selector="^ /template/ Panel#PART_TitleTextPanel > TextBlock">
+				<Setter Property="IsVisible" Value="False"/>
+			</Style>
+			<Style Selector="^ /template/ Button#PART_FullScreenButton">
 				<Setter Property="IsVisible" Value="False"/>
 			</Style>
 		</ControlTheme>
