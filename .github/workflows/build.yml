@@ -15,6 +15,8 @@ env:
   ICON_PNG: ED.Assistant/Assets/logo.png   # 256x256 PNG
   BUNDLE_ID: com.edassistant.app           # macOS bundle identifier
   UPDATE_REPO: ${{ github.repository }}    # baked into release builds for the auto-updater
+  # The auto-updater only installs assets whose <asset>.sig verifies against this key (see installer/update-signing.sh)
+  UPDATE_PUBLIC_KEY: ${{ secrets.UPDATE_PUBLIC_KEY }}
 
 jobs:
   # ─────────────────────── Tests (every build job waits for them) ───────────────────────
@@ -59,11 +61,13 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Publish Linux (linux-x64)
-        run: >
-          dotnet publish $PROJECT -c Release -r linux-x64 --self-contained true
-          -p:AppVersion=$VERSION
-          -p:UpdateRepository=$UPDATE_REPO
-          -o publish/linux-x64
+        run: |
+          UPDATE_KEY=$(bash installer/update-signing.sh public-key)
+          dotnet publish $PROJECT -c Release -r linux-x64 --self-contained true \
+            -p:AppVersion=$VERSION \
+            -p:UpdateRepository=$UPDATE_REPO \
+            -p:UpdatePublicKey=$UPDATE_KEY \
+            -o publish/linux-x64
 
       - name: Build AppImage
         run: |
@@ -131,12 +135,14 @@ jobs:
 
       - name: Publish Windows (win-x64)
         shell: bash
-        run: >
-          dotnet publish $PROJECT -c Release -r win-x64 --self-contained true
-          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:AppVersion=$VERSION
-          -p:UpdateRepository=$UPDATE_REPO
-          -o publish/win-x64
+        run: |
+          UPDATE_KEY=$(bash installer/update-signing.sh public-key)
+          dotnet publish $PROJECT -c Release -r win-x64 --self-contained true \
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+            -p:AppVersion=$VERSION \
+            -p:UpdateRepository=$UPDATE_REPO \
+            -p:UpdatePublicKey=$UPDATE_KEY \
+            -o publish/win-x64
 
       - name: Package portable zip
         shell: pwsh
@@ -184,11 +190,13 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Publish macOS (${{ matrix.rid }})
-        run: >
-          dotnet publish $PROJECT -c Release -r $RID --self-contained true
-          -p:AppVersion=$VERSION
-          -p:UpdateRepository=$UPDATE_REPO
-          -o publish/$RID
+        run: |
+          UPDATE_KEY=$(bash installer/update-signing.sh public-key)
+          dotnet publish $PROJECT -c Release -r $RID --self-contained true \
+            -p:AppVersion=$VERSION \
+            -p:UpdateRepository=$UPDATE_REPO \
+            -p:UpdatePublicKey=$UPDATE_KEY \
+            -o publish/$RID
 
       - name: Build .app bundle
         run: |
@@ -321,11 +329,23 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      # Only the signing script is needed here
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: installer
+
       - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
+
+      # <asset>.sig next to every asset; the app refuses to auto-install anything that doesn't verify
+      - name: Sign release assets
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: bash installer/update-signing.sh sign dist
 
       # A real (non-pre) release marked as Latest: shows up in the repo sidebar
       # and is what the app's auto-updater reads via /releases/latest
@@ -339,6 +359,9 @@ jobs:
           - Windows: `%APPDATA%\ed-assistant\plugins`
           - Linux: `~/.config/ed-assistant/plugins`
           - macOS: `~/Library/Application Support/ed-assistant/plugins`
+
+          ### Signatures
+          Every file has a matching `.sig` (SHA-256 signature) that ED Assistant checks before installing an update.
           EOF
           sed -i 's/^ *//' notes.md
 
