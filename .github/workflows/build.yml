@@ -16,7 +16,8 @@ env:
   BUNDLE_ID: com.edassistant.app           # macOS bundle identifier
   UPDATE_REPO: ${{ github.repository }}    # baked into release builds for the auto-updater
   # The auto-updater only installs assets whose <asset>.sig verifies against this key (see installer/update-signing.sh)
-  UPDATE_PUBLIC_KEY: ${{ secrets.UPDATE_PUBLIC_KEY }}
+  # Public, so a repository variable works as well as a secret
+  UPDATE_PUBLIC_KEY: ${{ secrets.UPDATE_PUBLIC_KEY || vars.UPDATE_PUBLIC_KEY }}
 
 jobs:
   # ─────────────────────── Tests (every build job waits for them) ───────────────────────
@@ -31,6 +32,21 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      # Fail once, before any platform build, if the update keys can't be read
+      - name: Check update signing keys
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          missing=0
+          for name in UPDATE_SIGNING_KEY UPDATE_PUBLIC_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name is empty: add it under Settings → Secrets and variables → Actions → Repository secrets (not an Environment secret)"
+              missing=1
+            fi
+          done
+          [ -f installer/update-signing.sh ] || { echo "::error::installer/update-signing.sh is missing"; missing=1; }
+          exit $missing
 
       # Reads <VersionPrefix> (e.g. 1.0) from the .csproj and appends the run number -> 1.0.42
       - name: Compute version
