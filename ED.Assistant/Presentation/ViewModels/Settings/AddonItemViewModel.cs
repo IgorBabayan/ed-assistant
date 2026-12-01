@@ -21,7 +21,7 @@ public sealed partial class AddonItemViewModel : ObservableObject
 
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(Status), nameof(RequiresRestart), nameof(HasError), nameof(CanRemove),
-		nameof(CanOpenSettings), nameof(IsSettingsButtonVisible))]
+		nameof(CanOpenSettings), nameof(IsSettingsButtonVisible), nameof(HasUpdate))]
 	public partial bool IsRemovalPending { get; set; }
 
 	[ObservableProperty]
@@ -32,6 +32,20 @@ public sealed partial class AddonItemViewModel : ObservableObject
 	[NotifyPropertyChangedFor(nameof(Status), nameof(HasError))]
 	public partial string? RemoveError { get; set; }
 
+	/// <summary>A newer version offered by the plugin catalog, or null.</summary>
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(HasUpdate), nameof(UpdateText))]
+	public partial string? UpdateVersion { get; set; }
+
+	public bool HasUpdate => UpdateVersion is not null && !IsRemovalPending;
+
+	public string UpdateText => $"Update to v{UpdateVersion}";
+
+	/// <summary>An installed update that replaces the running version on the next start.</summary>
+	public string? PendingVersion { get; }
+
+	public bool IsUpdatePending => PendingVersion is not null;
+
 	public bool CanRemove => !IsRemovalPending;
 
 	/// <summary>Only a loaded addon can show its settings pages.</summary>
@@ -41,7 +55,7 @@ public sealed partial class AddonItemViewModel : ObservableObject
 	public bool IsSettingsButtonVisible => CanOpenSettings && !IsConfirmingRemove;
 
 	/// <summary>The saved choice differs from what is running right now.</summary>
-	public bool RequiresRestart => IsRemovalPending ||
+	public bool RequiresRestart => IsRemovalPending || IsUpdatePending ||
 		(_loadStatus != PluginLoadStatus.Failed && IsEnabled != (_loadStatus == PluginLoadStatus.Loaded));
 
 	public bool HasError => RemoveError is not null ||
@@ -50,6 +64,7 @@ public sealed partial class AddonItemViewModel : ObservableObject
 	public string Status =>
 		RemoveError is not null ? $"Remove failed: {RemoveError}"
 		: IsRemovalPending ? "Will be removed after restart"
+		: IsUpdatePending ? $"Updates to v{PendingVersion} after restart"
 		: (IsEnabled, _loadStatus) switch
 		{
 			(true, PluginLoadStatus.Loaded) => "Loaded",
@@ -74,6 +89,7 @@ public sealed partial class AddonItemViewModel : ObservableObject
 		_hasSettings = hasSettings;
 		IsEnabled = isEnabled;
 		IsRemovalPending = plugin.IsRemovalPending;
+		PendingVersion = plugin.PendingVersion;
 	}
 
 	[RelayCommand]

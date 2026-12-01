@@ -304,6 +304,8 @@ jobs:
       - name: Publish and package plugins
         run: |
           mkdir -p dist build/plugins
+          ENTRIES=build/plugin-catalog.tsv
+          : > "$ENTRIES"
           shopt -s nullglob
           projects=(Plugins/*/*.csproj)
           if [ ${#projects[@]} -eq 0 ]; then
@@ -328,13 +330,25 @@ jobs:
             (cd build/plugins && zip -qr "../../dist/$ZIP" "$NAME")
             echo "Packaged $ZIP:"
             unzip -l "dist/$ZIP"
+
+            # Name, description, version and platforms for the in-app catalog (Settings → Plugins)
+            META=$(dotnet msbuild "$csproj" -getProperty:Version -getProperty:AssemblyTitle \
+              -getProperty:Description -getProperty:EdPluginPlatforms \
+              | python3 -c 'import json, sys; print(json.dumps(json.load(sys.stdin)))')
+            printf '%s\t%s\t%s\n' "$NAME" "$ZIP" "$META" >> "$ENTRIES"
           done
+
+          # Signed with the other release assets, so the app trusts every package through it
+          python3 installer/plugin-catalog.py "$VERSION" "$ENTRIES" dist
+          cat dist/plugin-catalog.json
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: ED.Assistant-${{ env.VERSION }}-plugins
-          path: dist/*.zip
+          path: |
+            dist/*.zip
+            dist/plugin-catalog.json
 
   # ───────────────────────────── Release (all platforms) ─────────────────────────────
   release:
@@ -369,9 +383,10 @@ jobs:
         run: |
           ls -la dist
           cat > notes.md << 'EOF'
-          ### Addons
-          Extract an `ED.Assistant.Plugins.*.zip` into the plugins folder and restart ED Assistant
-          (Settings → Addons → folder button shows the exact location):
+          ### Plugins
+          Install them in Settings → Plugins: from the Available list, or with “Install from file…” and an
+          `ED.Assistant.Plugins.*.zip`. Or extract the zip into the plugins folder and restart ED Assistant
+          (Settings → Plugins → folder button shows the exact location):
           - Windows: `%APPDATA%\ed-assistant\plugins`
           - Linux: `~/.config/ed-assistant/plugins`
           - macOS: `~/Library/Application Support/ed-assistant/plugins`

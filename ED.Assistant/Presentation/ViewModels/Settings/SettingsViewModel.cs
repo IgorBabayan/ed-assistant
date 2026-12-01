@@ -1,28 +1,21 @@
-using System.ComponentModel;
-using System.Diagnostics;
-using System.IO;
 using ED.Assistant.Application.Dialog;
 using ED.Assistant.Application.Path;
 using ED.Assistant.Application.Settings;
 using ED.Assistant.Application.Updates;
 using ED.Assistant.Domain.Config;
-using ED.Assistant.Plugins;
-using ED.Assistant.Presentation.ViewModels.Plugin;
 
 namespace ED.Assistant.Presentation.ViewModels.Settings;
 
 public partial class SettingsViewModel : BaseViewModel
 {
+	public const int GeneralTab = 0;
+	public const int VoiceTab = 1;
+	public const int PluginsTab = 2;
+
 	private readonly IFolderPickerService _folderPickerService;
-	private readonly IDialogService _dialogService;
 	private readonly ISettingsStorage _settingsStorage;
 	private readonly IPathFinder _pathFinder;
-	private readonly IPluginCatalog _pluginCatalog;
-	private readonly IPluginUninstaller _pluginUninstaller;
-	private readonly IPluginRegistry _pluginRegistry;
 	private readonly IUpdateService _updateService;
-	
-	private Dictionary<string, bool> _savedAddonStates = new();
 
 	[ObservableProperty]
 	public partial string? LogFolder { get; set; } = string.Empty;
@@ -42,6 +35,10 @@ public partial class SettingsViewModel : BaseViewModel
 	[ObservableProperty]
 	public partial bool AutoUpdate { get; set; }
 
+	/// <summary>Bound to the tabs; the plugin catalog is fetched the first time Plugins is shown.</summary>
+	[ObservableProperty]
+	public partial int SelectedTabIndex { get; set; }
+
 	public bool IsUpdateSupported => _updateService.IsSupported;
 
 	public string VersionInfo => _updateService.IsSupported
@@ -50,28 +47,22 @@ public partial class SettingsViewModel : BaseViewModel
 
 	public IReadOnlyList<DockPosition> DockPositions { get; } = Enum.GetValues<DockPosition>();
 
-	public ObservableCollection<AddonItemViewModel> Addons { get; } = [];
+	public PluginsSettingsViewModel Plugins { get; }
 
-	public bool HasAddons => Addons.Count > 0;
-
-	public bool HasPendingAddonChanges => Addons.Any(a => a.RequiresRestart);
-
-	public string AddonsFolder => _pluginCatalog.Root;
+	public VoiceSettingsViewModel Voice { get; }
 
 	public event Action<bool?>? CloseRequested;
 
 	public SettingsViewModel(IPathFinder pathFinder, IFolderPickerService folderPickerService,
-		ISettingsStorage settingsStorage, IPluginCatalog pluginCatalog, IPluginUninstaller pluginUninstaller,
-		IPluginRegistry pluginRegistry, IDialogService dialogService, IUpdateService updateService)
+		ISettingsStorage settingsStorage, IUpdateService updateService,
+		PluginsSettingsViewModel plugins, VoiceSettingsViewModel voice)
 	{
 		_pathFinder = pathFinder;
 		_folderPickerService = folderPickerService;
 		_settingsStorage = settingsStorage;
-		_pluginCatalog = pluginCatalog;
-		_pluginUninstaller = pluginUninstaller;
-		_pluginRegistry = pluginRegistry;
-		_dialogService = dialogService;
 		_updateService = updateService;
+		Plugins = plugins;
+		Voice = voice;
 	}
 
 	public async Task InitializeAsync(CancellationToken cancellationToken = default)
@@ -84,16 +75,18 @@ public partial class SettingsViewModel : BaseViewModel
 		DockPosition = settings.DockPosition;
 		AutoUpdate = settings.AutoUpdate;
 
-		_savedAddonStates = new Dictionary<string, bool>(settings.Addons);
-		LoadAddons(settings);
+		Plugins.Load(settings);
+		Voice.Load(settings.Voice);
+
+		// Reopened on the plugins page: the catalog request goes out as on a tab change
+		if (SelectedTabIndex == PluginsTab)
+			Plugins.EnsureCatalog();
 	}
 
-	protected override void OnDispose()
+	partial void OnSelectedTabIndexChanged(int value)
 	{
-		foreach (var addon in Addons)
-			addon.PropertyChanged -= OnAddonChanged;
-
-		base.OnDispose();
+		if (value == PluginsTab)
+			Plugins.EnsureCatalog();
 	}
 
 	[RelayCommand]
@@ -110,7 +103,8 @@ public partial class SettingsViewModel : BaseViewModel
 				: AppSettings.DefaultReadLogsForDays,
 			DockPosition = DockPosition,
 			AutoUpdate = AutoUpdate,
-			Addons = BuildAddonStates()
+			Addons = Plugins.BuildStates(),
+			Voice = Voice.Build()
 		}, cancellationToken);
 
 		CloseRequested?.Invoke(true);
@@ -127,96 +121,5 @@ public partial class SettingsViewModel : BaseViewModel
 		{
 			LogFolder = folder;
 		}
-	}
-
-	[RelayCommand]
-	private async Task OpenAddonsFolder(Window? owner)
-	{
-		var directory = Directory.CreateDirectory(_pluginCatalog.Root);
-		await _folderPickerService.PickFolderAsync("Select ED Assistant plugin folder", owner);
-	}
-
-	// Rebuilt on every open, so toggles from a cancelled dialog are discarded
-	private void LoadAddons(AppSettings settings)
-	{
-		foreach (var addon in Addons)
-			addon.PropertyChanged -= OnAddonChanged;
-
-		Addons.Clear();
-
-		foreach (var plugin in _pluginCatalog.Installed)
-		{
-			var item = new AddonItemViewModel(plugin, settings.IsAddonEnabled(plugin.Descriptor.Key),
-				_pluginRegistry.HasSettings(plugin.Descriptor.Directory), RemoveAddonAsync, OpenAddonSettingsAsync);
-			item.PropertyChanged += OnAddonChanged;
-			Addons.Add(item);
-		}
-
-		OnPropertyChanged(nameof(HasAddons));
-		OnPropertyChanged(nameof(HasPendingAddonChanges));
-	}
-	
-	// Saves on its own, independent of this dialog's Save / Cancel
-	private async Task OpenAddonSettingsAsync(AddonItemViewModel item)
-	{
-		using var dialog = new PluginSettingsDialogViewModel(_pluginRegistry);
-		try
-		{
-			await dialog.InitializeAsync(item.Plugin);
-			await _dialogService.ShowDialogAsync<PluginSettingsDialogViewModel, bool>(dialog);
-		}
-		catch (Exception ex)
-		{
-			Trace.WriteLine($"Opening settings of addon '{item.Key}' failed: {ex}");
-		}
-	}
-
-	private async Task RemoveAddonAsync(AddonItemViewModel item)
-	{
-		try
-		{
-			var result = await _pluginUninstaller.RemoveAsync(item.Plugin);
-
-			// The addon is gone (or will be), so its enabled flag shouldn't stay in settings
-			_savedAddonStates.Remove(item.Key);
-
-			if (result == PluginRemovalResult.Removed)
-			{
-				item.PropertyChanged -= OnAddonChanged;
-				Addons.Remove(item);
-				OnPropertyChanged(nameof(HasAddons));
-			}
-			else
-			{
-				item.IsRemovalPending = true;
-			}
-		}
-		catch (Exception ex)
-		{
-			Trace.WriteLine($"Removing addon '{item.Key}' failed: {ex}");
-			item.RemoveError = ex.Message;
-		}
-
-		OnPropertyChanged(nameof(HasPendingAddonChanges));
-	}
-
-	private void OnAddonChanged(object? sender, PropertyChangedEventArgs e)
-	{
-		if (e.PropertyName is nameof(AddonItemViewModel.IsEnabled) or nameof(AddonItemViewModel.IsRemovalPending))
-			OnPropertyChanged(nameof(HasPendingAddonChanges));
-	}
-	
-	private Dictionary<string, bool> BuildAddonStates()
-	{
-		var states = new Dictionary<string, bool>(_savedAddonStates);
-		foreach (var addon in Addons)
-		{
-			if (addon.IsRemovalPending)
-				states.Remove(addon.Key);
-			else
-				states[addon.Key] = addon.IsEnabled;
-		}
-
-		return states;
 	}
 }

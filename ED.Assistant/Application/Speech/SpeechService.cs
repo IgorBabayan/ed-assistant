@@ -1,0 +1,254 @@
+using System.Diagnostics;
+using ED.Assistant.Application.Path;
+using ED.Assistant.Application.Settings;
+using ED.Assistant.Domain.Config;
+using ED.Assistant.Plugins;
+
+namespace ED.Assistant.Application.Speech;
+
+/// <summary>
+/// Speaks queued announcements one at a time with the engine chosen in Settings → Voice.
+/// Costs nothing until the first <see cref="Say"/>: no thread, no settings read, and nothing at all
+/// when no text-to-speech plugin is installed.
+/// </summary>
+public sealed class SpeechService : ISpeechService, IDisposable
+{
+	// A broken engine that never finishes must not silence every later announcement
+	private static readonly TimeSpan MaxUtterance = TimeSpan.FromMinutes(1);
+
+	private readonly Func<VoiceSettings> _loadSettings;
+	private readonly ISettingsStorage? _storage;
+	private readonly SpeechQueue _queue = new();
+	private readonly Lock _lock = new();
+	private readonly SemaphoreSlim _signal = new(0);
+	// Engines speak one utterance at a time: queued speech and "Test voice" never overlap
+	private readonly SemaphoreSlim _speakGate = new(1, 1);
+	private readonly CancellationTokenSource _lifetime = new();
+
+	private VoiceSettings? _settings;
+	private CancellationTokenSource? _current;
+	private SpeechPriority _currentPriority;
+	private string? _currentText;
+	private Task? _worker;
+
+	public SpeechService(IReadOnlyList<ITextToSpeechEngine> engines, ISettingsStorage storage, IPathFinder pathFinder)
+		: this(engines, () => storage.Load(pathFinder.GetConfigPath()).Voice)
+	{
+		_storage = storage;
+		_storage.SettingsSaved += OnSettingsSaved;
+	}
+
+	internal SpeechService(IReadOnlyList<ITextToSpeechEngine> engines, Func<VoiceSettings?> loadSettings)
+	{
+		Engines = engines;
+		_loadSettings = () =>
+		{
+			try
+			{
+				return loadSettings() ?? new VoiceSettings();
+			}
+			catch (Exception ex)
+			{
+				Trace.WriteLine($"Can't read voice settings: {ex.Message}");
+				return new VoiceSettings();
+			}
+		};
+	}
+
+	/// <summary>Every engine the installed plugins registered, available or not.</summary>
+	public IReadOnlyList<ITextToSpeechEngine> Engines { get; }
+
+	public bool IsEnabled => Engines.Count > 0 && Settings.Enabled && SelectEngine(Engines, Settings.EngineId) is not null;
+
+	private VoiceSettings Settings
+	{
+		get
+		{
+			if (Volatile.Read(ref _settings) is { } settings)
+				return settings;
+
+			var loaded = _loadSettings();
+			return Interlocked.CompareExchange(ref _settings, loaded, null) ?? loaded;
+		}
+	}
+
+	public void Say(string text, SpeechPriority priority = SpeechPriority.Normal)
+	{
+		// Cheapest checks first: most installs have no engine at all
+		if (Engines.Count == 0 || string.IsNullOrWhiteSpace(text) || _lifetime.IsCancellationRequested)
+			return;
+
+		if (!Settings.Enabled)
+			return;
+
+		lock (_lock)
+		{
+			// Already being spoken: saying it again right after adds nothing
+			if (string.Equals(_currentText, SpeechQueue.Normalize(text), StringComparison.OrdinalIgnoreCase))
+				return;
+
+			if (!_queue.Enqueue(text, priority))
+				return;
+
+			if (priority == SpeechPriority.High && _current is not null && _currentPriority < SpeechPriority.High)
+				_current.Cancel();
+
+			_worker ??= Task.Run(RunAsync);
+		}
+
+		_signal.Release();
+	}
+
+	public void StopAll()
+	{
+		lock (_lock)
+		{
+			_queue.Clear();
+			_current?.Cancel();
+		}
+	}
+
+	/// <summary>Settings → Voice → Test: speaks with unsaved options, interrupting the queue.</summary>
+	public async Task TestAsync(ITextToSpeechEngine engine, string text, SpeechOptions options,
+		CancellationToken cancellationToken = default)
+	{
+		ArgumentNullException.ThrowIfNull(engine);
+		StopAll();
+
+		await _speakGate.WaitAsync(cancellationToken);
+		try
+		{
+			using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
+			timeout.CancelAfter(MaxUtterance);
+			await engine.SpeakAsync(text, options.Normalize(), timeout.Token);
+		}
+		finally
+		{
+			_speakGate.Release();
+		}
+	}
+
+	/// <summary>Applies saved settings without a restart (also used by tests).</summary>
+	internal void Apply(VoiceSettings? settings)
+	{
+		var value = settings ?? new VoiceSettings();
+		Volatile.Write(ref _settings, value);
+
+		if (!value.Enabled)
+			StopAll();
+	}
+
+	/// <summary>The engine saved in settings if it is available, otherwise the first available one.</summary>
+	internal static ITextToSpeechEngine? SelectEngine(IReadOnlyList<ITextToSpeechEngine> engines, string? engineId)
+	{
+		ITextToSpeechEngine? first = null;
+		foreach (var engine in engines)
+		{
+			if (!IsAvailable(engine))
+				continue;
+
+			if (engineId is not null && string.Equals(engine.Id, engineId, StringComparison.Ordinal))
+				return engine;
+
+			first ??= engine;
+		}
+
+		return first;
+	}
+
+	internal static bool IsAvailable(ITextToSpeechEngine engine)
+	{
+		try
+		{
+			return engine.IsAvailable;
+		}
+		catch (Exception ex)
+		{
+			Trace.WriteLine($"Text-to-speech engine {engine.GetType().FullName} failed its availability check: {ex}");
+			return false;
+		}
+	}
+
+	public void Dispose()
+	{
+		if (_storage is not null)
+			_storage.SettingsSaved -= OnSettingsSaved;
+
+		_lifetime.Cancel();
+		StopAll();
+	}
+
+	private void OnSettingsSaved(AppSettings settings) => Apply(settings.Voice);
+
+	private async Task RunAsync()
+	{
+		var lifetime = _lifetime.Token;
+		try
+		{
+			while (true)
+			{
+				await _signal.WaitAsync(lifetime).ConfigureAwait(false);
+
+				SpeechItem item;
+				CancellationTokenSource utterance;
+				lock (_lock)
+				{
+					// Cleared by StopAll, or merged into a waiting duplicate
+					if (!_queue.TryDequeue(out item))
+						continue;
+
+					utterance = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
+					utterance.CancelAfter(MaxUtterance);
+					_current = utterance;
+					_currentPriority = item.Priority;
+					_currentText = item.Text;
+				}
+
+				try
+				{
+					await SpeakAsync(item.Text, utterance.Token).ConfigureAwait(false);
+				}
+				catch (OperationCanceledException) when (!lifetime.IsCancellationRequested)
+				{
+					// Interrupted by StopAll, a more important announcement or the time limit
+				}
+				catch (Exception ex) when (ex is not OperationCanceledException)
+				{
+					// One failing utterance must not stop the voice
+					Trace.WriteLine($"Speaking '{item.Text}' failed: {ex}");
+				}
+				finally
+				{
+					lock (_lock)
+					{
+						_current = null;
+						_currentText = null;
+					}
+
+					utterance.Dispose();
+				}
+			}
+		}
+		catch (OperationCanceledException)
+		{
+			// App shutdown
+		}
+	}
+
+	private async Task SpeakAsync(string text, CancellationToken cancellationToken)
+	{
+		var settings = Settings;
+		if (!settings.Enabled || SelectEngine(Engines, settings.EngineId) is not { } engine)
+			return;
+
+		await _speakGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+		try
+		{
+			await engine.SpeakAsync(text, settings.ToOptions(), cancellationToken).ConfigureAwait(false);
+		}
+		finally
+		{
+			_speakGate.Release();
+		}
+	}
+}

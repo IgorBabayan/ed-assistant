@@ -40,15 +40,33 @@
 			<Setter Property="Foreground" Value="#EF5350"/>
 			<Setter Property="Opacity" Value="1"/>
 		</Style>
+		<Style Selector="TextBlock.error">
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="Foreground" Value="#EF5350"/>
+			<Setter Property="TextWrapping" Value="Wrap"/>
+		</Style>
+		<Style Selector="TextBlock.section">
+			<Setter Property="FontSize" Value="14"/>
+			<Setter Property="FontWeight" Value="SemiBold"/>
+			<Setter Property="Margin" Value="0,10,0,6"/>
+		</Style>
+		<!-- One card per plugin, like Navigator's plugin shop -->
+		<Style Selector="Border.plugin-card">
+			<Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+			<Setter Property="BorderThickness" Value="1"/>
+			<Setter Property="CornerRadius" Value="6"/>
+			<Setter Property="Padding" Value="12,10"/>
+			<Setter Property="Margin" Value="0,0,0,6"/>
+		</Style>
 	</Window.Styles>
 
 	<Border Padding="20"
-			Width="600"
-			Height="460">
+			Width="720"
+			Height="560">
 
 				<Grid RowDefinitions="*,Auto" RowSpacing="{DynamicResource Spacing5}">
 
-					<TabControl Grid.Row="0" Padding="0">
+					<TabControl Grid.Row="0" Padding="0" SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}">
 
 						<!-- ============ General ============ -->
 						<TabItem Header="General">
@@ -116,103 +134,267 @@
 							</StackPanel>
 						</TabItem>
 
-						<!-- ============ Addons ============ -->
-						<TabItem Header="Addons">
-							<Grid RowDefinitions="Auto,*,Auto" RowSpacing="8" Margin="0,8,0,0">
+						<!-- ============ Voice ============ -->
+						<TabItem Header="Voice">
+							<StackPanel Spacing="10" Margin="0,8,0,0" x:DataType="vm:SettingsViewModel" DataContext="{Binding Voice}">
+								<TextBlock Classes="addon-hint"
+								           x:DataType="vm:VoiceSettingsViewModel"
+								           IsVisible="{Binding !HasEngines}"
+								           Text="No text-to-speech engine is installed. Install the Text-to-Speech plugin for your system on the Plugins tab, then restart ED Assistant."/>
 
-								<Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Spacing5}">
+								<StackPanel Spacing="10" x:DataType="vm:VoiceSettingsViewModel" IsEnabled="{Binding HasEngines}">
+									<CheckBox Content="Speak announcements"
+									          Foreground="Orange"
+									          IsChecked="{Binding IsEnabled, Mode=TwoWay}"/>
+
+									<Grid ColumnDefinitions="120,*" RowDefinitions="Auto,Auto,Auto,Auto"
+									      ColumnSpacing="{DynamicResource Spacing5}" RowSpacing="10">
+										<TextBlock Grid.Row="0" Text="Engine:" VerticalAlignment="Center"/>
+										<ComboBox Grid.Row="0" Grid.Column="1"
+										          HorizontalAlignment="Stretch"
+										          ItemsSource="{Binding Engines}"
+										          SelectedItem="{Binding SelectedEngine, Mode=TwoWay}">
+											<ComboBox.ItemTemplate>
+												<DataTemplate x:DataType="vm:SpeechEngineOption">
+													<TextBlock Text="{Binding Name}"/>
+												</DataTemplate>
+											</ComboBox.ItemTemplate>
+										</ComboBox>
+
+										<TextBlock Grid.Row="1" Text="Voice:" VerticalAlignment="Center"/>
+										<ComboBox Grid.Row="1" Grid.Column="1"
+										          HorizontalAlignment="Stretch"
+										          ItemsSource="{Binding Voices}"
+										          SelectedItem="{Binding SelectedVoice, Mode=TwoWay}">
+											<ComboBox.ItemTemplate>
+												<DataTemplate x:DataType="vm:SpeechVoiceOption">
+													<TextBlock Text="{Binding Name}"/>
+												</DataTemplate>
+											</ComboBox.ItemTemplate>
+										</ComboBox>
+
+										<TextBlock Grid.Row="2" Text="Speed:" VerticalAlignment="Center"/>
+										<Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="*,40">
+											<Slider Minimum="{Binding MinRate}"
+											        Maximum="{Binding MaxRate}"
+											        TickFrequency="1"
+											        IsSnapToTickEnabled="True"
+											        Value="{Binding Rate, Mode=TwoWay}"/>
+											<TextBlock Grid.Column="1" Text="{Binding Rate, StringFormat='{}{0:+0;-0;0}'}"
+											           HorizontalAlignment="Right" VerticalAlignment="Center"/>
+										</Grid>
+
+										<TextBlock Grid.Row="3" Text="Volume:" VerticalAlignment="Center"/>
+										<Grid Grid.Row="3" Grid.Column="1" ColumnDefinitions="*,40">
+											<Slider Minimum="{Binding MinVolume}"
+											        Maximum="{Binding MaxVolume}"
+											        TickFrequency="5"
+											        IsSnapToTickEnabled="True"
+											        Value="{Binding Volume, Mode=TwoWay}"/>
+											<TextBlock Grid.Column="1" Text="{Binding Volume, StringFormat='{}{0:0}'}"
+											           HorizontalAlignment="Right" VerticalAlignment="Center"/>
+										</Grid>
+									</Grid>
+
+									<StackPanel Orientation="Horizontal" Spacing="10">
+										<Button Classes="app-button" Command="{Binding TestCommand}">
+											<StackPanel Orientation="Horizontal" Spacing="6">
+												<materialIcons:MaterialIcon Kind="AccountVoice"/>
+												<TextBlock Text="Test voice"/>
+											</StackPanel>
+										</Button>
+										<TextBlock Classes="addon-hint"
+										           VerticalAlignment="Center"
+										           Text="Uses the choices above, even before saving."/>
+									</StackPanel>
+
+									<TextBlock Classes="error" Text="{Binding StatusText}" IsVisible="{Binding HasStatus}"/>
+								</StackPanel>
+							</StackPanel>
+						</TabItem>
+
+						<!-- ============ Plugins ============ -->
+						<TabItem Header="Plugins">
+							<Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8" Margin="0,8,0,0"
+							      x:DataType="vm:SettingsViewModel" DataContext="{Binding Plugins}">
+
+								<Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Spacing5}"
+								      x:DataType="vm:PluginsSettingsViewModel">
 									<TextBlock Classes="addon-hint"
 									           VerticalAlignment="Center"
 									           TextWrapping="NoWrap"
 									           TextTrimming="CharacterEllipsis"
-									           ToolTip.Tip="{Binding AddonsFolder}"
-									           Text="{Binding AddonsFolder, StringFormat='Installed in: {0}'}"/>
+									           ToolTip.Tip="{Binding Folder}"
+									           Text="{Binding Folder, StringFormat='Installed in: {0}'}"/>
 
-									<Button Grid.Column="1"
-									        Classes="app-button"
-									        ToolTip.Tip="Open addons folder"
-									        CommandParameter="{Binding $parent[local:SettingsWindow]}"
-									        Command="{Binding OpenAddonsFolderCommand}">
-										<materialIcons:MaterialIcon Kind="FolderOpen"/>
-									</Button>
+									<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+										<Button Classes="app-button"
+										        Content="Install from file…"
+										        ToolTip.Tip="Install a plugin package (.zip) from disk"
+										        CommandParameter="{Binding $parent[local:SettingsWindow]}"
+										        Command="{Binding InstallFromFileCommand}"/>
+										<Button Classes="app-button"
+										        ToolTip.Tip="Check the catalog for new plugins and updates"
+										        IsVisible="{Binding IsShopConfigured}"
+										        Command="{Binding RefreshCommand}">
+											<materialIcons:MaterialIcon Kind="Refresh"/>
+										</Button>
+										<Button Classes="app-button"
+										        ToolTip.Tip="Open plugins folder"
+										        CommandParameter="{Binding $parent[local:SettingsWindow]}"
+										        Command="{Binding OpenFolderCommand}">
+											<materialIcons:MaterialIcon Kind="FolderOpen"/>
+										</Button>
+									</StackPanel>
 								</Grid>
 
-								<TextBlock Grid.Row="1"
-								           Text="No addons installed"
-								           IsVisible="{Binding !HasAddons}"
-								           Opacity="0.6"
-								           HorizontalAlignment="Center"
-								           VerticalAlignment="Center"/>
+								<!-- Progress, result and errors of the last action -->
+								<StackPanel Grid.Row="1" Spacing="6" x:DataType="vm:PluginsSettingsViewModel">
+									<Border Classes="plugin-card" IsVisible="{Binding IsBusy}">
+										<StackPanel Spacing="6">
+											<Grid ColumnDefinitions="*,Auto">
+												<TextBlock Text="{Binding StatusText}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+												<Button Grid.Column="1" Classes="app-button-default" Content="Cancel" Command="{Binding CancelCommand}"/>
+											</Grid>
+											<ProgressBar Value="{Binding Progress}" IsIndeterminate="{Binding IsProgressIndeterminate}"/>
+										</StackPanel>
+									</Border>
 
-								<ScrollViewer Grid.Row="1" IsVisible="{Binding HasAddons}">
-									<ItemsControl ItemsSource="{Binding Addons}">
-										<ItemsControl.ItemTemplate>
-											<DataTemplate x:DataType="global:AddonItemViewModel">
-												<Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10" Margin="0,6">
-													<CheckBox Grid.Column="0"
-													          VerticalAlignment="Top"
-													          ToolTip.Tip="Enabled"
-													          IsEnabled="{Binding CanRemove}"
-													          IsChecked="{Binding IsEnabled, Mode=TwoWay}"/>
+									<TextBlock Classes="addon-hint" Text="{Binding StatusText}" IsVisible="{Binding IsStatusLineVisible}"/>
+									<TextBlock Classes="error" Text="{Binding ErrorText}" IsVisible="{Binding HasError}"/>
 
-													<StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-														<TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-														<TextBlock Text="{Binding Description}"
-														           IsVisible="{Binding HasDescription}"
-														           Classes="addon-hint"/>
-														<TextBlock Text="{Binding Status}"
-														           Classes="addon-status"
-														           Classes.pending="{Binding RequiresRestart}"
-														           Classes.error="{Binding HasError}"/>
-													</StackPanel>
+									<Border Classes="plugin-card" IsVisible="{Binding IsConfirmingFile}">
+										<Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+											<TextBlock Text="{Binding PendingFileText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+											<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+												<Button Classes="app-button" Content="Install" Command="{Binding ConfirmInstallFromFileCommand}"/>
+												<Button Classes="app-button-default" Content="Cancel" Command="{Binding CancelInstallFromFileCommand}"/>
+											</StackPanel>
+										</Grid>
+									</Border>
+								</StackPanel>
 
-													<TextBlock Grid.Column="2"
-													           Text="{Binding Version, StringFormat='v{0}'}"
-													           Opacity="0.6"
-													           VerticalAlignment="Top"/>
+								<ScrollViewer Grid.Row="2" x:DataType="vm:PluginsSettingsViewModel">
+									<StackPanel Margin="0,0,12,0">
+										<!-- Installed -->
+										<TextBlock Classes="section" Text="Installed"/>
+										<TextBlock Classes="addon-hint" Text="No plugins installed" IsVisible="{Binding !HasInstalled}"/>
+										<ItemsControl ItemsSource="{Binding Installed}">
+											<ItemsControl.ItemTemplate>
+												<DataTemplate x:DataType="global:AddonItemViewModel">
+													<Border Classes="plugin-card">
+														<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+															<ToggleSwitch Grid.Column="0"
+															              VerticalAlignment="Top"
+															              OnContent="" OffContent=""
+															              ToolTip.Tip="Enabled"
+															              IsEnabled="{Binding CanRemove}"
+															              IsChecked="{Binding IsEnabled, Mode=TwoWay}"/>
 
-													<!-- One panel: StackPanel spacing skips hidden children, a grid column would not -->
-													<StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
-														<Button Classes="app-button"
-														        ToolTip.Tip="Addon settings"
-														        IsVisible="{Binding IsSettingsButtonVisible}"
-														        Command="{Binding OpenSettingsCommand}">
-															<materialIcons:MaterialIcon Kind="CogOutline"/>
-														</Button>
-
-														<Panel IsVisible="{Binding CanRemove}">
-															<Button Classes="app-button"
-															        ToolTip.Tip="Remove addon and its data"
-															        IsVisible="{Binding !IsConfirmingRemove}"
-															        Command="{Binding RequestRemoveCommand}">
-																<materialIcons:MaterialIcon Kind="TrashCanOutline"/>
-															</Button>
-
-															<StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsConfirmingRemove}">
-																<TextBlock Text="Delete with data?"
-																           Classes="addon-hint"
-																           TextWrapping="NoWrap"
-																           VerticalAlignment="Center"/>
-																<Button Classes="app-button"
-																        Foreground="#EF5350"
-																        Content="Remove"
-																        Command="{Binding ConfirmRemoveCommand}"/>
-																<Button Classes="app-button"
-																        Content="Cancel"
-																        Command="{Binding CancelRemoveCommand}"/>
+															<StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+																<StackPanel Orientation="Horizontal" Spacing="8">
+																	<TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+																	<TextBlock Text="{Binding Version, StringFormat='v{0}'}"
+																	           Classes="addon-hint"
+																	           VerticalAlignment="Bottom"/>
+																</StackPanel>
+																<TextBlock Text="{Binding Description}"
+																           IsVisible="{Binding HasDescription}"
+																           Classes="addon-hint"/>
+																<TextBlock Text="{Binding Status}"
+																           Classes="addon-status"
+																           Classes.pending="{Binding RequiresRestart}"
+																           Classes.error="{Binding HasError}"/>
 															</StackPanel>
-														</Panel>
-													</StackPanel>
-												</Grid>
-											</DataTemplate>
-										</ItemsControl.ItemTemplate>
-									</ItemsControl>
+
+															<!-- One panel: StackPanel spacing skips hidden children, a grid column would not -->
+															<StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
+																<Button Classes="app-button"
+																        IsVisible="{Binding HasUpdate}"
+																        Content="{Binding UpdateText}"
+																        CommandParameter="{Binding}"
+																        Command="{Binding $parent[local:SettingsWindow].((vm:SettingsViewModel)DataContext).Plugins.UpdateCommand}"/>
+
+																<Button Classes="app-button"
+																        ToolTip.Tip="Plugin settings"
+																        IsVisible="{Binding IsSettingsButtonVisible}"
+																        Command="{Binding OpenSettingsCommand}">
+																	<materialIcons:MaterialIcon Kind="CogOutline"/>
+																</Button>
+
+																<Panel IsVisible="{Binding CanRemove}">
+																	<Button Classes="app-button"
+																	        ToolTip.Tip="Remove plugin and its data"
+																	        IsVisible="{Binding !IsConfirmingRemove}"
+																	        Command="{Binding RequestRemoveCommand}">
+																		<materialIcons:MaterialIcon Kind="TrashCanOutline"/>
+																	</Button>
+
+																	<StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsConfirmingRemove}">
+																		<TextBlock Text="Delete with data?"
+																		           Classes="addon-hint"
+																		           TextWrapping="NoWrap"
+																		           VerticalAlignment="Center"/>
+																		<Button Classes="app-button"
+																		        Foreground="#EF5350"
+																		        Content="Remove"
+																		        Command="{Binding ConfirmRemoveCommand}"/>
+																		<Button Classes="app-button"
+																		        Content="Cancel"
+																		        Command="{Binding CancelRemoveCommand}"/>
+																	</StackPanel>
+																</Panel>
+															</StackPanel>
+														</Grid>
+													</Border>
+												</DataTemplate>
+											</ItemsControl.ItemTemplate>
+										</ItemsControl>
+
+										<!-- Available from the catalog of the latest release -->
+										<TextBlock Classes="section" Text="Available"/>
+										<TextBlock Classes="addon-hint"
+										           IsVisible="{Binding !IsShopConfigured}"
+										           Text="The plugin catalog is only available in release builds. Use “Install from file…” instead."/>
+										<TextBlock Classes="addon-hint"
+										           IsVisible="{Binding IsCatalogEmpty}"
+										           Text="Every plugin available for this system is installed."/>
+										<ItemsControl ItemsSource="{Binding Available}">
+											<ItemsControl.ItemTemplate>
+												<DataTemplate x:DataType="vm:PluginShopItemViewModel">
+													<Border Classes="plugin-card">
+														<Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+															<StackPanel Spacing="2" VerticalAlignment="Center">
+																<StackPanel Orientation="Horizontal" Spacing="8">
+																	<TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+																	<TextBlock Text="{Binding Version, StringFormat='v{0}'}"
+																	           Classes="addon-hint"
+																	           VerticalAlignment="Bottom"/>
+																</StackPanel>
+																<TextBlock Text="{Binding Description}"
+																           IsVisible="{Binding HasDescription}"
+																           Classes="addon-hint"/>
+															</StackPanel>
+
+															<Button Grid.Column="1"
+															        Classes="app-button"
+															        VerticalAlignment="Center"
+															        Content="Install"
+															        CommandParameter="{Binding}"
+															        Command="{Binding $parent[local:SettingsWindow].((vm:SettingsViewModel)DataContext).Plugins.InstallCommand}"/>
+														</Grid>
+													</Border>
+												</DataTemplate>
+											</ItemsControl.ItemTemplate>
+										</ItemsControl>
+									</StackPanel>
 								</ScrollViewer>
 
-								<TextBlock Grid.Row="2"
-								           Text="Restart ED Assistant to apply addon changes."
+								<TextBlock Grid.Row="3"
+								           x:DataType="vm:PluginsSettingsViewModel"
+								           Text="Restart ED Assistant to apply plugin changes."
 								           Foreground="Orange"
-								           IsVisible="{Binding HasPendingAddonChanges}"/>
+								           IsVisible="{Binding HasPendingChanges}"/>
 							</Grid>
 						</TabItem>
 					</TabControl>

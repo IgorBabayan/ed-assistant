@@ -1,4 +1,5 @@
-﻿using ED.Assistant.Application.Catalog;
+﻿using System.Diagnostics;
+using ED.Assistant.Application.Catalog;
 using ED.Assistant.Application.Dialog;
 using ED.Assistant.Application.Evaluation;
 using ED.Assistant.Application.Linux;
@@ -6,6 +7,7 @@ using ED.Assistant.Application.Navigation;
 using ED.Assistant.Application.Notifications;
 using ED.Assistant.Application.Path;
 using ED.Assistant.Application.Settings;
+using ED.Assistant.Application.Speech;
 using ED.Assistant.Application.Storage;
 using ED.Assistant.Application.Updates;
 using ED.Assistant.Data.Repository;
@@ -25,6 +27,7 @@ using ED.Assistant.Presentation.Views.ConfirmDialog;
 using ED.Assistant.Presentation.Views.Import;
 using ED.Assistant.Presentation.Views.Plugin;
 using ED.Assistant.Presentation.Views.Settings;
+using ED.Assistant.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ED.Assistant.Extensions;
@@ -47,6 +50,8 @@ internal static class ServiceCollectionExtensions
 			services.AddSingleton<MainWindowViewModel>()
 				.AddSingleton<ConfirmDialogViewModel>()
 				.AddSingleton<SettingsViewModel>()
+				.AddSingleton<PluginsSettingsViewModel>()
+				.AddSingleton<VoiceSettingsViewModel>()
 				.AddSingleton<DashboardViewModel>()
 				.AddSingleton<SystemViewModel>()
 				.AddSingleton<ExobiologyViewModel>()
@@ -79,7 +84,12 @@ internal static class ServiceCollectionExtensions
 				.AddSingleton<AlertService>()
 				.AddSingleton<BioSignalAlerter>()
 				.AddSingleton<IUpdateService, UpdateService>()
-				.AddSingleton<ISystemStructureBuilder, SystemStructureBuilder>();
+				.AddSingleton<ISystemStructureBuilder, SystemStructureBuilder>()
+				.AddSingleton<IPluginInstaller, PluginInstaller>()
+				.AddSingleton<IPluginShop>(_ => PluginShop.CreateDefault())
+				.AddSingleton(sp => new SpeechService(ResolveSpeechEngines(sp),
+					sp.GetRequiredService<ISettingsStorage>(), sp.GetRequiredService<IPathFinder>()))
+				.AddSingleton<ISpeechService>(sp => sp.GetRequiredService<SpeechService>());
 			
 			if (OperatingSystem.IsWindows())
 			{
@@ -121,6 +131,20 @@ internal static class ServiceCollectionExtensions
 			services.AddScoped<IUnitOfWork, UnitOfWork>();
 		
 			return services;
+		}
+	}
+
+	// A plugin engine that throws in its constructor must not take the voice (or Settings) down with it
+	private static IReadOnlyList<ITextToSpeechEngine> ResolveSpeechEngines(IServiceProvider provider)
+	{
+		try
+		{
+			return provider.GetServices<ITextToSpeechEngine>().ToList();
+		}
+		catch (Exception ex)
+		{
+			Trace.WriteLine($"Text-to-speech engines could not be created: {ex}");
+			return [];
 		}
 	}
 }

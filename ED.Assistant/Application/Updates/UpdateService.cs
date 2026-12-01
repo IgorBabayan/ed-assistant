@@ -15,10 +15,10 @@ namespace ED.Assistant.Application.Updates;
 internal sealed class UpdateService(IUpdateInstaller installer, AlertService alerts) : IUpdateService
 {
 	// Written by CI: dotnet publish -p:UpdateRepository=owner/repo (see ED.Assistant.csproj)
-	private const string RepositoryMetadataKey = "UpdateRepository";
+	internal const string RepositoryMetadataKey = "UpdateRepository";
 
 	// Written by CI: dotnet publish -p:UpdatePublicKey=<base64 DER> (see installer/update-signing.sh)
-	private const string PublicKeyMetadataKey = "UpdatePublicKey";
+	internal const string PublicKeyMetadataKey = "UpdatePublicKey";
 
 	private static readonly HttpClient Http = CreateHttpClient();
 
@@ -190,7 +190,8 @@ internal sealed class UpdateService(IUpdateInstaller installer, AlertService ale
 	private static Version ReadCurrentVersion()
 		=> Normalize(Assembly.GetEntryAssembly()?.GetName().Version ?? new Version(0, 0));
 
-	private static string? ReadMetadata(string key)
+	/// <summary>Build metadata stamped in by CI (also read by the plugin shop).</summary>
+	internal static string? ReadMetadata(string key)
 		=> Assembly.GetEntryAssembly()?
 			.GetCustomAttributes<AssemblyMetadataAttribute>()
 			.FirstOrDefault(a => a.Key == key)?.Value is { Length: > 0 } value

@@ -1,0 +1,248 @@
+using ED.Assistant.Application.Dialog;
+using ED.Assistant.Domain.Config;
+using ED.Assistant.Plugins;
+using ED.Assistant.Presentation.ViewModels;
+using ED.Assistant.Presentation.ViewModels.Plugin;
+using ED.Assistant.Presentation.ViewModels.Settings;
+using ED.Assistant.Tests.Plugins;
+using Avalonia.Controls;
+
+namespace ED.Assistant.Tests.Presentation;
+
+public sealed class PluginsSettingsViewModelTests : IDisposable
+{
+    private const string NewKey = "ED.Assistant.Plugins.Voice";
+
+    private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("ed-assistant-plugins-vm-");
+    private readonly FakeShop _shop = new();
+
+    private string Root => Path.Combine(_folder.FullName, "plugins");
+
+    public void Dispose() => _folder.Delete(recursive: true);
+
+    [Fact]
+    public void Load_ListsInstalledPluginsWithTheirSavedState()
+    {
+        PluginTestFiles.CreateInstalledPlugin(Root);
+        using var vm = CreateViewModel(out _);
+
+        vm.Load(new AppSettings { Addons = { [PluginTestFiles.Key] = false } });
+
+        var addon = Assert.Single(vm.Installed);
+        Assert.Equal(PluginTestFiles.Key, addon.Key);
+        Assert.False(addon.IsEnabled);
+        Assert.True(vm.HasInstalled);
+    }
+
+    [Fact]
+    public void BuildStates_KeepsStatesOfOtherPluginsAndTheNewToggles()
+    {
+        PluginTestFiles.CreateInstalledPlugin(Root);
+        using var vm = CreateViewModel(out _);
+        vm.Load(new AppSettings { Addons = { ["Uninstalled.Elsewhere"] = false } });
+
+        vm.Installed[0].IsEnabled = false;
+        var states = vm.BuildStates();
+
+        Assert.False(states[PluginTestFiles.Key]);
+        Assert.False(states["Uninstalled.Elsewhere"]);
+    }
+
+    [Fact]
+    public void EnsureCatalog_WhenTheShopIsNotConfigured_DoesNothing()
+    {
+        _shop.IsConfigured = false;
+        using var vm = CreateViewModel(out _);
+        vm.Load(new AppSettings());
+
+        vm.EnsureCatalog();
+
+        Assert.Equal(0, _shop.CatalogRequests);
+        Assert.False(vm.IsShopConfigured);
+        Assert.False(vm.IsCatalogEmpty);
+    }
+
+    [Fact]
+    public async Task EnsureCatalog_FetchesOnce_AndOffersOnlyPluginsForThisSystemThatAreNotInstalled()
+    {
+        PluginTestFiles.CreateInstalledPlugin(Root);
+        _shop.Entries =
+        [
+            Entry(NewKey, "Voice", [PluginShopCatalog.CurrentPlatform]),
+            Entry("ED.Assistant.Plugins.Elsewhere", "Other OS", [OtherPlatform]),
+            Entry(PluginTestFiles.Key, "Installed", null, version: "2.0.0")
+        ];
+        using var vm = CreateViewModel(out _);
+        vm.Load(new AppSettings());
+
+        vm.EnsureCatalog();
+        await (vm.RefreshCommand.ExecutionTask ?? Task.CompletedTask);
+        vm.EnsureCatalog();
+
+        Assert.Equal(1, _shop.CatalogRequests);
+        Assert.Equal(NewKey, Assert.Single(vm.Available).Entry.Id);
+        // The installed plugin's version can't be read from the test dll: any catalog version is newer
+        var installed = Assert.Single(vm.Installed);
+        Assert.True(installed.HasUpdate);
+        Assert.Equal("Update to v2.0.0", installed.UpdateText);
+        Assert.False(vm.HasError);
+    }
+
+    [Fact]
+    public async Task Refresh_Failure_IsShownAndLeavesTheListsUsable()
+    {
+        _shop.Failure = new InvalidDataException("The plugin catalog signature is missing or invalid.");
+        using var vm = CreateViewModel(out _);
+        vm.Load(new AppSettings());
+
+        await vm.RefreshCommand.ExecuteAsync(null);
+
+        Assert.True(vm.HasError);
+        Assert.Equal("The plugin catalog signature is missing or invalid.", vm.ErrorText);
+        Assert.False(vm.IsBusy);
+        Assert.Empty(vm.Available);
+    }
+
+    [Fact]
+    public async Task Install_FromTheCatalog_InstallsAndAsksForARestart()
+    {
+        _shop.Entries = [Entry(NewKey, "Voice", null)];
+        _shop.Package = PluginTestFiles.CreatePackage(Directory.CreateDirectory(Path.Combine(_folder.FullName, "dl")).FullName,
+            key: NewKey);
+        using var vm = CreateViewModel(out var catalog);
+        vm.Load(new AppSettings());
+        await vm.RefreshCommand.ExecuteAsync(null);
+
+        await vm.InstallCommand.ExecuteAsync(Assert.Single(vm.Available));
+
+        Assert.False(vm.HasError, vm.ErrorText);
+        Assert.Equal(NewKey, Assert.Single(catalog.Installed).Descriptor.Key);
+        var addon = Assert.Single(vm.Installed);
+        Assert.True(addon.IsEnabled);
+        Assert.Equal("Will be loaded after restart", addon.Status);
+        Assert.True(vm.HasPendingChanges);
+        Assert.Empty(vm.Available);
+        Assert.Contains("installed", vm.StatusText);
+        // The downloaded package is not kept
+        Assert.False(File.Exists(_shop.Package));
+    }
+
+    [Fact]
+    public async Task InstallFromFile_AsksBeforeInstallingAnUnverifiedPackage()
+    {
+        var package = PluginTestFiles.CreatePackage(_folder.FullName, key: NewKey);
+        using var vm = CreateViewModel(out var catalog, pickedFile: package);
+        vm.Load(new AppSettings());
+
+        await vm.InstallFromFileCommand.ExecuteAsync(null);
+
+        Assert.True(vm.IsConfirmingFile);
+        Assert.Contains(NewKey, vm.PendingFileText);
+        Assert.Empty(catalog.Installed);
+
+        await vm.ConfirmInstallFromFileCommand.ExecuteAsync(null);
+
+        Assert.False(vm.IsConfirmingFile);
+        Assert.Equal(NewKey, Assert.Single(vm.Installed).Key);
+        // A package picked from disk is the user's file: it stays where it was
+        Assert.True(File.Exists(package));
+    }
+
+    [Fact]
+    public async Task InstallFromFile_InvalidPackage_ShowsTheError()
+    {
+        var file = Path.Combine(_folder.FullName, "broken.zip");
+        File.WriteAllText(file, "not a zip");
+        using var vm = CreateViewModel(out _, pickedFile: file);
+        vm.Load(new AppSettings());
+
+        await vm.InstallFromFileCommand.ExecuteAsync(null);
+
+        Assert.False(vm.IsConfirmingFile);
+        Assert.True(vm.HasError);
+    }
+
+    [Theory]
+    [InlineData("1.2.0", "1.2.0")]
+    [InlineData("v1.2.0", "1.2.0")]
+    [InlineData("1.2.0-beta.1", "1.2.0")]
+    [InlineData("1.2.0+abc123", "1.2.0")]
+    [InlineData("—", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void ParseVersion(string? value, string? expected)
+        => Assert.Equal(expected is null ? null : Version.Parse(expected), PluginsSettingsViewModel.ParseVersion(value));
+
+    private static string OtherPlatform => PluginShopCatalog.CurrentPlatform == "linux" ? "windows" : "linux";
+
+    private PluginsSettingsViewModel CreateViewModel(out PluginCatalog catalog, string? pickedFile = null)
+    {
+        catalog = PluginCatalog.Create(Root);
+        return new PluginsSettingsViewModel(catalog, new PluginInstaller(catalog), new FakeUninstaller(), _shop,
+            new FakeRegistry(), new FakeDialogs(), new FakePicker(pickedFile));
+    }
+
+    private static PluginShopEntry Entry(string id, string name, List<string>? platforms, string version = "1.0.0") => new()
+    {
+        Id = id,
+        Name = name,
+        Version = version,
+        Platforms = platforms,
+        Package = id + ".zip",
+        Size = 1,
+        Sha256 = new string('a', 64)
+    };
+
+    private sealed class FakeShop : IPluginShop
+    {
+        public bool IsConfigured { get; set; } = true;
+        public List<PluginShopEntry> Entries { get; set; } = [];
+        public Exception? Failure { get; set; }
+        public string? Package { get; set; }
+        public int CatalogRequests { get; private set; }
+
+        public Task<PluginShopCatalogResult> GetCatalogAsync(CancellationToken cancellationToken = default)
+        {
+            CatalogRequests++;
+            return Failure is not null
+                ? Task.FromException<PluginShopCatalogResult>(Failure)
+                : Task.FromResult(new PluginShopCatalogResult(Entries, SignatureVerified: true));
+        }
+
+        public Task<string> DownloadAsync(PluginShopEntry entry, IProgress<double>? progress,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(Package ?? throw new InvalidOperationException("No package"));
+    }
+
+    private sealed class FakeUninstaller : IPluginUninstaller
+    {
+        public Task<PluginRemovalResult> RemoveAsync(InstalledPlugin plugin, CancellationToken cancellationToken = default)
+            => Task.FromResult(PluginRemovalResult.PendingRestart);
+
+        public void CompletePendingRemovals()
+        {
+        }
+    }
+
+    private sealed class FakeRegistry : IPluginRegistry
+    {
+        public IReadOnlyList<PluginPageHostViewModel> Pages => [];
+        public bool HasSettings(string pluginDirectory) => false;
+        public PluginSettingsSession CreateSettingsSession(string pluginDirectory) => PluginSettingsSession.Empty;
+    }
+
+    private sealed class FakeDialogs : IDialogService
+    {
+        public Task<TResult?> ShowDialogAsync<TViewModel, TResult>(TViewModel viewModel) where TViewModel : BaseViewModel
+            => Task.FromResult(default(TResult));
+    }
+
+    private sealed class FakePicker(string? file) : IFolderPickerService
+    {
+        public Task<string?> PickFolderAsync(string title, Window? owner = null, string? startFolder = null)
+            => Task.FromResult<string?>(null);
+
+        public Task<string?> PickFileAsync(string title, IReadOnlyList<string> patterns, Window? owner = null)
+            => Task.FromResult(file);
+    }
+}

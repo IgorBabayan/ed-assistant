@@ -20,6 +20,11 @@ public sealed class InstalledPlugin(PluginDescriptor descriptor)
 
     /// <summary>Removal was requested but has to finish on the next start.</summary>
     public bool IsRemovalPending { get; internal set; }
+
+    /// <summary>Version of an installed update that replaces this one on the next start, or null.</summary>
+    public string? PendingVersion { get; internal set; }
+
+    public bool IsUpdatePending => PendingVersion is not null;
 }
 
 public interface IPluginCatalog
@@ -45,6 +50,29 @@ internal sealed class PluginCatalog : IPluginCatalog
 
     /// <summary>Called after an addon has been removed from disk.</summary>
     internal void Forget(InstalledPlugin plugin) => _installed.Remove(plugin);
+
+    /// <summary>The installed plugin with this key (folder name), or null.</summary>
+    internal InstalledPlugin? Find(string key) =>
+        _installed.FirstOrDefault(p => string.Equals(p.Descriptor.Key, key, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Called after a plugin has been installed (or replaced on disk while not loaded).</summary>
+    internal void AddOrReplace(InstalledPlugin plugin)
+    {
+        var index = _installed.FindIndex(p =>
+            string.Equals(p.Descriptor.Key, plugin.Descriptor.Key, StringComparison.OrdinalIgnoreCase));
+
+        if (index >= 0)
+        {
+            _installed[index] = plugin;
+            return;
+        }
+
+        // Same order as Discover, so the list doesn't reshuffle after a restart
+        index = _installed.FindIndex(p =>
+            StringComparer.OrdinalIgnoreCase.Compare(IOPath.GetFileName(p.Descriptor.Directory),
+                IOPath.GetFileName(plugin.Descriptor.Directory)) > 0);
+        _installed.Insert(index < 0 ? _installed.Count : index, plugin);
+    }
 
     public static PluginCatalog Create(string root) => new(root);
 

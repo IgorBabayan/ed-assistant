@@ -117,6 +117,8 @@ public class App : Avalonia.Application
         var pluginsRoot = IOPath.Combine(
 	        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ed-assistant", "plugins");
 
+        // Before discovery: updates installed while their plugin was running are swapped in now
+        PluginInstaller.ApplyPendingInstalls(pluginsRoot);
         var catalog = PluginCatalog.Create(pluginsRoot);
         // DbPathProvider has no dependencies; needed here because the container isn't built yet
         var databasePath = new DbPathProvider().GetDatabasePath();
