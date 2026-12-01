@@ -152,6 +152,26 @@ public sealed class NativeWindowDecorationsTests
         Assert.Empty(titleBar.Descendants(Avalonia + "Button"));
     }
 
+    [Theory]
+    [InlineData(MainWindow, "MainWindowDecorations")]
+    [InlineData(SettingsWindow, "SettingsWindowDecorations")]
+    public void CustomTitleBarWindow_CaptionButtonsSpanTitleBarHeight(string relativePath, string themeKey)
+    {
+        var window = LoadWindow(relativePath);
+        var theme = Assert.Single(window.Descendants(Avalonia + "ControlTheme"), element => (string?)element.Attribute(Xaml + "Key") == themeKey);
+
+        // Fluent fixes caption buttons at 30 px; clearing the height lets them stretch to the title bar
+        var style = Assert.Single(theme.Elements(Avalonia + "Style"),
+            element => (string?)element.Attribute("Selector") == "^ /template/ StackPanel#PART_OverlayPanel > Button");
+        var setter = Assert.Single(style.Elements(Avalonia + "Setter"));
+        Assert.Equal("Height", (string?)setter.Attribute("Property"));
+        Assert.Equal("NaN", (string?)setter.Attribute("Value"));
+
+        // Taller than Fluent's 30 px, so the stretched buttons are actually taller
+        var titleBarHeight = double.Parse((string)window.Attribute("ExtendClientAreaTitleBarHeightHint")!, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.True(titleBarHeight > 30, $"{relativePath} title bar is only {titleBarHeight} px");
+    }
+
     [Fact]
     public void MainWindow_TitleBarButtonsAreNotDragRegion()
     {

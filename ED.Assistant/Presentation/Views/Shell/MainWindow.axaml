@@ -30,6 +30,11 @@
 			<Style Selector="^ /template/ Button#PART_FullScreenButton">
 				<Setter Property="IsVisible" Value="False"/>
 			</Style>
+			<!-- Caption buttons span the whole title bar height instead of Fluent's fixed 30 px:
+			     no fixed height, so they stretch to the overlay panel (TitleBarHeight) -->
+			<Style Selector="^ /template/ StackPanel#PART_OverlayPanel > Button">
+				<Setter Property="Height" Value="NaN"/>
+			</Style>
 		</ControlTheme>
 	</Window.Resources>
 
