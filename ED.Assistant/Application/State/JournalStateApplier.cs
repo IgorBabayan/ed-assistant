@@ -43,13 +43,52 @@ internal class JournalStateApplier : IJournalStateApplier
 
 		dispatcher.On<ScanOrganicEvent>(ScanOrganicEvent.EventName, e =>
 		{
-			if (IsFirstSample(state, e))
+			var previous = PreviousScan(state, e);
+
+			if (e.ScanType == ScanType.Analyse)
 			{
-				state.PendingEvaluatorChanges.Add(new OrganicSampled(
-					e.Timestamp, e.SystemAddress, e.BodyId, e.SpeciesId, HasFirstFootStep(state, e)));
+				// Third sample: only now is the species collected and worth something when sold
+				if (previous?.ScanType != ScanType.Analyse)
+				{
+					state.PendingEvaluatorChanges.Add(new OrganicSampled(
+						e.Timestamp, e.SystemAddress, e.BodyId, e.SpeciesId, HasFirstFootStep(state, e)));
+					state.PendingAnnouncements.Add(Sample(state, e, 3));
+				}
+			}
+			else if (e.ScanType == ScanType.Sample)
+			{
+				// The game writes Log, Sample, Sample + Analyse: only the first Sample is the second sample
+				if (previous is null || previous.ScanType != ScanType.Sample)
+				{
+					state.PendingEvaluatorChanges.Add(new OrganicSampleIncomplete(
+						e.Timestamp, e.SystemAddress, e.BodyId, e.SpeciesId));
+					state.PendingAnnouncements.Add(Sample(state, e, 2));
+				}
+			}
+			else if (e.ScanType == ScanType.Log)
+			{
+				state.PendingAnnouncements.Add(Sample(state, e, 1));
 			}
 
 			state.Organics.Add(e);
+		});
+
+		dispatcher.On<DisembarkEvent>(DisembarkEvent.EventName, e =>
+		{
+			if (!e.OnPlanet || e.OnStation)
+				return;
+
+			// Once per body: later walks on it (or journals read again) are not first footfalls
+			if (!state.Footfalls.Add((e.SystemAddress, e.BodyId)))
+				return;
+
+			if (state.Scans.TryGetValue(e.BodyId, out var scan) &&
+			    scan.SystemAddress == e.SystemAddress &&
+			    !scan.WasFootfalled)
+			{
+				state.PendingAnnouncements.Add(new FirstFootfallAlert(e.SystemAddress, e.BodyId,
+					string.IsNullOrWhiteSpace(e.Body) ? scan.BodyName : e.Body));
+			}
 		});
 
 		dispatcher.On<SellOrganicDataEvent>(SellOrganicDataEvent.EventName, e =>
@@ -89,7 +128,14 @@ internal class JournalStateApplier : IJournalStateApplier
 
 		aggregator.RegisterByKey(
 			ScanEvent.EventName,
-			e => e.BodyId,
+			e =>
+			{
+				// The arrival star is scanned on arrival: never discovered means nobody was here before
+				if (IsUndiscoveredArrivalStar(state, e))
+					state.PendingAnnouncements.Add(new UndiscoveredSystemAlert(e.SystemAddress, e.StarSystem, e.StarType));
+
+				return e.BodyId;
+			},
 			state.Scans);
 
 		aggregator.RegisterByKey(
@@ -179,18 +225,33 @@ internal class JournalStateApplier : IJournalStateApplier
 		state.SystemSignals.Clear();
 	}
 	
-	private static bool IsFirstSample(JournalState state, ScanOrganicEvent e)
-	{
-		if (e.ScanType != ScanType.Sample)
-			return false;
-
-		var previous = state.Organics.LastOrDefault(o =>
+	// The last scan of the same species on the same body, before this one
+	private static ScanOrganicEvent? PreviousScan(JournalState state, ScanOrganicEvent e) =>
+		state.Organics.LastOrDefault(o =>
 			o.SystemAddress == e.SystemAddress &&
 			o.BodyId == e.BodyId &&
 			string.Equals(o.SpeciesId, e.SpeciesId, StringComparison.OrdinalIgnoreCase));
 
-		return previous is null || previous.ScanType != ScanType.Sample;
-	}
+	private static SampleAlert Sample(JournalState state, ScanOrganicEvent e, int samples) => new(
+		e.SystemAddress,
+		e.BodyId,
+		SpeciesName(e),
+		samples,
+		e.SpeciesId,
+		state.Scans.TryGetValue(e.BodyId, out var scan) && scan.SystemAddress == e.SystemAddress ? scan.BodyName : string.Empty,
+		HasFirstFootStep(state, e));
+
+	private static bool IsUndiscoveredArrivalStar(JournalState state, ScanEvent e) =>
+		!string.IsNullOrEmpty(e.StarType) &&
+		e.DistanceFromArrivalLS == 0 &&
+		!e.WasDiscovered &&
+		// Scanned again in the same visit: said once
+		!(state.Scans.TryGetValue(e.BodyId, out var known) && known.SystemAddress == e.SystemAddress);
+
+	private static string SpeciesName(ScanOrganicEvent e) =>
+		!string.IsNullOrWhiteSpace(e.Species) ? e.Species
+		: !string.IsNullOrWhiteSpace(e.Genus) ? e.Genus
+		: "Unknown species";
 
 	private static bool HasFirstFootStep(JournalState state, ScanOrganicEvent e) =>
 		state.Scans.TryGetValue(e.BodyId, out var scan) &&

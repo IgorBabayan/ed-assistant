@@ -1,6 +1,7 @@
 using System.Globalization;
 using ED.Assistant.Domain.Events;
 using ED.Assistant.Presentation.Helpers.Dashboard;
+using ED.Assistant.Presentation.ViewModels.Dashboard;
 
 namespace ED.Assistant.Tests.Dashboard;
 
@@ -88,7 +89,7 @@ public class RecentEventsBuilderTests
     }
 
     [Fact]
-    public void Build_ShowsTimeForToday_AndDateForOlderEvents()
+    public void Build_ShowsRelativeTime_AndDateForOlderEvents()
     {
         var local = Utc.ToLocalTime();
         var older = Utc.AddDays(-3);
@@ -96,12 +97,49 @@ public class RecentEventsBuilderTests
         var result = RecentEventsBuilder.Build(
             [
                 new LocationEvent { Timestamp = older, StarSystem = "Old" },
+                new LocationEvent { Timestamp = Utc.AddMinutes(-2), StarSystem = "Recent" },
                 new LocationEvent { Timestamp = Utc, StarSystem = "Now" }
             ],
             10, local);
 
-        Assert.Equal(local.ToString("HH:mm:ss", CultureInfo.InvariantCulture), result[0].Time);
-        Assert.Equal(older.ToLocalTime().ToString("dd.MM HH:mm", CultureInfo.InvariantCulture), result[1].Time);
-        Assert.False(string.IsNullOrEmpty(result[1].FullTime));
+        Assert.Equal(new[] { "just now", "2 min ago", older.ToLocalTime().ToString("dd.MM HH:mm", CultureInfo.InvariantCulture) },
+            result.Select(r => r.Ago));
+        Assert.False(string.IsNullOrEmpty(result[2].FullTime));
+    }
+
+    [Fact]
+    public void Build_GivesEveryEventATitleAndIcon()
+    {
+        var result = RecentEventsBuilder.Build(
+            [
+                new FSDJumpEvent { Timestamp = Utc, StarSystem = "Sol" },
+                new LocationEvent { Timestamp = Utc, Event = "CarrierJump", StarSystem = "Achenar" },
+                new LocationEvent { Timestamp = Utc, Event = "Location", StarSystem = "Sol" },
+                new LoadGameEvent { Timestamp = Utc, Ship = "Anaconda" },
+                new ScanEvent { Timestamp = Utc, BodyName = "Sol", StarType = "G" },
+                new FSSBodySignalsEvent { Timestamp = Utc, BodyName = "B 1", Signals = [] },
+                new SAASignalsFoundEvent { Timestamp = Utc, BodyName = "B 2", Signals = [] },
+                new ScanOrganicEvent { Timestamp = Utc, ScanType = "Log", Species = "Bacterium Aurasus" }
+            ],
+            50, Utc.ToLocalTime());
+
+        // Newest first
+        Assert.Equal(new[]
+        {
+            ("Organic Scan", RecentEventKind.Organic),
+            ("Surface Mapped", RecentEventKind.Signals),
+            ("Signals Detected", RecentEventKind.Signals),
+            ("Body Scanned", RecentEventKind.Scan),
+            ("Game Loaded", RecentEventKind.Game),
+            ("Location", RecentEventKind.System),
+            ("Carrier Jump", RecentEventKind.System),
+            ("System Entered", RecentEventKind.System)
+        }, result.Select(r => (r.Title, r.Kind)));
+
+        Assert.Equal(DashboardIcons.Organic, result[0].IconPath);
+        Assert.Equal(DashboardIcons.Signals, result[1].IconPath);
+        Assert.Equal(DashboardIcons.Scan, result[3].IconPath);
+        Assert.Equal(DashboardIcons.Ship, result[4].IconPath);
+        Assert.Equal(DashboardIcons.Location, result[7].IconPath);
     }
 }

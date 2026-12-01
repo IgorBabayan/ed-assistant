@@ -9,6 +9,16 @@
         <ApplicationIcon>Assets\logo.ico</ApplicationIcon>
     </PropertyGroup>
 
+    <!-- CI publishes with -p:AppVersion=1.0.<run number> (the release tag). It has to become the
+         assembly version: the title bar, Settings and the updater read it from there. Local builds
+         keep VersionPrefix (1.0.0). -->
+    <PropertyGroup Condition="'$(AppVersion)' != ''">
+        <Version>$(AppVersion)</Version>
+        <AssemblyVersion>$(AppVersion).0</AssemblyVersion>
+        <FileVersion>$(AppVersion).0</FileVersion>
+        <InformationalVersion>$(AppVersion)</InformationalVersion>
+    </PropertyGroup>
+
     <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('win'))">
         <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
         <!-- lets ubuntu-latest build the Windows target -->

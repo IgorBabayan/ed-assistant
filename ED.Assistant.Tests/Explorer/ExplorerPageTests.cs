@@ -1,0 +1,136 @@
+using ED.Assistant.Plugins.Explorer.Data;
+using ED.Assistant.Plugins.Explorer.Services;
+using ED.Assistant.Plugins.Explorer.Valuation;
+using ED.Assistant.Plugins.Explorer.ViewModels;
+using Material.Icons;
+using Microsoft.EntityFrameworkCore;
+
+namespace ED.Assistant.Tests.Explorer;
+
+/// <summary>The redesigned Explorer page: body groups, scan types, search, sort and pages in SQL.</summary>
+public sealed class ExplorerPageTests : IDisposable
+{
+    private static readonly HashSet<ScanKind> AllKinds = [.. ExplorerQuery.AllScanKinds];
+
+    private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("ed-assistant-explorer-");
+    private readonly ExplorerDbFactory _factory;
+
+    public ExplorerPageTests()
+    {
+        _factory = new ExplorerDbFactory(Path.Combine(_folder.FullName, "explorer.db"));
+        using var db = _factory.Create();
+        db.Database.Migrate();
+
+        db.Bodies.AddRange(
+            Body(1, "Byeia Aod FV-G b24-2 1", "High metal content body", 428_264, terraformable: true, mapped: true, firstDiscovery: true),
+            Body(2, "Byeia Aod ZB-F c11-8 3", "High metal content body", 169_171, mapped: true, firstDiscovery: true),
+            Body(3, "Byeia Aod ZB-F c11-8 8", "Icy body", 1_300, firstDiscovery: true),
+            Body(4, "Byeia Aod ZB-F c11-8 4", "Rocky ice body", 1_300, firstDiscovery: true),
+            Body(5, "Sol 3", "Earthlike body", 270_290),
+            Body(6, "Sold 1", "Icy body", 500, active: false));
+        db.SaveChanges();
+    }
+
+    public void Dispose()
+    {
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        _folder.Delete(recursive: true);
+    }
+
+    private static ExplorerBody Body(int id, string name, string planetClass, long value, bool terraformable = false,
+        bool mapped = false, bool firstDiscovery = false, bool active = true) => new()
+    {
+        Id = id,
+        SystemAddress = 1,
+        BodyId = id,
+        StarSystem = "Byeia",
+        BodyName = name,
+        PlanetClass = planetClass,
+        IsTerraformable = terraformable,
+        WasDiscovered = !firstDiscovery,
+        WasMapped = !firstDiscovery,
+        IsMapped = mapped,
+        IsEfficientMapping = true,
+        DateScanned = new DateTime(2026, 12, 1, 13, id, 0, DateTimeKind.Utc),
+        IsActive = active,
+        Value = value
+    };
+
+    private string[] Names(ExplorerFilter filter)
+    {
+        using var db = _factory.Create();
+        var active = db.Bodies.AsNoTracking().Where(x => x.IsActive);
+        return [.. ExplorerQuery.Sort(ExplorerQuery.Filter(active, filter), filter.Sort).Select(x => x.BodyName)];
+    }
+
+    private static ExplorerFilter Filter(string? search = null, string category = ExplorerCategories.All,
+        IReadOnlySet<ScanKind>? kinds = null, string sort = ExplorerQuery.SortValue) =>
+        new(search, category, kinds ?? AllKinds, sort);
+
+    [Fact]
+    public void Default_IsEveryUnsoldBodyByValue()
+        => Assert.Equal(new[] { "Byeia Aod FV-G b24-2 1", "Sol 3", "Byeia Aod ZB-F c11-8 3", "Byeia Aod ZB-F c11-8 8", "Byeia Aod ZB-F c11-8 4" },
+            Names(Filter()));
+
+    [Theory]
+    [InlineData(ExplorerCategories.HighMetal, new[] { "Byeia Aod FV-G b24-2 1", "Byeia Aod ZB-F c11-8 3" })]
+    [InlineData(ExplorerCategories.Icy, new[] { "Byeia Aod ZB-F c11-8 8" })]
+    [InlineData(ExplorerCategories.Rocky, new[] { "Byeia Aod ZB-F c11-8 4" })]
+    [InlineData(ExplorerCategories.Valuable, new[] { "Sol 3" })]
+    [InlineData(ExplorerCategories.GasGiants, new string[0])]
+    public void Category(string category, string[] names)
+        => Assert.Equal(names, Names(Filter(category: category)));
+
+    [Fact]
+    public void ScanKinds()
+    {
+        Assert.Equal(new[] { "Byeia Aod FV-G b24-2 1", "Byeia Aod ZB-F c11-8 3" },
+            Names(Filter(kinds: new HashSet<ScanKind> { ScanKind.FssFirstDiscoveryDss })));
+        Assert.Equal(new[] { "Sol 3" }, Names(Filter(kinds: new HashSet<ScanKind> { ScanKind.Fss })));
+        Assert.Empty(Names(Filter(kinds: new HashSet<ScanKind>())));
+    }
+
+    [Fact]
+    public void Search_IgnoresCase_AndKeepsWildcardsLiteral()
+    {
+        Assert.Equal(new[] { "Byeia Aod ZB-F c11-8 3", "Byeia Aod ZB-F c11-8 4", "Byeia Aod ZB-F c11-8 8" },
+            Names(Filter(search: "zb-f", sort: ExplorerQuery.SortName)));
+        Assert.Empty(Names(Filter(search: "%")));
+        Assert.Empty(Names(Filter(search: "_")));
+    }
+
+    [Fact]
+    public void Sort_Newest()
+        => Assert.Equal("Sol 3", Names(Filter(sort: ExplorerQuery.SortNewest))[0]);
+
+    [Fact]
+    public void Categories_MatchTheirJournalClasses()
+    {
+        Assert.True(ExplorerCategories.Contains(ExplorerCategories.All, "anything"));
+        Assert.True(ExplorerCategories.Contains(ExplorerCategories.GasGiants, "Sudarsky class III gas giant"));
+        Assert.False(ExplorerCategories.Contains(ExplorerCategories.Icy, "Rocky ice body"));
+        Assert.Null(ExplorerCategories.ClassesOf(ExplorerCategories.All));
+    }
+
+    [Theory]
+    [InlineData(1, 1, new[] { 1 })]
+    [InlineData(1, 5, new[] { 1, 2, 3 })]
+    [InlineData(3, 5, new[] { 1, 2, 3, 4, 5 })]
+    [InlineData(9, 10, new[] { 7, 8, 9, 10 })]
+    public void PagerNumbers(int current, int count, int[] numbers)
+        => Assert.Equal(numbers, ExplorerViewModel.PagerNumbers(current, count, 2));
+
+    [Fact]
+    public void Row_HasAPlanetPictureAndTypeGlyph()
+    {
+        var row = ExplorerItemViewModel.From(Body(1, "B", "High metal content body", 428_264, terraformable: true, mapped: true, firstDiscovery: true), 7, true);
+
+        Assert.Equal(7, row.Number);
+        Assert.True(row.IsTop);
+        Assert.Equal(BodyKinds.HighMetal, row.Kind);
+        Assert.Equal(MaterialIconKind.Atom, row.KindIcon);
+        Assert.Equal("High Metal Content Planet (TF)", row.Type);
+        Assert.Equal("FSS + FD + DSS", row.Scan);
+        Assert.Equal("428,264", row.Value);
+    }
+}

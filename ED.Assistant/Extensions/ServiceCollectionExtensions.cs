@@ -2,6 +2,7 @@
 using ED.Assistant.Application.Catalog;
 using ED.Assistant.Application.Dialog;
 using ED.Assistant.Application.Evaluation;
+using ED.Assistant.Application.Favorites;
 using ED.Assistant.Application.Linux;
 using ED.Assistant.Application.Navigation;
 using ED.Assistant.Application.Notifications;
@@ -48,6 +49,7 @@ internal static class ServiceCollectionExtensions
 		public IServiceCollection RegisterViewModels()
 		{
 			services.AddSingleton<MainWindowViewModel>()
+				.AddSingleton<JournalSessionViewModel>()
 				.AddSingleton<ConfirmDialogViewModel>()
 				.AddSingleton<SettingsViewModel>()
 				.AddSingleton<PluginsSettingsViewModel>()
@@ -66,6 +68,7 @@ internal static class ServiceCollectionExtensions
 		{
 			services.AddSingleton<IPathFinder, PathFinder>()
 				.AddSingleton<ISettingsStorage, SettingsStorage>()
+				.AddSingleton<IFavoritesStore, FavoritesStore>()
 				.AddSingleton<ILogStorage, LogStorage>()
 				.AddSingleton<IDialogService, DialogService>()
 				.AddSingleton<IFolderPickerService, FolderPickerService>()
@@ -82,6 +85,10 @@ internal static class ServiceCollectionExtensions
 				.AddSingleton<InAppNotificationService>()
 				.AddSingleton(DesktopNotifierFactory.Create())
 				.AddSingleton<AlertService>()
+				.AddSingleton(sp => new VoiceAnnouncer(
+					sp.GetRequiredService<ISpeechService>(),
+					() => sp.GetRequiredService<SpeechService>().CurrentSettings,
+					sp.GetRequiredService<IGenusCatalog>()))
 				.AddSingleton<BioSignalAlerter>()
 				.AddSingleton<IUpdateService, UpdateService>()
 				.AddSingleton<ISystemStructureBuilder, SystemStructureBuilder>()

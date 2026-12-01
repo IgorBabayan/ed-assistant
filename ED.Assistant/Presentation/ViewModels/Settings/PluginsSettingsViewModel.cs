@@ -48,6 +48,11 @@ public sealed partial class PluginsSettingsViewModel : ObservableObject, IDispos
 
 	public bool HasInstalled => Installed.Count > 0;
 
+	/// <summary>One line for the Plugins card of the General page: "4 installed · Explorer, Market Connector".</summary>
+	public string Summary => Installed.Count == 0
+		? "No plugins installed"
+		: $"{Installed.Count} installed · {string.Join(", ", Installed.Select(a => a.Name))}";
+
 	public bool HasAvailable => Available.Count > 0;
 
 	public bool IsShopConfigured => _shop.IsConfigured;
@@ -325,6 +330,7 @@ public sealed partial class PluginsSettingsViewModel : ObservableObject, IDispos
 		}
 
 		OnPropertyChanged(nameof(HasInstalled));
+		OnPropertyChanged(nameof(Summary));
 		OnPropertyChanged(nameof(HasAvailable));
 		OnPropertyChanged(nameof(IsCatalogEmpty));
 		OnPropertyChanged(nameof(HasPendingChanges));
@@ -396,6 +402,7 @@ public sealed partial class PluginsSettingsViewModel : ObservableObject, IDispos
 		}
 
 		OnPropertyChanged(nameof(HasInstalled));
+		OnPropertyChanged(nameof(Summary));
 		OnPropertyChanged(nameof(HasPendingChanges));
 	}
 

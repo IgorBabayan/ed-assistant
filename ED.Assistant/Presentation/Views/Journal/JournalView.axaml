@@ -4,176 +4,384 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Journal"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             xmlns:helpers="using:ED.Assistant.Presentation.Helpers.Journal"
+             mc:Ignorable="d" d:DesignWidth="1402" d:DesignHeight="780"
              x:Class="ED.Assistant.Presentation.Views.Journal.JournalView"
              x:DataType="vm:JournalViewModel">
-
 	<UserControl.Resources>
 		<FontFamily x:Key="JournalMonoFont">Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, monospace</FontFamily>
 	</UserControl.Resources>
 
 	<UserControl.Styles>
-		<!-- Row header: flat, full width, subtle hover -->
-		<Style Selector="Button.journal-row-header">
-			<Setter Property="Background" Value="Transparent"/>
-			<Setter Property="BorderThickness" Value="0"/>
-			<Setter Property="Padding" Value="8,5"/>
-			<Setter Property="CornerRadius" Value="4"/>
-			<Setter Property="HorizontalAlignment" Value="Stretch"/>
-			<Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-			<Setter Property="Cursor" Value="Hand"/>
+		<!-- Event pills, coloured by group (Tag = JournalCategories key) -->
+		<Style Selector="Border.event-pill">
+			<Setter Property="Height" Value="24"/>
+			<Setter Property="Padding" Value="8,0,12,0"/>
+			<Setter Property="CornerRadius" Value="12"/>
+			<Setter Property="BorderThickness" Value="1"/>
+			<Setter Property="BorderBrush" Value="#3A5468"/>
+			<Setter Property="Background" Value="#26314A5E"/>
+			<Setter Property="TextElement.Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+			<Setter Property="HorizontalAlignment" Value="Left"/>
+			<Setter Property="VerticalAlignment" Value="Center"/>
 		</Style>
-		<Style Selector="Button.journal-row-header:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-			<Setter Property="Background" Value="#16222D"/>
-		</Style>
-		<Style Selector="Button.journal-row-header:pressed /template/ ContentPresenter#PART_ContentPresenter">
-			<Setter Property="Background" Value="#1D2A3D"/>
-		</Style>
-
-		<Style Selector="Border.journal-row.expanded Button.journal-row-header /template/ ContentPresenter#PART_ContentPresenter">
-			<Setter Property="Background" Value="#16222D"/>
-		</Style>
-
-		<!-- Chevron rotates when the row opens -->
-		<Style Selector="materialIcons|MaterialIcon.journal-chevron">
-			<Setter Property="RenderTransform" Value="rotate(0deg)"/>
-			<Setter Property="Transitions">
-				<Transitions>
-					<TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12"/>
-				</Transitions>
-			</Setter>
-		</Style>
-		<Style Selector="Border.journal-row.expanded materialIcons|MaterialIcon.journal-chevron">
-			<Setter Property="RenderTransform" Value="rotate(90deg)"/>
-		</Style>
-
-		<Style Selector="TextBlock.journal-raw">
-			<Setter Property="FontFamily" Value="{StaticResource JournalMonoFont}"/>
-			<Setter Property="FontSize" Value="12"/>
-			<Setter Property="Foreground" Value="#9FB0C4"/>
+		<Style Selector="Border.event-pill TextBlock">
+			<Setter Property="FontSize" Value="13"/>
+			<Setter Property="FontWeight" Value="SemiBold"/>
+			<Setter Property="VerticalAlignment" Value="Center"/>
 			<Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-			<Setter Property="VerticalAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="Border.event-pill[Tag=Organic]">
+			<Setter Property="Background" Value="#2645D483"/>
+			<Setter Property="BorderBrush" Value="#3D9B62"/>
+			<Setter Property="TextElement.Foreground" Value="#7BE8AE"/>
+		</Style>
+		<Style Selector="Border.event-pill[Tag=Exploration]">
+			<Setter Property="Background" Value="#2626D4EF"/>
+			<Setter Property="BorderBrush" Value="#1F8CA0"/>
+			<Setter Property="TextElement.Foreground" Value="#66E5F5"/>
+		</Style>
+		<Style Selector="Border.event-pill[Tag=Travel]">
+			<Setter Property="Background" Value="#264FA3FF"/>
+			<Setter Property="BorderBrush" Value="#3A73B5"/>
+			<Setter Property="TextElement.Foreground" Value="#8EC2FF"/>
+		</Style>
+		<Style Selector="Border.event-pill[Tag=Ship]">
+			<Setter Property="Background" Value="#26B86CFF"/>
+			<Setter Property="BorderBrush" Value="#7E4FB0"/>
+			<Setter Property="TextElement.Foreground" Value="#D0A6FF"/>
+		</Style>
+		<Style Selector="Border.event-pill[Tag=On-foot]">
+			<Setter Property="Background" Value="#33E9A23D"/>
+			<Setter Property="BorderBrush" Value="#A8772F"/>
+			<Setter Property="TextElement.Foreground" Value="#F2B860"/>
+		</Style>
+		<Style Selector="Border.event-pill[Tag=Cargo]">
+			<Setter Property="Background" Value="#2645C4B0"/>
+			<Setter Property="BorderBrush" Value="#2F8C7E"/>
+			<Setter Property="TextElement.Foreground" Value="#7FE0D2"/>
 		</Style>
 
-		<Style Selector="Border.journal-event">
-			<Setter Property="Background" Value="#1D2A3D"/>
-			<Setter Property="CornerRadius" Value="4"/>
-			<Setter Property="Padding" Value="6,1"/>
-			<Setter Property="Margin" Value="6,0,10,0"/>
-			<Setter Property="MinWidth" Value="140"/>
-			<Setter Property="VerticalAlignment" Value="Center"/>
+		<!-- Group chips -->
+		<Style Selector="Button.chip">
+			<Setter Property="Height" Value="36"/>
+			<Setter Property="Padding" Value="12,0,8,0"/>
+			<Setter Property="CornerRadius" Value="18"/>
+			<Setter Property="BorderThickness" Value="1"/>
+			<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+			<Setter Property="Background" Value="{StaticResource CardBackgroundBrush}"/>
+			<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+			<Setter Property="VerticalContentAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="Button.chip:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+			<Setter Property="Background" Value="{StaticResource NavHoverBackgroundBrush}"/>
+			<Setter Property="BorderBrush" Value="{StaticResource ButtonBorderBrush}"/>
+			<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+		</Style>
+		<Style Selector="Button.chip.active /template/ ContentPresenter#PART_ContentPresenter">
+			<Setter Property="Background" Value="{StaticResource NavSelectedBackgroundBrush}"/>
+			<Setter Property="BorderBrush" Value="{StaticResource PrimaryAccentBrush}"/>
+		</Style>
+		<Style Selector="Border.chip-count">
+			<Setter Property="MinWidth" Value="30"/>
+			<Setter Property="Height" Value="22"/>
+			<Setter Property="Padding" Value="8,0"/>
+			<Setter Property="CornerRadius" Value="11"/>
+			<Setter Property="Background" Value="{StaticResource BadgeBackgroundBrush}"/>
+		</Style>
+		<Style Selector="Button.chip.active Border.chip-count">
+			<Setter Property="Background" Value="{StaticResource PrimaryButtonBackgroundBrush}"/>
+		</Style>
+		<Style Selector="Button.chip.active Border.chip-count TextBlock">
+			<Setter Property="Foreground" Value="{StaticResource PrimaryButtonTextBrush}"/>
 		</Style>
 
-		<Style Selector="Border.journal-json">
-			<Setter Property="Background" Value="{StaticResource BackgroundBrush}"/>
-			<Setter Property="BorderBrush" Value="#233044"/>
+		<!-- Compact table rows: the journal can hold thousands of lines -->
+		<Style Selector="ListBox.ed-table.journal ListBoxItem">
+			<Setter Property="Height" Value="36"/>
+			<Setter Property="Margin" Value="0,0,0,2"/>
+		</Style>
+
+		<Style Selector="Border.details-box">
+			<Setter Property="Background" Value="{StaticResource RowBackgroundBrush}"/>
+			<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
 			<Setter Property="BorderThickness" Value="1"/>
 			<Setter Property="CornerRadius" Value="6"/>
-			<Setter Property="Padding" Value="12,10"/>
-			<Setter Property="Margin" Value="30,2,8,8"/>
+			<Setter Property="Padding" Value="12,8"/>
+		</Style>
+		<Style Selector="TextBlock.json">
+			<Setter Property="FontFamily" Value="{StaticResource JournalMonoFont}"/>
+		</Style>
+		<Style Selector="SelectableTextBlock.json">
+			<Setter Property="FontFamily" Value="{StaticResource JournalMonoFont}"/>
+			<Setter Property="FontSize" Value="13"/>
+			<Setter Property="Foreground" Value="#9FE7B5"/>
+			<Setter Property="TextWrapping" Value="Wrap"/>
 		</Style>
 	</UserControl.Styles>
 
-	<Grid RowDefinitions="Auto,*" Margin="{StaticResource Margin15}">
+	<!-- Journal page of the design: stat tiles, filters, group chips, the lines and the selected line -->
+	<Grid RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="14">
 
-		<!-- Toolbar -->
-		<Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,10">
-			<TextBox Grid.Column="0"
-					 Text="{Binding SearchText}"
-					 PlaceholderText="Search the journal — e.g. FSDJump, or Scan Earthlike"
-					 VerticalContentAlignment="Center">
+		<!-- Header -->
+		<Grid Grid.Row="0" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+			<Image Source="/Assets/UI/Icons/button-journal.png" Width="44" Height="44" VerticalAlignment="Center"/>
+			<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+				<TextBlock Classes="ed-page-title" Text="Journal"/>
+				<TextBlock Classes="ed-page-subtitle" Text="Browse, search and inspect Elite Dangerous journal events."/>
+			</StackPanel>
+		</Grid>
+
+		<!-- Stat tiles -->
+		<Grid Grid.Row="1" ColumnDefinitions="*,*,1.4*,1.2*" ColumnSpacing="12">
+			<Border Grid.Column="0" Classes="ed-stat" Height="72">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="FormatListBulleted" Width="32" Height="32" Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center">
+						<TextBlock Classes="ed-text s14 muted" Text="Total lines"/>
+						<TextBlock Classes="ed-text s21 bold" Text="{Binding TotalLines, StringFormat='{}{0:N0}'}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+			<Border Grid.Column="1" Classes="ed-stat" Height="72">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="LayersOutline" Width="32" Height="32" Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center">
+						<TextBlock Classes="ed-text s14 muted" Text="Event types"/>
+						<TextBlock Classes="ed-text s21 bold" Text="{Binding EventTypeCount}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+			<Border Grid.Column="2" Classes="ed-stat" Height="72">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="FileDocumentOutline" Width="32" Height="32" Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center">
+						<TextBlock Classes="ed-text s14 muted" Text="Current file"/>
+						<TextBlock Classes="ed-text s16 bold" ToolTip.Tip="{Binding CurrentFile}" Text="{Binding CurrentFile}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+			<Border Grid.Column="3" Classes="ed-stat" Height="72">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="LightningBoltOutline" Width="32" Height="32" Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center">
+						<TextBlock Classes="ed-text s14 muted" Text="Latest event"/>
+						<TextBlock Classes="ed-text s21 bold" Foreground="#6BE3A0" Text="{Binding LatestEvent}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+		</Grid>
+
+		<!-- Search and filters -->
+		<Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="10">
+			<TextBox Classes="ed-search" PlaceholderText="Search events, systems, bodies, or JSON..." Text="{Binding SearchText}">
 				<TextBox.InnerLeftContent>
-					<materialIcons:MaterialIcon Kind="Magnify"
-												Width="18" Height="18"
-												Margin="8,0,0,0"
-												Foreground="#7D8DA6"/>
+					<materialIcons:MaterialIcon Kind="Magnify" Width="20" Height="20" Margin="10,0,4,0"
+					                            Foreground="{StaticResource SecondaryTextBrush}"/>
 				</TextBox.InnerLeftContent>
 				<TextBox.InnerRightContent>
-					<Button Command="{Binding ClearSearchCommand}"
-							IsVisible="{Binding HasSearchText}"
-							Background="Transparent"
-							Padding="6"
-							ToolTip.Tip="Clear search">
-						<materialIcons:MaterialIcon Kind="Close" Width="14" Height="14"/>
+					<Button Classes="ed-column" Margin="0,0,8,0" ToolTip.Tip="Clear search"
+					        IsVisible="{Binding HasSearchText}" Command="{Binding ClearSearchCommand}">
+						<materialIcons:MaterialIcon Kind="Close" Width="16" Height="16"/>
 					</Button>
 				</TextBox.InnerRightContent>
 			</TextBox>
-
-			<TextBlock Grid.Column="1"
-					   Classes="dashboard-label"
-					   Text="{Binding Summary}"
-					   Margin="12,0"/>
-
-			<ToggleButton Grid.Column="2"
-						  IsChecked="{Binding IsFollowing}"
-						  ToolTip.Tip="Follow new lines">
-				<materialIcons:MaterialIcon Kind="ArrowCollapseDown" Width="18" Height="18"/>
-			</ToggleButton>
+			<ComboBox Grid.Column="1" Classes="ed-combo" MinWidth="190" ToolTip.Tip="Event type"
+			          ItemsSource="{Binding EventTypes}" SelectedItem="{Binding SelectedEventType}"/>
+			<ComboBox Grid.Column="2" Classes="ed-combo" MinWidth="170" ToolTip.Tip="Time range, counted back from the newest line"
+			          ItemsSource="{Binding TimeRanges}" SelectedItem="{Binding SelectedTimeRange}"/>
+			<ComboBox Grid.Column="3" Classes="ed-combo" MinWidth="160" ToolTip.Tip="Order"
+			          ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSort}"/>
+			<Button Grid.Column="4" Classes="ed-button primary" Width="44" Padding="0"
+			        ToolTip.Tip="Export the shown lines to a file"
+			        Click="OnExportClick">
+				<materialIcons:MaterialIcon Kind="Download" Width="22" Height="22"/>
+			</Button>
 		</Grid>
 
-		<!-- Log -->
-		<Border Grid.Row="1" Classes="dashboard-card" Padding="4">
-			<Grid>
-				<ScrollViewer x:Name="LogScroll"
-							  HorizontalScrollBarVisibility="Disabled"
-							  IsVisible="{Binding HasEntries}">
-					<ItemsControl x:Name="LogItems" ItemsSource="{Binding Entries}">
-						<ItemsControl.ItemsPanel>
-							<ItemsPanelTemplate>
-								<VirtualizingStackPanel/>
-							</ItemsPanelTemplate>
-						</ItemsControl.ItemsPanel>
+		<!-- Group chips -->
+		<ItemsControl Grid.Row="3" ItemsSource="{Binding Categories}">
+			<ItemsControl.ItemsPanel>
+				<ItemsPanelTemplate>
+					<WrapPanel ItemSpacing="10" LineSpacing="8"/>
+				</ItemsPanelTemplate>
+			</ItemsControl.ItemsPanel>
+			<ItemsControl.ItemTemplate>
+				<DataTemplate x:DataType="vm:JournalCategoryViewModel">
+					<Button Classes="chip" Classes.active="{Binding IsSelected}"
+					        Command="{Binding $parent[UserControl].((vm:JournalViewModel)DataContext).SelectCategoryCommand}"
+					        CommandParameter="{Binding Key}">
+						<StackPanel Orientation="Horizontal" Spacing="10">
+							<materialIcons:MaterialIcon Kind="{Binding Icon}" Width="18" Height="18"/>
+							<TextBlock Classes="ed-text s14" VerticalAlignment="Center" Text="{Binding Key}"/>
+							<Border Classes="chip-count">
+								<TextBlock Classes="ed-text s13 bold" HorizontalAlignment="Center" VerticalAlignment="Center"
+								           Text="{Binding Count, StringFormat='{}{0:N0}'}"/>
+							</Border>
+						</StackPanel>
+					</Button>
+				</DataTemplate>
+			</ItemsControl.ItemTemplate>
+		</ItemsControl>
 
-						<ItemsControl.ItemTemplate>
+		<Grid Grid.Row="4" ColumnSpacing="16">
+			<Grid.ColumnDefinitions>
+				<ColumnDefinition Width="1.6*" MinWidth="560"/>
+				<ColumnDefinition Width="*" MinWidth="380"/>
+			</Grid.ColumnDefinitions>
+
+			<!-- Lines -->
+			<Border Grid.Column="0" Classes="ed-panel" Padding="10,6,10,10">
+				<Grid RowDefinitions="Auto,*" RowSpacing="4">
+					<Grid ColumnDefinitions="60,180,190,*" ColumnSpacing="10" Margin="11,0,17,0" Height="30">
+						<TextBlock Classes="ed-column-title" Text="#"/>
+						<TextBlock Grid.Column="1" Classes="ed-column-title" Text="EVENT"/>
+						<StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+							<TextBlock Classes="ed-column-title" Text="TIMESTAMP"/>
+							<materialIcons:MaterialIcon Kind="ArrowDown" Width="14" Height="14" IsVisible="{Binding IsNewestFirst}"/>
+							<materialIcons:MaterialIcon Kind="ArrowUp" Width="14" Height="14" IsVisible="{Binding !IsNewestFirst}"/>
+						</StackPanel>
+						<TextBlock Grid.Column="3" Classes="ed-column-title" Text="SUMMARY"/>
+					</Grid>
+
+					<ListBox Grid.Row="1"
+					         Classes="ed-table journal"
+					         ItemsSource="{Binding Entries}"
+					         SelectedItem="{Binding SelectedEntry}">
+						<ListBox.ItemTemplate>
 							<DataTemplate x:DataType="vm:JournalEntryViewModel">
-								<Border Classes="journal-row"
-										Classes.expanded="{Binding IsExpanded}">
-									<StackPanel>
-										<Button Classes="journal-row-header"
-												Command="{Binding ToggleCommand}">
-											<Grid ColumnDefinitions="Auto,Auto,*">
-												<materialIcons:MaterialIcon Grid.Column="0"
-																			Classes="journal-chevron"
-																			Kind="ChevronRight"
-																			Width="16" Height="16"
-																			Foreground="#7D8DA6"/>
-
-												<Border Grid.Column="1" Classes="journal-event">
-													<TextBlock Text="{Binding EventName}"
-															   FontSize="12"
-															   FontWeight="SemiBold"
-															   Foreground="{StaticResource PrimaryAccentBrush}"/>
-												</Border>
-
-												<TextBlock Grid.Column="2"
-														   Classes="journal-raw"
-														   Text="{Binding RawLine}"/>
-											</Grid>
-										</Button>
-
-										<Border Classes="journal-json" IsVisible="{Binding IsExpanded}">
-											<SelectableTextBlock Text="{Binding FormattedJson}"
-																 FontFamily="{StaticResource JournalMonoFont}"
-																 FontSize="12"
-																 TextWrapping="Wrap"
-																 Foreground="{StaticResource PrimaryTextBrush}"/>
-										</Border>
-									</StackPanel>
-								</Border>
+								<Grid ColumnDefinitions="60,180,190,*" ColumnSpacing="10" Margin="10,0,6,0">
+									<TextBlock Classes="ed-text s13 muted" VerticalAlignment="Center" Text="{Binding Sequence}"/>
+									<Border Grid.Column="1" Classes="event-pill" Tag="{Binding Category}">
+										<StackPanel Orientation="Horizontal" Spacing="6">
+											<materialIcons:MaterialIcon Kind="{Binding Icon}" Width="15" Height="15"/>
+											<TextBlock MaxWidth="130" Text="{Binding EventName}"/>
+										</StackPanel>
+									</Border>
+									<TextBlock Grid.Column="2" Classes="ed-text s13 json" VerticalAlignment="Center" Text="{Binding TimestampText}"/>
+									<TextBlock Grid.Column="3" Classes="ed-text s14" VerticalAlignment="Center"
+									           ToolTip.Tip="{Binding Summary}" Text="{Binding Summary}"/>
+								</Grid>
 							</DataTemplate>
-						</ItemsControl.ItemTemplate>
-					</ItemsControl>
-				</ScrollViewer>
+						</ListBox.ItemTemplate>
+					</ListBox>
 
-				<TextBlock Classes="dashboard-label"
-						   Text="{Binding EmptyMessage}"
-						   IsVisible="{Binding !HasEntries}"
-						   HorizontalAlignment="Center"
-						   VerticalAlignment="Center"
-						   TextWrapping="Wrap"
-						   TextAlignment="Center"
-						   Margin="20"/>
-			</Grid>
-		</Border>
+					<TextBlock Grid.Row="1"
+					           Classes="ed-text s15 muted"
+					           HorizontalAlignment="Center"
+					           VerticalAlignment="Center"
+					           TextWrapping="Wrap"
+					           TextAlignment="Center"
+					           IsVisible="{Binding !HasEntries}"
+					           Text="{Binding EmptyMessage}"/>
+				</Grid>
+			</Border>
+
+			<!-- Selected line -->
+			<Border Grid.Column="1" Classes="ed-panel" Padding="18,14" BorderBrush="{StaticResource PrimaryAccentBrush}">
+				<Panel>
+					<TextBlock Classes="ed-text s15 muted"
+					           HorizontalAlignment="Center"
+					           VerticalAlignment="Center"
+					           IsVisible="{Binding !HasSelection}"
+					           Text="Select a line to see its details."/>
+
+					<ScrollViewer IsVisible="{Binding HasSelection}"
+					              VerticalScrollBarVisibility="Auto"
+					              HorizontalScrollBarVisibility="Disabled">
+						<StackPanel Spacing="12" Margin="0,0,6,0">
+							<Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="10">
+								<materialIcons:MaterialIcon Kind="{Binding SelectedEntry.Icon}" Width="28" Height="28"
+								                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+								<TextBlock Grid.Column="1" Classes="ed-text s22 bold" VerticalAlignment="Center"
+								           Text="{Binding SelectedEntry.EventName, FallbackValue=''}"/>
+								<TextBlock Grid.Column="2" Classes="ed-text s14 muted" VerticalAlignment="Center"
+								           Text="{Binding SelectedPosition}"/>
+								<Button Grid.Column="3" Classes="ed-square" ToolTip.Tip="Previous line" Command="{Binding SelectPreviousCommand}">
+									<materialIcons:MaterialIcon Kind="ChevronLeft" Width="20" Height="20"/>
+								</Button>
+								<Button Grid.Column="4" Classes="ed-square" ToolTip.Tip="Next line" Command="{Binding SelectNextCommand}">
+									<materialIcons:MaterialIcon Kind="ChevronRight" Width="20" Height="20"/>
+								</Button>
+							</Grid>
+
+							<StackPanel Orientation="Horizontal" Spacing="16">
+								<StackPanel Orientation="Horizontal" Spacing="8">
+									<materialIcons:MaterialIcon Kind="CalendarMonthOutline" Width="18" Height="18"
+									                            Foreground="{StaticResource SecondaryTextBrush}"/>
+									<TextBlock Classes="ed-text s14 json" VerticalAlignment="Center"
+									           Text="{Binding SelectedEntry.TimestampText, FallbackValue=''}"/>
+								</StackPanel>
+								<Border Background="{StaticResource DividerBrush}" Width="1" Height="18"/>
+								<StackPanel Orientation="Horizontal" Spacing="8">
+									<TextBlock Classes="ed-text s14 muted" VerticalAlignment="Center" Text="Group:"/>
+									<Border Classes="event-pill" Tag="{Binding SelectedEntry.Category, FallbackValue=''}">
+										<TextBlock Text="{Binding SelectedEntry.Category, FallbackValue=''}"/>
+									</Border>
+								</StackPanel>
+							</StackPanel>
+
+							<StackPanel Orientation="Horizontal" Spacing="10">
+								<materialIcons:MaterialIcon Kind="TextBoxOutline" Width="20" Height="20" Foreground="{StaticResource PrimaryAccentBrush}"/>
+								<TextBlock Classes="ed-text s16 bold" Text="Summary"/>
+							</StackPanel>
+							<Border Classes="details-box">
+								<SelectableTextBlock Foreground="{StaticResource PrimaryTextBrush}" FontSize="14" TextWrapping="Wrap"
+								                     Text="{Binding SelectedEntry.Summary, FallbackValue=''}"/>
+							</Border>
+
+							<StackPanel Orientation="Horizontal" Spacing="10">
+								<materialIcons:MaterialIcon Kind="LayersOutline" Width="20" Height="20" Foreground="{StaticResource PrimaryAccentBrush}"/>
+								<TextBlock Classes="ed-text s16 bold" Text="Metadata"/>
+							</StackPanel>
+							<Border Classes="details-box" Padding="0,4">
+								<ItemsControl ItemsSource="{Binding SelectedEntry.Metadata, FallbackValue={x:Null}}">
+									<ItemsControl.ItemTemplate>
+										<DataTemplate x:DataType="helpers:JournalField">
+											<Grid ColumnDefinitions="0.9*,*" ColumnSpacing="12" Margin="12,3">
+												<TextBlock Classes="ed-text s14" Foreground="{StaticResource HeadingTextBrush}"
+												           ToolTip.Tip="{Binding Key}" Text="{Binding Key}"/>
+												<SelectableTextBlock Grid.Column="1" FontSize="14" TextWrapping="Wrap"
+												                     Foreground="{StaticResource PrimaryTextBrush}"
+												                     Text="{Binding Value}"/>
+											</Grid>
+										</DataTemplate>
+									</ItemsControl.ItemTemplate>
+								</ItemsControl>
+							</Border>
+
+							<Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+								<materialIcons:MaterialIcon Kind="CodeTags" Width="20" Height="20" Foreground="{StaticResource PrimaryAccentBrush}"/>
+								<TextBlock Grid.Column="1" Classes="ed-text s16 bold" VerticalAlignment="Center" Text="JSON (event)"/>
+								<Button Grid.Column="2" Classes="ed-button" Height="32" ToolTip.Tip="Copy the JSON" Click="OnCopyJsonClick">
+									<StackPanel Orientation="Horizontal" Spacing="6">
+										<materialIcons:MaterialIcon Kind="ContentCopy" Width="16" Height="16"/>
+										<TextBlock FontSize="13" VerticalAlignment="Center" Text="Copy JSON"/>
+									</StackPanel>
+								</Button>
+								<Button Grid.Column="3" Classes="ed-button" Height="32" Command="{Binding ToggleJsonCommand}">
+									<Panel>
+										<StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsJsonExpanded}">
+											<materialIcons:MaterialIcon Kind="ChevronUp" Width="16" Height="16"/>
+											<TextBlock FontSize="13" VerticalAlignment="Center" Text="Collapse"/>
+										</StackPanel>
+										<StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding !IsJsonExpanded}">
+											<materialIcons:MaterialIcon Kind="ChevronDown" Width="16" Height="16"/>
+											<TextBlock FontSize="13" VerticalAlignment="Center" Text="Expand"/>
+										</StackPanel>
+									</Panel>
+								</Button>
+							</Grid>
+							<!-- Indented once per line, when the line is first selected -->
+							<Border Classes="details-box" Background="{StaticResource BackgroundBrush}" Padding="14,10"
+							        IsVisible="{Binding IsJsonExpanded}">
+								<SelectableTextBlock Classes="json"
+								                     Text="{Binding SelectedEntry.FormattedJson, FallbackValue=''}"/>
+							</Border>
+						</StackPanel>
+					</ScrollViewer>
+				</Panel>
+			</Border>
+		</Grid>
 	</Grid>
 </UserControl>

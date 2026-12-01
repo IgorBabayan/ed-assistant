@@ -5,28 +5,60 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ED.Assistant.Plugins.Explorer.Data;
 using ED.Assistant.Plugins.Explorer.Services;
+using ED.Assistant.Plugins.Explorer.Valuation;
 using Microsoft.EntityFrameworkCore;
 
 namespace ED.Assistant.Plugins.Explorer.ViewModels;
 
 public sealed partial class ExplorerViewModel : ObservableObject, IPluginPageViewModel, IDisposable
 {
+    /// <summary>Rows per page: filtering, sorting and paging run in SQL, one page is loaded at a time.</summary>
+    public const int PageSize = 25;
+
+    // Pager buttons around the current page
+    private const int PagerWindow = 2;
+
+    // Typing in the search box: query once the user pauses
+    private static readonly TimeSpan SearchDelay = TimeSpan.FromMilliseconds(250);
+
     private readonly ExplorerDbFactory _dbFactory;
     private readonly ExplorerSyncService _sync;
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
-
-    // Only the newest bodies are loaded up front; older ones are fetched as the list scrolls
-    private const int PageSize = 100;
-
-    // Paging state, only touched while holding _refreshGate.
-    // Keyset cursor = last loaded row in (DateScanned desc, Id desc) order: unlike Skip(),
-    // it doesn't shift or duplicate rows when new scans arrive between pages.
-    private (DateTime DateScanned, int Id)? _cursor;
-    private int _loadedCount;
-    private volatile bool _hasMore;
+    private CancellationTokenSource? _search;
 
     public ObservableCollection<ExplorerItemViewModel> Items { get; } = [];
 
+    public ObservableCollection<ExplorerPageButton> Pages { get; } = [];
+
+    public IReadOnlyList<ExplorerCategoryViewModel> Categories { get; }
+
+    public IReadOnlyList<ExplorerScanFilterViewModel> ScanFilters { get; }
+
+    public IReadOnlyList<string> CategoryKeys => ExplorerCategories.Keys;
+
+    public IReadOnlyList<string> SortOptions => ExplorerQuery.Sorts;
+
+    [ObservableProperty]
+    public partial string SearchText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string SelectedCategory { get; set; } = ExplorerCategories.All;
+
+    [ObservableProperty]
+    public partial string SelectedSort { get; set; } = ExplorerQuery.SortValue;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPreviousPage), nameof(HasNextPage))]
+    public partial int CurrentPage { get; set; } = 1;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPreviousPage), nameof(HasNextPage))]
+    public partial int PageCount { get; private set; } = 1;
+
+    [ObservableProperty]
+    public partial string RangeText { get; private set; } = "0 of 0";
+
+    // Summary tiles (every unsold body, before the filters)
     [ObservableProperty]
     public partial int UnsoldCount { get; set; }
 
@@ -35,6 +67,12 @@ public sealed partial class ExplorerViewModel : ObservableObject, IPluginPageVie
 
     [ObservableProperty]
     public partial int FirstDiscoveryCount { get; set; }
+
+    [ObservableProperty]
+    public partial string TopValue { get; private set; } = "—";
+
+    [ObservableProperty]
+    public partial string TopType { get; private set; } = string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasImportMessage))]
@@ -56,10 +94,18 @@ public sealed partial class ExplorerViewModel : ObservableObject, IPluginPageVie
 
     public bool HasItems => Items.Count > 0;
 
+    public bool HasPreviousPage => CurrentPage > 1;
+
+    public bool HasNextPage => CurrentPage < PageCount;
+
     public ExplorerViewModel(ExplorerDbFactory dbFactory, ExplorerSyncService sync)
     {
         _dbFactory = dbFactory;
         _sync = sync;
+
+        Categories = [.. ExplorerCategories.Keys.Select(key => new ExplorerCategoryViewModel(key, ExplorerCategories.Icon(key)))];
+        ScanFilters = [.. ExplorerQuery.AllScanKinds.Select(kind => new ExplorerScanFilterViewModel(kind, OnFiltersChanged))];
+        UpdateCategorySelection();
 
         _sync.Progress += OnProgress;
         _sync.Synced += OnSynced;
@@ -71,6 +117,8 @@ public sealed partial class ExplorerViewModel : ObservableObject, IPluginPageVie
     {
         _sync.Progress -= OnProgress;
         _sync.Synced -= OnSynced;
+        _search?.Cancel();
+        _search?.Dispose();
         _refreshGate.Dispose();
     }
 
@@ -80,6 +128,75 @@ public sealed partial class ExplorerViewModel : ObservableObject, IPluginPageVie
 
     [RelayCommand]
     private void DismissImportMessage() => ImportMessage = null;
+
+    [RelayCommand]
+    private void SelectCategory(string? category) =>
+        SelectedCategory = category is not null && ExplorerCategories.Keys.Contains(category) ? category : ExplorerCategories.All;
+
+    [RelayCommand]
+    private void GoToPage(int page)
+    {
+        var target = Math.Clamp(page, 1, PageCount);
+        if (target == CurrentPage)
+            return;
+
+        CurrentPage = target;
+        _ = RefreshSafeAsync();
+    }
+
+    [RelayCommand]
+    private void PreviousPage() => GoToPage(CurrentPage - 1);
+
+    [RelayCommand]
+    private void NextPage() => GoToPage(CurrentPage + 1);
+
+    partial void OnSelectedCategoryChanged(string value)
+    {
+        UpdateCategorySelection();
+        OnFiltersChanged();
+    }
+
+    partial void OnSelectedSortChanged(string value) => OnFiltersChanged();
+
+    partial void OnSearchTextChanged(string value)
+    {
+        _search?.Cancel();
+        _search?.Dispose();
+        _search = new CancellationTokenSource();
+        _ = SearchAfterPauseAsync(_search.Token);
+    }
+
+    private async Task SearchAfterPauseAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(SearchDelay, cancellationToken);
+            await Dispatcher.UIThread.InvokeAsync(OnFiltersChanged);
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer key press
+        }
+    }
+
+    // Another filter: back to the first page
+    private void OnFiltersChanged()
+    {
+        CurrentPage = 1;
+        _ = RefreshSafeAsync();
+    }
+
+    private void UpdateCategorySelection()
+    {
+        foreach (var category in Categories)
+            category.IsSelected = category.Key == SelectedCategory;
+    }
+
+    private ExplorerFilter CurrentFilter() => new(
+        SearchText,
+        SelectedCategory ?? ExplorerCategories.All,
+        ScanFilters.Where(f => f.IsChecked).Select(f => f.Kind).ToHashSet(),
+        SelectedSort ?? ExplorerQuery.SortValue);
 
     private async Task RefreshWhenReadyAsync()
     {
@@ -135,7 +252,8 @@ public sealed partial class ExplorerViewModel : ObservableObject, IPluginPageVie
     {
         try
         {
-            await RefreshAsync(CancellationToken.None);
+            if (_sync.Ready.IsCompletedSuccessfully)
+                await RefreshAsync(CancellationToken.None);
         }
         catch (Exception ex)
         {
@@ -143,31 +261,48 @@ public sealed partial class ExplorerViewModel : ObservableObject, IPluginPageVie
         }
     }
 
+    private sealed record BodyGroup(string PlanetClass, bool IsMapped, bool WasDiscovered, bool WasMapped, int Count, long Value);
+
     private async Task RefreshAsync(CancellationToken cancellationToken)
     {
         await _refreshGate.WaitAsync(cancellationToken);
         try
         {
-            // Re-read as many rows as are already shown, so a new scan doesn't snap the list back to page 1
-            var take = Math.Max(PageSize, _loadedCount);
+            // Read on the UI thread before going off it
+            var (filter, page) = await Dispatcher.UIThread.InvokeAsync(() => (CurrentFilter(), CurrentPage));
 
             // Microsoft.Data.Sqlite executes "async" queries synchronously: keep the DB work off the UI thread
-            var (count, total, firstDiscoveries, rows) = await Task.Run(async () =>
+            var result = await Task.Run(async () =>
             {
                 await using var db = _dbFactory.Create();
                 var active = db.Bodies.AsNoTracking().Where(x => x.IsActive);
 
-                // Summary cards cover every unsold body, so aggregate in SQL instead of loading all rows
-                var count = await active.CountAsync(cancellationToken);
-                var total = await active.SumAsync(x => x.Value, cancellationToken);
-                var firstDiscoveries = await active.CountAsync(x => !x.WasDiscovered, cancellationToken);
-                var rows = await NextPage(active, null, take + 1).ToListAsync(cancellationToken);
+                // Tiles and filter counts from one grouped query: a handful of rows whatever the trip
+                var groups = await active
+                    .GroupBy(x => new { x.PlanetClass, x.IsMapped, x.WasDiscovered, x.WasMapped })
+                    .Select(g => new BodyGroup(g.Key.PlanetClass, g.Key.IsMapped, g.Key.WasDiscovered, g.Key.WasMapped,
+                        g.Count(), g.Sum(x => x.Value)))
+                    .ToListAsync(cancellationToken);
 
-                return (count, total, firstDiscoveries, rows);
+                var top = await active.OrderByDescending(x => x.Value).ThenBy(x => x.Id).FirstOrDefaultAsync(cancellationToken);
+
+                var filtered = ExplorerQuery.Filter(active, filter);
+                var count = await filtered.CountAsync(cancellationToken);
+                var pages = Math.Max(1, (count + PageSize - 1) / PageSize);
+                var current = Math.Clamp(page, 1, pages);
+
+                var rows = await ExplorerQuery.Sort(filtered, filter.Sort)
+                    .Skip((current - 1) * PageSize)
+                    .Take(PageSize)
+                    .ToListAsync(cancellationToken);
+
+                return (groups, top, count, pages, current, rows);
             }, cancellationToken);
 
-            var hasMore = TrimPage(rows, take);
-            var items = rows.Select(ExplorerItemViewModel.From).ToArray();
+            var offset = (result.current - 1) * PageSize;
+            var items = result.rows
+                .Select((row, i) => ExplorerItemViewModel.From(row, offset + i + 1, result.top is { } top && row.Id == top.Id))
+                .ToArray();
 
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
@@ -175,16 +310,29 @@ public sealed partial class ExplorerViewModel : ObservableObject, IPluginPageVie
                 foreach (var item in items)
                     Items.Add(item);
 
-                UnsoldCount = count;
+                var groups = result.groups;
+                UnsoldCount = groups.Sum(g => g.Count);
+                var total = groups.Sum(g => g.Value);
                 UnsoldValue = total > 0 ? Formatting.Compact(total) : "—";
-                FirstDiscoveryCount = firstDiscoveries;
+                FirstDiscoveryCount = groups.Where(g => !g.WasDiscovered).Sum(g => g.Count);
+                TopValue = result.top is { Value: > 0 } top ? Formatting.Credits(top.Value) : "—";
+                TopType = result.top is { } best ? BodyValueCatalog.DisplayName(best) : string.Empty;
+
+                foreach (var category in Categories)
+                    category.Count = groups.Where(g => ExplorerCategories.Contains(category.Key, g.PlanetClass)).Sum(g => g.Count);
+
+                foreach (var scan in ScanFilters)
+                    scan.Count = groups.Where(g => KindOf(g) == scan.Kind).Sum(g => g.Count);
+
+                CurrentPage = result.current;
+                PageCount = result.pages;
+                RangeText = result.count == 0
+                    ? "0 of 0"
+                    : $"{offset + 1:N0} – {offset + items.Length:N0} of {result.count:N0}";
+                UpdatePager();
 
                 OnPropertyChanged(nameof(HasItems));
             });
-
-            _loadedCount = items.Length;
-            _cursor = rows.Count > 0 ? (rows[^1].DateScanned, rows[^1].Id) : null;
-            _hasMore = hasMore;
         }
         finally
         {
@@ -192,72 +340,28 @@ public sealed partial class ExplorerViewModel : ObservableObject, IPluginPageVie
         }
     }
 
-    /// <summary>Appends the next page of older bodies. Called by the view when scrolled near the bottom.</summary>
-    [RelayCommand]
-    private async Task LoadMoreAsync()
+    private static ScanKind KindOf(BodyGroup g) => BodyValueCatalog.GetScanKind(new ExplorerBody
     {
-        if (!_hasMore)
-            return;
+        IsMapped = g.IsMapped,
+        WasDiscovered = g.WasDiscovered,
+        WasMapped = g.WasMapped
+    });
 
-        await _refreshGate.WaitAsync();
-        try
-        {
-            // A refresh may have run while we waited
-            if (!_hasMore || _cursor is not { } cursor)
-                return;
-
-            var rows = await Task.Run(async () =>
-            {
-                await using var db = _dbFactory.Create();
-                var active = db.Bodies.AsNoTracking().Where(x => x.IsActive);
-                return await NextPage(active, cursor, PageSize + 1).ToListAsync();
-            });
-
-            var hasMore = TrimPage(rows, PageSize);
-            var items = rows.Select(ExplorerItemViewModel.From).ToArray();
-
-            await Dispatcher.UIThread.InvokeAsync(() =>
-            {
-                foreach (var item in items)
-                    Items.Add(item);
-            });
-
-            _loadedCount += items.Length;
-            if (rows.Count > 0)
-                _cursor = (rows[^1].DateScanned, rows[^1].Id);
-            _hasMore = hasMore;
-        }
-        catch (Exception ex)
-        {
-            Trace.WriteLine($"Explorer load more failed: {ex}");
-        }
-        finally
-        {
-            _refreshGate.Release();
-        }
+    private void UpdatePager()
+    {
+        Pages.Clear();
+        foreach (var number in PagerNumbers(CurrentPage, PageCount, PagerWindow))
+            Pages.Add(new ExplorerPageButton(number, number == CurrentPage));
     }
 
-    // Newest first; Id breaks ties between bodies scanned in the same second
-    private static IQueryable<ExplorerBody> NextPage(IQueryable<ExplorerBody> active,
-        (DateTime DateScanned, int Id)? after, int take)
+    /// <summary>Page numbers around the current one: 1 2 [3] 4 5 for page 3 with a window of 2.</summary>
+    public static IReadOnlyList<int> PagerNumbers(int current, int count, int window)
     {
-        if (after is { } c)
-            active = active.Where(x => x.DateScanned < c.DateScanned
-                                       || (x.DateScanned == c.DateScanned && x.Id < c.Id));
+        if (count <= 1)
+            return [1];
 
-        return active
-            .OrderByDescending(x => x.DateScanned)
-            .ThenByDescending(x => x.Id)
-            .Take(take);
-    }
-
-    // Pages are queried with one extra row to know whether more exist without a COUNT
-    private static bool TrimPage(List<ExplorerBody> rows, int pageSize)
-    {
-        if (rows.Count <= pageSize)
-            return false;
-
-        rows.RemoveRange(pageSize, rows.Count - pageSize);
-        return true;
+        var first = Math.Max(1, current - window);
+        var last = Math.Min(count, current + window);
+        return [.. Enumerable.Range(first, last - first + 1)];
     }
 }

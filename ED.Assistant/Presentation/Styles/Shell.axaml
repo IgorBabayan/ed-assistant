@@ -1,0 +1,269 @@
+<Styles xmlns="https://github.com/avaloniaui"
+		xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+	<!--
+		Shell and dashboard styles of the ED Assistant design (ED-Assistant.figcraft).
+		Sizes are the design's: font size, weight and colour per text role, with the design's
+		1.3 line height so text boxes have the same height as in the mockup.
+	-->
+	<Design.PreviewWith>
+		<Border Padding="20" Background="#08141E">
+			<StackPanel Spacing="12">
+				<TextBlock Classes="ed-heading" Text="CURRENT SYSTEM"/>
+				<Button Classes="ed-button primary" Content="Open Settings"/>
+				<Button Classes="ed-button" Content="Choose Folder"/>
+			</StackPanel>
+		</Border>
+	</Design.PreviewWith>
+
+	<!-- Surfaces -->
+	<Style Selector="Border.ed-card">
+		<Setter Property="Background" Value="{StaticResource CardBackgroundBrush}"/>
+		<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
+		<Setter Property="ClipToBounds" Value="True"/>
+	</Style>
+	<Style Selector="Border.ed-card.alt">
+		<Setter Property="Background" Value="{StaticResource CardBackgroundAltBrush}"/>
+	</Style>
+	<Style Selector="Border.ed-card.actions">
+		<Setter Property="Background" Value="{StaticResource QuickActionsBackgroundBrush}"/>
+	</Style>
+
+	<Style Selector="Border.ed-warning">
+		<Setter Property="Background" Value="{StaticResource WarningBackgroundBrush}"/>
+		<Setter Property="BorderBrush" Value="{StaticResource WarningBorderBrush}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
+		<Setter Property="ClipToBounds" Value="True"/>
+	</Style>
+
+	<Style Selector="Border.ed-divider">
+		<Setter Property="Background" Value="{StaticResource DividerBrush}"/>
+		<Setter Property="Height" Value="1"/>
+		<Setter Property="VerticalAlignment" Value="Top"/>
+	</Style>
+	<Style Selector="Border.ed-divider.vertical">
+		<Setter Property="Width" Value="1"/>
+		<Setter Property="Height" Value="44"/>
+	</Style>
+
+	<Style Selector="Border.ed-badge">
+		<Setter Property="Background" Value="{StaticResource BadgeBackgroundBrush}"/>
+		<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="CornerRadius" Value="8"/>
+		<Setter Property="Height" Value="28"/>
+		<Setter Property="Padding" Value="11,0"/>
+	</Style>
+
+	<Style Selector="Border.ed-event-icon">
+		<Setter Property="Width" Value="47"/>
+		<Setter Property="Height" Value="46"/>
+		<Setter Property="Margin" Value="1"/>
+		<Setter Property="Background" Value="{StaticResource EventIconBackgroundBrush}"/>
+		<Setter Property="BorderBrush" Value="{StaticResource EventIconBorderBrush}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="CornerRadius" Value="8"/>
+	</Style>
+
+	<Style Selector="Border.ed-fuel-segment">
+		<Setter Property="Width" Value="23"/>
+		<Setter Property="Height" Value="8"/>
+		<Setter Property="CornerRadius" Value="2"/>
+		<Setter Property="Background" Value="{StaticResource BadgeBackgroundBrush}"/>
+	</Style>
+	<Style Selector="Border.ed-fuel-segment.lit">
+		<Setter Property="Background" Value="{StaticResource FuelSegmentBrush}"/>
+	</Style>
+
+	<!-- Pictures from the design are bitmaps: keep them crisp at their own size -->
+	<Style Selector="Image.ed-icon">
+		<Setter Property="Stretch" Value="Uniform"/>
+		<Setter Property="HorizontalAlignment" Value="Left"/>
+		<Setter Property="VerticalAlignment" Value="Top"/>
+	</Style>
+	<Style Selector="Image.ed-art">
+		<Setter Property="IsHitTestVisible" Value="False"/>
+	</Style>
+
+	<!-- Text roles -->
+	<Style Selector="TextBlock.ed-text">
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+		<Setter Property="HorizontalAlignment" Value="Left"/>
+		<Setter Property="VerticalAlignment" Value="Top"/>
+		<Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.muted">
+		<Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.bold">
+		<Setter Property="FontWeight" Value="Bold"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.s12">
+		<Setter Property="FontSize" Value="12"/>
+		<Setter Property="LineHeight" Value="15.6"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.s13">
+		<Setter Property="FontSize" Value="13"/>
+		<Setter Property="LineHeight" Value="16.9"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.s14">
+		<Setter Property="FontSize" Value="14"/>
+		<Setter Property="LineHeight" Value="18.2"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.s15">
+		<Setter Property="FontSize" Value="15"/>
+		<Setter Property="LineHeight" Value="19.5"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.s16">
+		<Setter Property="FontSize" Value="16"/>
+		<Setter Property="LineHeight" Value="20.8"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.s17">
+		<Setter Property="FontSize" Value="17"/>
+		<Setter Property="LineHeight" Value="22.1"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.s20">
+		<Setter Property="FontSize" Value="20"/>
+		<Setter Property="LineHeight" Value="26"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.s21">
+		<Setter Property="FontSize" Value="21"/>
+		<Setter Property="LineHeight" Value="27.3"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.s22">
+		<Setter Property="FontSize" Value="22"/>
+		<Setter Property="LineHeight" Value="28.6"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.s24">
+		<Setter Property="FontSize" Value="24"/>
+		<Setter Property="LineHeight" Value="31.2"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.s26">
+		<Setter Property="FontSize" Value="26"/>
+		<Setter Property="LineHeight" Value="33.8"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.s43">
+		<Setter Property="FontSize" Value="43"/>
+		<Setter Property="LineHeight" Value="55.9"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.subtitle">
+		<Setter Property="Foreground" Value="{StaticResource SubtitleTextBrush}"/>
+	</Style>
+
+	<!-- Card headings: "CURRENT SYSTEM", "SIGNALS", ... (20 px for the profile and quick actions) -->
+	<Style Selector="TextBlock.ed-heading">
+		<Setter Property="Foreground" Value="{StaticResource HeadingTextBrush}"/>
+		<Setter Property="FontSize" Value="19"/>
+		<Setter Property="LineHeight" Value="24.7"/>
+		<Setter Property="FontWeight" Value="Bold"/>
+		<Setter Property="LetterSpacing" Value="2"/>
+		<Setter Property="HorizontalAlignment" Value="Left"/>
+		<Setter Property="VerticalAlignment" Value="Top"/>
+	</Style>
+	<Style Selector="TextBlock.ed-heading.large">
+		<Setter Property="FontSize" Value="20"/>
+		<Setter Property="LineHeight" Value="26"/>
+	</Style>
+
+	<!-- Design buttons: secondary by default, ".primary" for the filled cyan one -->
+	<Style Selector="Button.ed-button">
+		<Setter Property="Height" Value="40"/>
+		<Setter Property="Padding" Value="12,0"/>
+		<Setter Property="CornerRadius" Value="{StaticResource DesignButtonCornerRadius}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="BorderBrush" Value="{StaticResource ButtonBorderBrush}"/>
+		<Setter Property="Background" Value="{StaticResource SecondaryButtonBackgroundBrush}"/>
+		<Setter Property="Foreground" Value="{StaticResource SecondaryButtonTextBrush}"/>
+		<Setter Property="FontSize" Value="15"/>
+		<Setter Property="FontWeight" Value="Bold"/>
+		<Setter Property="HorizontalContentAlignment" Value="Center"/>
+		<Setter Property="VerticalContentAlignment" Value="Center"/>
+		<Setter Property="VerticalAlignment" Value="Top"/>
+	</Style>
+	<Style Selector="Button.ed-button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource SecondaryButtonHoverBackgroundBrush}"/>
+		<Setter Property="BorderBrush" Value="{StaticResource ButtonBorderBrush}"/>
+		<Setter Property="Foreground" Value="{StaticResource SecondaryButtonTextBrush}"/>
+	</Style>
+	<Style Selector="Button.ed-button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource SecondaryButtonBackgroundBrush}"/>
+		<Setter Property="BorderBrush" Value="{StaticResource ButtonBorderBrush}"/>
+		<Setter Property="Foreground" Value="{StaticResource SecondaryButtonTextBrush}"/>
+	</Style>
+
+	<Style Selector="Button.ed-button.primary">
+		<Setter Property="Background" Value="{StaticResource PrimaryButtonBackgroundBrush}"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryButtonTextBrush}"/>
+	</Style>
+	<Style Selector="Button.ed-button.primary /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="BoxShadow" Value="0 0 12 0 #5926D4EF"/>
+	</Style>
+	<Style Selector="Button.ed-button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource PrimaryButtonHoverBackgroundBrush}"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryButtonTextBrush}"/>
+	</Style>
+	<Style Selector="Button.ed-button.primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource PrimaryButtonBackgroundBrush}"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryButtonTextBrush}"/>
+	</Style>
+	<Style Selector="Button.ed-button.tall">
+		<Setter Property="Height" Value="47"/>
+	</Style>
+
+	<!-- Header toolbar: borderless icon buttons -->
+	<Style Selector="Button.ed-toolbar-button">
+		<Setter Property="Width" Value="40"/>
+		<Setter Property="Height" Value="38"/>
+		<Setter Property="Padding" Value="0"/>
+		<Setter Property="CornerRadius" Value="{StaticResource DesignButtonCornerRadius}"/>
+		<Setter Property="Background" Value="Transparent"/>
+		<Setter Property="HorizontalContentAlignment" Value="Center"/>
+		<Setter Property="VerticalContentAlignment" Value="Center"/>
+	</Style>
+	<Style Selector="Button.ed-toolbar-button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource NavHoverBackgroundBrush}"/>
+	</Style>
+	<Style Selector="Button.ed-toolbar-button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource NavSelectedBackgroundBrush}"/>
+	</Style>
+
+	<!-- Sidebar items: 188 x 51, icon at 18, title at 68 (inside the 1 px border) -->
+	<Style Selector="Button.ed-nav">
+		<Setter Property="Height" Value="51"/>
+		<Setter Property="HorizontalAlignment" Value="Stretch"/>
+		<Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+		<Setter Property="VerticalContentAlignment" Value="Center"/>
+		<Setter Property="Padding" Value="18,0,8,0"/>
+		<Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="BorderBrush" Value="Transparent"/>
+		<Setter Property="Background" Value="Transparent"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+		<Setter Property="FontSize" Value="16"/>
+	</Style>
+	<Style Selector="Button.ed-nav:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource NavHoverBackgroundBrush}"/>
+		<Setter Property="BorderBrush" Value="Transparent"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+	</Style>
+	<Style Selector="Button.ed-nav:pressed /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource NavSelectedBackgroundBrush}"/>
+	</Style>
+	<Style Selector="Button.ed-nav.active /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource NavSelectedBackgroundBrush}"/>
+		<Setter Property="BorderBrush" Value="{StaticResource PrimaryAccentBrush}"/>
+		<Setter Property="BoxShadow" Value="0 0 12 0 #5926D4EF"/>
+	</Style>
+	<Style Selector="Button.ed-nav.active TextBlock.ed-nav-title">
+		<Setter Property="FontWeight" Value="Bold"/>
+	</Style>
+	<Style Selector="TextBlock.ed-nav-title">
+		<Setter Property="FontSize" Value="16"/>
+		<Setter Property="LineHeight" Value="20.8"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+		<Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+	</Style>
+</Styles>

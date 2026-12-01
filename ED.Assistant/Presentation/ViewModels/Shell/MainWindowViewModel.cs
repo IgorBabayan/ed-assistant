@@ -15,11 +15,10 @@ using ED.Assistant.Application.Evaluation;
 using ED.Assistant.Application.Linux;
 using ED.Assistant.Application.Notifications;
 using ED.Assistant.Application.Updates;
-using ED.Assistant.Domain.Config;
+using ED.Assistant.Presentation.Helpers.Dashboard;
 using ED.Assistant.Presentation.ViewModels.Evaluator;
 using ED.Assistant.Presentation.ViewModels.Import;
 using ED.Assistant.Presentation.ViewModels.Plugin;
-using Material.Icons;
 
 namespace ED.Assistant.Presentation.ViewModels.Shell;
 
@@ -40,48 +39,40 @@ public partial class MainWindowViewModel : LoadableViewModel
 
 	private static class DefaultState
 	{
-		public const string Cmdr = "o7, Commander";
-		public const string Ship = "Ship not found";
 		public const string Status = "Ready";
-		public const string LogFile = "File not loaded";
-		public const string LastEvent = "Event not found";
-		public const string WatchStatus = "Auto watch disabled";
+		public const string LogFile = "No file loaded";
+		public const string LastEvent = "No events yet";
 	}
 
+	/// <summary>Commander, ship and system shown in the header.</summary>
 	[ObservableProperty]
-	public partial string Cmdr { get; set; } = DefaultState.Cmdr;
+	public partial DashboardSummary Summary { get; private set; } = DashboardSummary.Empty;
 
+	/// <summary>Import progress or a failure; hidden while it says "Ready".</summary>
 	[ObservableProperty]
-	public partial string Ship { get; set; } = DefaultState.Ship;
-
-	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(HasStatus))]
 	public partial string Status { get; set; } = DefaultState.Status;
 
 	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(IsLogFileLoaded))]
 	public partial string LogFile { get; set; } = DefaultState.LogFile;
 
 	[ObservableProperty]
 	public partial string LastEvent { get; set; } = DefaultState.LastEvent;
 
-	[ObservableProperty]
-	public partial string WatchStatus { get; set; } = DefaultState.WatchStatus;
+	public bool HasStatus => !string.Equals(Status, DefaultState.Status, StringComparison.Ordinal);
 
-	[ObservableProperty]
-	public partial bool IsAutoWatchEnabled { get; set; }
+	public bool IsLogFileLoaded => !string.Equals(LogFile, DefaultState.LogFile, StringComparison.Ordinal);
+
+	public string VersionText { get; }
 
 	public INavigationStore NavigationStore { get; }
-	
-	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(IsDockBottom), nameof(IsDockLeft), nameof(IsDockRight))]
-	public partial DockPosition DockPosition { get; set; } = DockPosition.Bottom;
+
+	public JournalSessionViewModel Session { get; }
 
 	public InAppNotificationService Notifications { get; }
 
-	public bool IsDockBottom => DockPosition == DockPosition.Bottom;
-	public bool IsDockLeft => DockPosition == DockPosition.Left;
-	public bool IsDockRight => DockPosition == DockPosition.Right;
-	
-	public ObservableCollection<object> DockItems { get; } = [];
+	public ObservableCollection<NavigationItemViewModel> NavigationItems { get; } = [];
 
 	// Instance properties on purpose: compiled XAML bindings can't target static members
 #pragma warning disable CA1822
@@ -97,10 +88,11 @@ public partial class MainWindowViewModel : LoadableViewModel
 		ISettingsStorage settingsStorage, IPathFinder pathFinder,
 		IJournalWatchService journalWatchService, IDesktopService desktopService, IFolderPickerService folderPickerService,
 		IEvaluatorImportService evaluatorImportService, InAppNotificationService notificationService, IPluginRegistry pluginRegistry,
-		IUpdateService updateService) 
+		IUpdateService updateService, JournalSessionViewModel session) 
 			: base(journalLoader, stateStore, memoryCache)
 	{
 		NavigationStore = navigationStore;
+		Session = session;
 		Notifications = notificationService;
 		_pluginRegistry = pluginRegistry;
 		_updateService = updateService;
@@ -121,7 +113,10 @@ public partial class MainWindowViewModel : LoadableViewModel
 			notify.PropertyChanged += OnPropertyChanged;
 		}
 		
-		BuildDockItems();
+		VersionText = FormatVersion(updateService.CurrentVersion);
+		Session.AttachShell(new ShellCommands(SettingsCommand, ImportCommand, AskJournalFolderAsync));
+
+		BuildNavigationItems();
 		_ = InitializeAsync(_lifetimeCancellation.Token);
 	}
 
@@ -140,55 +135,52 @@ public partial class MainWindowViewModel : LoadableViewModel
 	protected override void UpdateFromState(JournalState state)
 	{
 		// Read the state here (watcher thread, state is consistent now), apply on the UI thread
-		var cmdr = $"o7, {state.Commander?.Name ?? "Commander"}";
-		var ship = state.LoadGame?.ShipFullTitle ?? DefaultState.Ship;
-		var logFile = state.FileName ?? DefaultState.LogFile;
+		var summary = DashboardSummaryBuilder.Build(state);
+		var logFile = string.IsNullOrWhiteSpace(state.FileName) ? DefaultState.LogFile : IOPath.GetFileName(state.FileName);
 		var lastEvent = string.IsNullOrWhiteSpace(state.LastEvent?.Event)
 			? DefaultState.LastEvent
-			: $"event: '{state.LastEvent!.Event}'";
+			: $"Last event: {state.LastEvent!.Event}";
 
 		RunOnUIThread(() =>
 		{
-			Cmdr = cmdr;
-			Ship = ship;
+			Summary = summary;
 			LogFile = logFile;
 			LastEvent = lastEvent;
 		});
 	}
 	
-	private void BuildDockItems()
+	private void BuildNavigationItems()
 	{
-		DockItems.Add(new DockItemViewModel("Dashboard", MaterialIconKind.ViewDashboard, NavigateToDashboardViewCommand, typeof(DashboardViewModel)));
-		DockItems.Add(new DockItemViewModel("Materials", MaterialIconKind.HexagonMultiple, NavigateToMaterialViewCommand, typeof(MaterialViewModel)));
-		DockItems.Add(new DockItemViewModel("Ship locker", MaterialIconKind.PackageVariant, NavigateToShipLockerViewCommand, typeof(ShipLockerViewModel)));
-		DockItems.Add(new DockSeparatorViewModel());
-		DockItems.Add(new DockItemViewModel("System", MaterialIconKind.Orbit, NavigateToSystemViewCommand, typeof(SystemViewModel)));
-		DockItems.Add(new DockItemViewModel("Exobiology", MaterialIconKind.Leaf, NavigateToExobilogicalViewCommand, typeof(ExobiologyViewModel)));
-		DockItems.Add(new DockItemViewModel("Evaluator", MaterialIconKind.CalculatorVariant, NavigateToEvaluatorViewCommand, typeof(EvaluatorViewModel)));
-		DockItems.Add(new DockSeparatorViewModel());
-		DockItems.Add(new DockItemViewModel("Journal", MaterialIconKind.BookOpenVariant, NavigateToJournalViewCommand, typeof(JournalViewModel)));
-		
-		if (_pluginRegistry.Pages.Count > 0)
-			DockItems.Add(new DockSeparatorViewModel());
+		// Same order as the design; pages the design doesn't show follow Exobiology
+		NavigationItems.Add(new NavigationItemViewModel("Dashboard", NavigationIcons.Dashboard, NavigateToDashboardViewCommand, typeof(DashboardViewModel)));
+		NavigationItems.Add(new NavigationItemViewModel("System", NavigationIcons.System, NavigateToSystemViewCommand, typeof(SystemViewModel)));
+		NavigationItems.Add(new NavigationItemViewModel("Materials", NavigationIcons.Materials, NavigateToMaterialViewCommand, typeof(MaterialViewModel)));
+		NavigationItems.Add(new NavigationItemViewModel("Ship Locker", NavigationIcons.ShipLocker, NavigateToShipLockerViewCommand, typeof(ShipLockerViewModel)));
+		NavigationItems.Add(new NavigationItemViewModel("Exobiology", NavigationIcons.Exobiology, NavigateToExobilogicalViewCommand, typeof(ExobiologyViewModel)));
+		NavigationItems.Add(new NavigationItemViewModel("Evaluator", NavigationIcons.Evaluator, NavigateToEvaluatorViewCommand, typeof(EvaluatorViewModel)));
+		NavigationItems.Add(new NavigationItemViewModel("Journal", NavigationIcons.Journal, NavigateToJournalViewCommand, typeof(JournalViewModel)));
 
 		foreach (var host in _pluginRegistry.Pages)
 		{
 			var cmd = new AsyncRelayCommand(ct => _navigationService.NavigateToAsync(host, ct));
-			DockItems.Add(new DockItemViewModel(host.Page.Title, host.Page.Icon, cmd,
+			NavigationItems.Add(new NavigationItemViewModel(host.Page.Title, host.Page.Icon, cmd,
 				typeof(PluginPageHostViewModel), host));
 		}
 	}
 
-	private void UpdateDockActiveState()
+	private void UpdateActiveNavigationItem()
 	{
 		var current = NavigationStore.CurrentViewModel;
-		foreach (var item in DockItems.OfType<DockItemViewModel>())
+		foreach (var item in NavigationItems)
 		{
 			item.IsActive = item.TargetInstance is not null
 				? ReferenceEquals(item.TargetInstance, current)
 				: item.TargetViewModel.IsInstanceOfType(current);
 		}
 	}
+
+	internal static string FormatVersion(Version version)
+		=> $"ED Assistant v{version.Major}.{version.Minor}.{Math.Max(version.Build, 0)}";
 
 	[RelayCommand]
 	private async Task NavigateToDashboardView(CancellationToken cancellationToken = default)
@@ -264,7 +256,6 @@ public partial class MainWindowViewModel : LoadableViewModel
 		if (result)
 		{
 			var settings = await _settingsStorage.LoadAsync(configPath, cancellationToken);
-			DockPosition = settings.DockPosition;
             await _journalWatchService.StopAsync();
             try
             {
@@ -274,7 +265,7 @@ public partial class MainWindowViewModel : LoadableViewModel
             }
             finally
             {
-                await UpdateWatchStatus(settings, cancellationToken);
+                await Session.ApplyAsync(settings, cancellationToken);
             }
 		}
 	}
@@ -312,6 +303,17 @@ public partial class MainWindowViewModel : LoadableViewModel
 		}
 	}
 	
+	private async Task<string?> AskJournalFolderAsync()
+	{
+		if (!DesktopEnvironmentHelper.IsHyprland())
+			return await _folderPickerService.PickFolderAsync("Select the Elite Dangerous journal folder",
+				startFolder: Session.JournalFolder);
+
+		// No folder picker there (see AskImportFolderAsync): the folder is typed in Settings instead
+		await SettingsCommand.ExecuteAsync(null);
+		return null;
+	}
+
 	private async Task<string?> AskImportFolderAsync()
 	{
 		if (!DesktopEnvironmentHelper.IsHyprland())
@@ -327,7 +329,6 @@ public partial class MainWindowViewModel : LoadableViewModel
 		{
 			await _navigationService.NavigateToAsync<DashboardViewModel>(cancellationToken);
 			var settings = await _settingsStorage.LoadAsync(_pathFinder.GetConfigPath(), cancellationToken);
-			DockPosition = settings.DockPosition;
 			
 			if (settings.AutoUpdate)
 				_ = _updateService.CheckAndInstallAsync(cancellationToken);
@@ -338,7 +339,7 @@ public partial class MainWindowViewModel : LoadableViewModel
             }
             finally
             {
-                await UpdateWatchStatus(settings, cancellationToken);
+                await Session.ApplyAsync(settings, cancellationToken);
             }
 		}
 		catch (OperationCanceledException)
@@ -357,31 +358,6 @@ public partial class MainWindowViewModel : LoadableViewModel
 		if (args.PropertyName == nameof(NavigationStore.CurrentViewModel))
 			LoadCommand.NotifyCanExecuteChanged();
 		
-		UpdateDockActiveState();
-	}
-
-	private async Task UpdateWatchStatus(AppSettings settings, CancellationToken cancellationToken = default)
-	{
-        try
-        {
-            if (settings.IsAutoWatchEnable)
-            {
-                var folder = string.IsNullOrWhiteSpace(settings.LogFolder)
-                    ? _pathFinder.GetPathToLogs()
-                    : settings.LogFolder;
-                await _journalWatchService.StartAsync(folder, cancellationToken);
-            }
-            else
-            {
-                await _journalWatchService.StopAsync();
-            }
-            IsAutoWatchEnabled = settings.IsAutoWatchEnable;
-            WatchStatus = IsAutoWatchEnabled ? "Auto watch enabled" : DefaultState.WatchStatus;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            IsAutoWatchEnabled = false;
-            WatchStatus = $"Auto watch failed: {ex.Message}";
-        }
+		UpdateActiveNavigationItem();
 	}
 }

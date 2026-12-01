@@ -1,0 +1,152 @@
+using System.Diagnostics;
+using System.Globalization;
+using ED.Assistant.Application.Catalog;
+using ED.Assistant.Domain.Config;
+using ED.Assistant.Domain.Types;
+using ED.Assistant.Plugins;
+
+namespace ED.Assistant.Application.Notifications;
+
+/// <summary>
+/// Speaks what happens in game through the voice chosen in Settings → Voice: biological signals,
+/// organic samples (with the colony range to the next one), undiscovered systems and first footfalls.
+/// The wording comes from the templates of Settings → Voice. Live journal lines only (the watcher);
+/// loading old journals never speaks. Without a text-to-speech plugin <see cref="ISpeechService.Say"/>
+/// returns at once, so this costs nothing.
+/// </summary>
+public sealed class VoiceAnnouncer(ISpeechService speech, Func<VoiceSettings?> settings, IGenusCatalog? catalog = null)
+{
+    private const int FirstFootfallMultiplier = 5;
+
+    // One announcement per system / body, even if the journal says it twice
+    private readonly HashSet<long> _undiscovered = [];
+    private readonly HashSet<(long, int)> _footfalls = [];
+    private readonly Lock _lock = new();
+
+    public VoiceAnnouncer(ISpeechService speech) : this(speech, () => null) { }
+
+    public void BiologicalSignals(BioAlert alert, string? systemName)
+    {
+        var body = SpokenBodyName(alert.BodyName, systemName);
+        var signals = alert.Count == 1 ? "1 biological signal" : $"{alert.Count} biological signals";
+
+        speech.Say(alert.Genera is { Length: > 0 } genera
+            ? $"{signals} on {body}: {string.Join(", ", genera)}."
+            : $"{signals} on {body}.");
+    }
+
+    /// <summary>Says one announcement; never throws (a missing catalog only leaves the range unknown).</summary>
+    public async Task AnnounceAsync(Announcement announcement, string? systemName)
+    {
+        try
+        {
+            switch (announcement)
+            {
+                case SampleAlert sample:
+                    await SampleAsync(sample, systemName);
+                    break;
+
+                case UndiscoveredSystemAlert system:
+                    lock (_lock)
+                    {
+                        if (!_undiscovered.Add(system.SystemAddress))
+                            return;
+                    }
+
+                    Say(VoiceTemplates.UndiscoveredSystem, new Dictionary<string, string>
+                    {
+                        ["system"] = system.SystemName,
+                        ["star"] = system.StarType
+                    }, SpeechPriority.High);
+                    break;
+
+                case FirstFootfallAlert footfall:
+                    lock (_lock)
+                    {
+                        if (!_footfalls.Add((footfall.SystemAddress, footfall.BodyId)))
+                            return;
+                    }
+
+                    Say(VoiceTemplates.FirstFootfall, new Dictionary<string, string>
+                    {
+                        ["body"] = SpokenBodyName(footfall.BodyName, systemName),
+                        ["system"] = systemName ?? string.Empty
+                    }, SpeechPriority.High);
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            Trace.WriteLine($"Announcing {announcement} failed: {ex}");
+        }
+    }
+
+    private async Task SampleAsync(SampleAlert alert, string? systemName)
+    {
+        // Seed data: read from the database once, then from memory
+        var genus = catalog is null || string.IsNullOrWhiteSpace(alert.SpeciesId)
+            ? null
+            : (await catalog.GetAllAsync()).FirstOrDefault(g =>
+                string.Equals(g.CodexName, alert.SpeciesId, StringComparison.OrdinalIgnoreCase));
+
+        var value = genus is null ? (decimal?)null : genus.Value * (alert.FirstFootfall ? FirstFootfallMultiplier : 1);
+        var samples = Math.Clamp(alert.Samples, 1, 3);
+
+        Say(samples switch
+            {
+                1 => VoiceTemplates.FirstSample,
+                2 => VoiceTemplates.SecondSample,
+                _ => VoiceTemplates.SampleComplete
+            },
+            new Dictionary<string, string>
+            {
+                ["species"] = alert.Species,
+                ["genus"] = genus?.Name.Split(' ', 2)[0] ?? alert.Species.Split(' ', 2)[0],
+                ["distance"] = SpokenDistance(genus?.Distance),
+                ["value"] = SpokenCredits(value),
+                ["body"] = SpokenBodyName(alert.BodyName, systemName),
+                ["samples"] = samples.ToString(CultureInfo.InvariantCulture),
+                ["remaining"] = (3 - samples).ToString(CultureInfo.InvariantCulture)
+            },
+            samples >= 3 ? SpeechPriority.High : SpeechPriority.Normal);
+    }
+
+    private void Say(string key, IReadOnlyDictionary<string, string> values, SpeechPriority priority)
+    {
+        var template = VoiceTemplates.TextOf(settings(), key);
+        if (string.IsNullOrWhiteSpace(template))
+            return;
+
+        speech.Say(VoiceTemplates.Render(template, values), priority);
+    }
+
+    /// <summary>"500 metres"; the colony range of the genus, read by the voice.</summary>
+    internal static string SpokenDistance(double? metres) => metres is > 0
+        ? $"{metres.Value.ToString("#,0", CultureInfo.InvariantCulture)} metres"
+        : "the colony range";
+
+    /// <summary>"19 million credits", "850,000 credits".</summary>
+    internal static string SpokenCredits(decimal? credits) => credits switch
+    {
+        null or <= 0 => "an unknown amount",
+        >= 1_000_000_000 => $"{(credits.Value / 1_000_000_000m).ToString("0.#", CultureInfo.InvariantCulture)} billion credits",
+        >= 1_000_000 => $"{(credits.Value / 1_000_000m).ToString("0.#", CultureInfo.InvariantCulture)} million credits",
+        _ => $"{credits.Value.ToString("#,0", CultureInfo.InvariantCulture)} credits"
+    };
+
+    /// <summary>
+    /// "Byeia Aod ZB-F c11-8 2 a" in system "Byeia Aod ZB-F c11-8" is spoken as "body 2 a":
+    /// procedural system names are long and unpronounceable.
+    /// </summary>
+    internal static string SpokenBodyName(string bodyName, string? systemName)
+    {
+        if (!string.IsNullOrWhiteSpace(systemName) &&
+            bodyName.Length > systemName.Length &&
+            bodyName.StartsWith(systemName, StringComparison.OrdinalIgnoreCase))
+        {
+            return "body " + bodyName[systemName.Length..].Trim();
+        }
+
+        return string.IsNullOrWhiteSpace(bodyName) ? "this body" : bodyName;
+    }
+}

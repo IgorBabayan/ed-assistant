@@ -1,0 +1,587 @@
+<Styles xmlns="https://github.com/avaloniaui"
+		xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+	<!--
+		Building blocks of the redesigned pages (System, Materials, Ship Locker, Settings):
+		page header, inputs, stat tiles, filter lists, table rows, meters and type / grade pills.
+		Only plain brushes and borders: rows stay cheap to create while a list scrolls.
+	-->
+	<Design.PreviewWith>
+		<Border Padding="20" Background="#08141E" Width="560">
+			<StackPanel Spacing="12">
+				<TextBox Classes="ed-search" PlaceholderText="Search materials..."/>
+				<StackPanel Orientation="Horizontal" Spacing="8">
+					<Border Classes="ed-pill" Tag="Raw"><TextBlock Text="Raw"/></Border>
+					<Border Classes="ed-pill" Tag="Manufactured"><TextBlock Text="Manufactured"/></Border>
+					<Border Classes="ed-pill" Tag="Encoded"><TextBlock Text="Encoded"/></Border>
+					<Border Classes="ed-grade" Tag="G4"><TextBlock Text="G4"/></Border>
+				</StackPanel>
+				<ProgressBar Classes="ed-meter" Value="45"/>
+			</StackPanel>
+		</Border>
+	</Design.PreviewWith>
+
+	<!-- Page header: "Materials", "Ship Locker", "General Settings" -->
+	<Style Selector="TextBlock.ed-page-title">
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+		<Setter Property="FontSize" Value="28"/>
+		<Setter Property="FontWeight" Value="Bold"/>
+		<Setter Property="LineHeight" Value="34"/>
+		<Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+	</Style>
+	<Style Selector="TextBlock.ed-page-subtitle">
+		<Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
+		<Setter Property="FontSize" Value="15"/>
+		<Setter Property="LineHeight" Value="19.5"/>
+		<Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+	</Style>
+
+	<!-- Card with the design's inner padding -->
+	<Style Selector="Border.ed-panel">
+		<Setter Property="Background" Value="{StaticResource CardBackgroundBrush}"/>
+		<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
+		<Setter Property="Padding" Value="16"/>
+		<Setter Property="ClipToBounds" Value="True"/>
+	</Style>
+
+	<!-- Inputs -->
+	<Style Selector="TextBox.ed-search">
+		<Setter Property="Height" Value="40"/>
+		<Setter Property="MinHeight" Value="40"/>
+		<Setter Property="Padding" Value="8,0,10,0"/>
+		<Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+		<Setter Property="Background" Value="{StaticResource InputBackgroundBrush}"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+		<Setter Property="CaretBrush" Value="{StaticResource PrimaryAccentBrush}"/>
+		<Setter Property="VerticalContentAlignment" Value="Center"/>
+		<Setter Property="FontSize" Value="15"/>
+	</Style>
+	<Style Selector="TextBox.ed-search:pointerover /template/ Border#PART_BorderElement">
+		<Setter Property="BorderBrush" Value="{StaticResource ButtonBorderBrush}"/>
+		<Setter Property="Background" Value="{StaticResource InputBackgroundBrush}"/>
+	</Style>
+	<Style Selector="TextBox.ed-search:focus /template/ Border#PART_BorderElement">
+		<Setter Property="BorderBrush" Value="{StaticResource PrimaryAccentBrush}"/>
+		<Setter Property="Background" Value="{StaticResource InputBackgroundBrush}"/>
+	</Style>
+
+	<Style Selector="ComboBox.ed-combo">
+		<Setter Property="Height" Value="40"/>
+		<Setter Property="MinWidth" Value="150"/>
+		<Setter Property="Background" Value="{StaticResource InputBackgroundBrush}"/>
+		<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+		<Setter Property="FontSize" Value="15"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+	</Style>
+	<Style Selector="ComboBox.ed-combo:pointerover">
+		<Setter Property="BorderBrush" Value="{StaticResource ButtonBorderBrush}"/>
+	</Style>
+
+	<!-- Square icon buttons next to a search box (filter, sort) -->
+	<Style Selector="ToggleButton.ed-icon-toggle">
+		<Setter Property="Width" Value="44"/>
+		<Setter Property="Height" Value="40"/>
+		<Setter Property="Padding" Value="0"/>
+		<Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+		<Setter Property="Background" Value="{StaticResource InputBackgroundBrush}"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+		<Setter Property="HorizontalContentAlignment" Value="Center"/>
+		<Setter Property="VerticalContentAlignment" Value="Center"/>
+		<Setter Property="Cursor" Value="Hand"/>
+	</Style>
+	<Style Selector="ToggleButton.ed-icon-toggle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource SecondaryButtonHoverBackgroundBrush}"/>
+		<Setter Property="BorderBrush" Value="{StaticResource ButtonBorderBrush}"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+	</Style>
+	<Style Selector="ToggleButton.ed-icon-toggle:pressed /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource NavSelectedBackgroundBrush}"/>
+	</Style>
+	<Style Selector="ToggleButton.ed-icon-toggle:checked /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource NavSelectedBackgroundBrush}"/>
+		<Setter Property="BorderBrush" Value="{StaticResource PrimaryAccentBrush}"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryAccentBrush}"/>
+	</Style>
+
+	<!-- Stat tiles: "Total 5,127", "Low Stock 148" -->
+	<Style Selector="Border.ed-stat">
+		<Setter Property="Background" Value="{StaticResource CardBackgroundBrush}"/>
+		<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
+		<Setter Property="Padding" Value="20,12"/>
+		<Setter Property="Height" Value="86"/>
+		<Setter Property="ClipToBounds" Value="True"/>
+	</Style>
+	<Style Selector="Border.ed-stat.warning">
+		<Setter Property="Background" Value="{StaticResource WarningBackgroundBrush}"/>
+		<Setter Property="BorderBrush" Value="{StaticResource WarningBorderBrush}"/>
+	</Style>
+	<Style Selector="TextBlock.ed-stat-value">
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+		<Setter Property="FontSize" Value="26"/>
+		<Setter Property="FontWeight" Value="Bold"/>
+		<Setter Property="LineHeight" Value="32"/>
+		<Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+	</Style>
+
+	<!-- A stat tile that is also a shortcut ("Low Stock" shows the low stock items) -->
+	<Style Selector="Button.ed-plain">
+		<Setter Property="Padding" Value="0"/>
+		<Setter Property="Background" Value="Transparent"/>
+		<Setter Property="BorderThickness" Value="0"/>
+		<Setter Property="HorizontalAlignment" Value="Stretch"/>
+		<Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+		<Setter Property="VerticalContentAlignment" Value="Stretch"/>
+	</Style>
+	<Style Selector="Button.ed-plain:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.ed-plain:pressed /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="Transparent"/>
+	</Style>
+	<Style Selector="Button.ed-plain:pointerover Border.ed-stat">
+		<Setter Property="BorderBrush" Value="{StaticResource SecondaryAccentBrush}"/>
+	</Style>
+
+	<!-- Detail tiles of the body: icon, label, value -->
+	<Style Selector="Border.ed-tile">
+		<Setter Property="Background" Value="{StaticResource RowBackgroundBrush}"/>
+		<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
+		<Setter Property="Padding" Value="14,10"/>
+		<Setter Property="MinHeight" Value="76"/>
+	</Style>
+
+	<!-- Left filter column: "All Materials 5,127", "Raw 1,842" -->
+	<Style Selector="Button.ed-filter">
+		<Setter Property="Height" Value="44"/>
+		<Setter Property="HorizontalAlignment" Value="Stretch"/>
+		<Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+		<Setter Property="VerticalContentAlignment" Value="Center"/>
+		<Setter Property="Padding" Value="14,0"/>
+		<Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="BorderBrush" Value="Transparent"/>
+		<Setter Property="Background" Value="Transparent"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+		<Setter Property="FontSize" Value="15"/>
+	</Style>
+	<Style Selector="Button.ed-filter:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource NavHoverBackgroundBrush}"/>
+		<Setter Property="BorderBrush" Value="Transparent"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+	</Style>
+	<Style Selector="Button.ed-filter:pressed /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource NavSelectedBackgroundBrush}"/>
+	</Style>
+	<Style Selector="Button.ed-filter.active /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource NavSelectedBackgroundBrush}"/>
+		<Setter Property="BorderBrush" Value="{StaticResource PrimaryAccentBrush}"/>
+	</Style>
+	<Style Selector="Button.ed-filter.active TextBlock">
+		<Setter Property="FontWeight" Value="Bold"/>
+	</Style>
+
+	<Style Selector="CheckBox.ed-check">
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+		<Setter Property="FontSize" Value="15"/>
+		<Setter Property="HorizontalAlignment" Value="Stretch"/>
+		<Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+		<Setter Property="MinHeight" Value="34"/>
+	</Style>
+
+	<!-- Table: column headers are sort buttons -->
+	<Style Selector="Button.ed-column">
+		<Setter Property="Background" Value="Transparent"/>
+		<Setter Property="Padding" Value="0"/>
+		<Setter Property="Height" Value="32"/>
+		<Setter Property="BorderThickness" Value="0"/>
+		<Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
+		<Setter Property="FontSize" Value="13"/>
+		<Setter Property="FontWeight" Value="Bold"/>
+		<Setter Property="VerticalContentAlignment" Value="Center"/>
+		<Setter Property="HorizontalAlignment" Value="Left"/>
+	</Style>
+	<Style Selector="Button.ed-column:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="Transparent"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+	</Style>
+	<Style Selector="Button.ed-column:pressed /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="Transparent"/>
+	</Style>
+	<Style Selector="TextBlock.ed-column-title">
+		<Setter Property="FontSize" Value="13"/>
+		<Setter Property="FontWeight" Value="Bold"/>
+		<Setter Property="LetterSpacing" Value="1"/>
+		<Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+	</Style>
+
+	<Style Selector="ListBox.ed-table">
+		<Setter Property="Background" Value="Transparent"/>
+		<Setter Property="BorderThickness" Value="0"/>
+		<Setter Property="Padding" Value="0"/>
+	</Style>
+	<Style Selector="ListBox.ed-table ListBoxItem">
+		<Setter Property="Padding" Value="0"/>
+		<Setter Property="Margin" Value="0,0,0,6"/>
+		<Setter Property="Height" Value="62"/>
+		<Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="BorderBrush" Value="Transparent"/>
+		<Setter Property="Background" Value="{StaticResource RowBackgroundBrush}"/>
+		<Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+		<Setter Property="VerticalContentAlignment" Value="Center"/>
+	</Style>
+	<Style Selector="ListBox.ed-table ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource RowHoverBackgroundBrush}"/>
+		<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+	</Style>
+	<Style Selector="ListBox.ed-table ListBoxItem:pressed /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource RowSelectedBackgroundBrush}"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+	</Style>
+	<Style Selector="ListBox.ed-table ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource RowSelectedBackgroundBrush}"/>
+		<Setter Property="BorderBrush" Value="{StaticResource PrimaryAccentBrush}"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+		<Setter Property="BoxShadow" Value="0 0 10 0 #4026D4EF"/>
+	</Style>
+	<Style Selector="ListBox.ed-table ListBoxItem:selected:not(:focus) /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource RowSelectedBackgroundBrush}"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+	</Style>
+	<Style Selector="ListBox.ed-table ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource RowSelectedBackgroundBrush}"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+	</Style>
+
+	<!-- Item picture placeholder: one tinted glyph per type instead of a bitmap per item -->
+	<Style Selector="Border.ed-thumb">
+		<Setter Property="Width" Value="44"/>
+		<Setter Property="Height" Value="44"/>
+		<Setter Property="CornerRadius" Value="8"/>
+		<Setter Property="Background" Value="{StaticResource EventIconBackgroundBrush}"/>
+		<Setter Property="BorderBrush" Value="{StaticResource EventIconBorderBrush}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="TextElement.Foreground" Value="{StaticResource PrimaryAccentBrush}"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+	</Style>
+
+	<!-- Capacity meter -->
+	<Style Selector="ProgressBar.ed-meter">
+		<Setter Property="Height" Value="8"/>
+		<Setter Property="MinHeight" Value="8"/>
+		<Setter Property="MinWidth" Value="60"/>
+		<Setter Property="CornerRadius" Value="4"/>
+		<Setter Property="Minimum" Value="0"/>
+		<Setter Property="Maximum" Value="100"/>
+		<Setter Property="Background" Value="{StaticResource MeterTrackBrush}"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryAccentBrush}"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+	</Style>
+
+	<!-- Favourite star -->
+	<Style Selector="ToggleButton.ed-star">
+		<Setter Property="Width" Value="36"/>
+		<Setter Property="Height" Value="36"/>
+		<Setter Property="Padding" Value="0"/>
+		<Setter Property="Background" Value="Transparent"/>
+		<Setter Property="BorderThickness" Value="0"/>
+		<Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
+		<Setter Property="HorizontalContentAlignment" Value="Center"/>
+		<Setter Property="VerticalContentAlignment" Value="Center"/>
+		<Setter Property="Cursor" Value="Hand"/>
+	</Style>
+	<Style Selector="ToggleButton.ed-star:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource NavHoverBackgroundBrush}"/>
+		<Setter Property="Foreground" Value="{StaticResource FavoriteBrush}"/>
+	</Style>
+	<Style Selector="ToggleButton.ed-star:pressed /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="Transparent"/>
+	</Style>
+	<Style Selector="ToggleButton.ed-star:checked /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="Transparent"/>
+		<Setter Property="Foreground" Value="{StaticResource FavoriteBrush}"/>
+	</Style>
+
+	<!-- Pills: neutral by default, coloured by the Tag (type or grade). The colour is inherited,
+	     so the glyph and the text of a pill both take it. -->
+	<Style Selector="Border.ed-pill, Border.ed-grade">
+		<Setter Property="Height" Value="28"/>
+		<Setter Property="Padding" Value="10,0"/>
+		<Setter Property="CornerRadius" Value="14"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+		<Setter Property="Background" Value="{StaticResource BadgeBackgroundBrush}"/>
+		<Setter Property="TextElement.Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+		<Setter Property="HorizontalAlignment" Value="Left"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+	</Style>
+	<Style Selector="Border.ed-grade">
+		<Setter Property="MinWidth" Value="44"/>
+	</Style>
+	<Style Selector="Border.ed-pill TextBlock, Border.ed-grade TextBlock">
+		<Setter Property="FontSize" Value="13"/>
+		<Setter Property="FontWeight" Value="SemiBold"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+		<Setter Property="HorizontalAlignment" Value="Center"/>
+	</Style>
+
+	<Style Selector="Border.ed-pill[Tag=Raw], Border.ed-pill[Tag=Items], Border.ed-grade[Tag=G5]">
+		<Setter Property="Background" Value="#33E9A23D"/>
+		<Setter Property="BorderBrush" Value="#E9A23D"/>
+		<Setter Property="TextElement.Foreground" Value="#F2B860"/>
+	</Style>
+	<Style Selector="Border.ed-pill[Tag=Manufactured], Border.ed-pill[Tag=Components], Border.ed-grade[Tag=G2]">
+		<Setter Property="Background" Value="#2645D483"/>
+		<Setter Property="BorderBrush" Value="#45D483"/>
+		<Setter Property="TextElement.Foreground" Value="#6BE3A0"/>
+	</Style>
+	<Style Selector="Border.ed-pill[Tag=Encoded], Border.ed-pill[Tag=Data], Border.ed-grade[Tag=G3]">
+		<Setter Property="Background" Value="#264FA3FF"/>
+		<Setter Property="BorderBrush" Value="#4FA3FF"/>
+		<Setter Property="TextElement.Foreground" Value="#7DBBFF"/>
+	</Style>
+	<Style Selector="Border.ed-pill[Tag=Consumables], Border.ed-grade[Tag=G4]">
+		<Setter Property="Background" Value="#26B86CFF"/>
+		<Setter Property="BorderBrush" Value="#B86CFF"/>
+		<Setter Property="TextElement.Foreground" Value="#CD97FF"/>
+	</Style>
+	<Style Selector="Border.ed-grade[Tag=G1]">
+		<Setter Property="Background" Value="#268FA3B3"/>
+		<Setter Property="BorderBrush" Value="#8FA3B3"/>
+		<Setter Property="TextElement.Foreground" Value="#C3D0DA"/>
+	</Style>
+
+	<!-- Item glyph: same hue as the type pill -->
+	<Style Selector="Border.ed-thumb[Tag=Raw], Border.ed-thumb[Tag=Items]">
+		<Setter Property="TextElement.Foreground" Value="#F2B860"/>
+	</Style>
+	<Style Selector="Border.ed-thumb[Tag=Manufactured], Border.ed-thumb[Tag=Components]">
+		<Setter Property="TextElement.Foreground" Value="#6BE3A0"/>
+	</Style>
+	<Style Selector="Border.ed-thumb[Tag=Encoded], Border.ed-thumb[Tag=Data]">
+		<Setter Property="TextElement.Foreground" Value="#7DBBFF"/>
+	</Style>
+	<Style Selector="Border.ed-thumb[Tag=Consumables]">
+		<Setter Property="TextElement.Foreground" Value="#CD97FF"/>
+	</Style>
+
+	<!-- Status pill of a plugin: "Loaded" in green, a failure in red -->
+	<Style Selector="Border.ed-status">
+		<Setter Property="Height" Value="28"/>
+		<Setter Property="Padding" Value="12,0"/>
+		<Setter Property="CornerRadius" Value="14"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="BorderBrush" Value="#45D483"/>
+		<Setter Property="Background" Value="#2645D483"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+		<Setter Property="HorizontalAlignment" Value="Left"/>
+	</Style>
+	<Style Selector="Border.ed-status > TextBlock">
+		<Setter Property="FontSize" Value="13"/>
+		<Setter Property="FontWeight" Value="SemiBold"/>
+		<Setter Property="Foreground" Value="#6BE3A0"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+		<Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+	</Style>
+	<Style Selector="Border.ed-status.pending">
+		<Setter Property="BorderBrush" Value="{StaticResource WarningBorderBrush}"/>
+		<Setter Property="Background" Value="{StaticResource WarningBackgroundBrush}"/>
+	</Style>
+	<Style Selector="Border.ed-status.pending > TextBlock">
+		<Setter Property="Foreground" Value="#F2B860"/>
+	</Style>
+	<Style Selector="Border.ed-status.error">
+		<Setter Property="BorderBrush" Value="#EF5350"/>
+		<Setter Property="Background" Value="#26EF5350"/>
+	</Style>
+	<Style Selector="Border.ed-status.error > TextBlock">
+		<Setter Property="Foreground" Value="#FF8A80"/>
+	</Style>
+
+	<!-- Small square buttons of a row: settings, delete -->
+	<Style Selector="Button.ed-square">
+		<Setter Property="Width" Value="40"/>
+		<Setter Property="Height" Value="36"/>
+		<Setter Property="Padding" Value="0"/>
+		<Setter Property="CornerRadius" Value="{StaticResource DesignButtonCornerRadius}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+		<Setter Property="Background" Value="{StaticResource InputBackgroundBrush}"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+		<Setter Property="HorizontalContentAlignment" Value="Center"/>
+		<Setter Property="VerticalContentAlignment" Value="Center"/>
+	</Style>
+	<Style Selector="Button.ed-square:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource SecondaryButtonHoverBackgroundBrush}"/>
+		<Setter Property="BorderBrush" Value="{StaticResource ButtonBorderBrush}"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+	</Style>
+	<Style Selector="Button.ed-square:pressed /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource NavSelectedBackgroundBrush}"/>
+	</Style>
+	<Style Selector="Button.ed-square.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="BorderBrush" Value="#EF5350"/>
+		<Setter Property="Foreground" Value="#FF8A80"/>
+	</Style>
+
+	<!-- Summary cards at the top of the settings: the whole card navigates -->
+	<Style Selector="Button.ed-summary">
+		<Setter Property="Height" Value="64"/>
+		<Setter Property="Padding" Value="18,0"/>
+		<Setter Property="HorizontalAlignment" Value="Stretch"/>
+		<Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+		<Setter Property="VerticalContentAlignment" Value="Center"/>
+		<Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+		<Setter Property="Background" Value="{StaticResource CardBackgroundBrush}"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+	</Style>
+	<Style Selector="Button.ed-summary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource QuickActionsBackgroundBrush}"/>
+		<Setter Property="BorderBrush" Value="{StaticResource ButtonBorderBrush}"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+	</Style>
+	<Style Selector="Button.ed-summary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource NavSelectedBackgroundBrush}"/>
+	</Style>
+
+	<!-- Planet pictures: a shaded sphere per body kind (Tag from BodyKinds), no bitmaps -->
+	<Style Selector="Ellipse.ed-planet">
+		<!-- Any kind without a style below (and no Tag at all): neutral sphere -->
+		<Setter Property="Fill" Value="#6E7C89"/>
+		<Setter Property="Stroke" Value="#40FFFFFF"/>
+		<Setter Property="StrokeThickness" Value="1"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+	</Style>
+	<Style Selector="Ellipse.ed-planet[Tag=earthlike]">
+		<Setter Property="Fill">
+			<RadialGradientBrush GradientOrigin="30%,28%" Center="40%,38%">
+				<GradientStop Offset="0" Color="#9FD8F5"/>
+				<GradientStop Offset="0.55" Color="#2E8B57"/>
+				<GradientStop Offset="1" Color="#1B4F7A"/>
+			</RadialGradientBrush>
+		</Setter>
+	</Style>
+	<Style Selector="Ellipse.ed-planet[Tag=water]">
+		<Setter Property="Fill">
+			<RadialGradientBrush GradientOrigin="30%,28%" Center="40%,38%">
+				<GradientStop Offset="0" Color="#B5E3FF"/>
+				<GradientStop Offset="0.55" Color="#2F7FD0"/>
+				<GradientStop Offset="1" Color="#163E73"/>
+			</RadialGradientBrush>
+		</Setter>
+	</Style>
+	<Style Selector="Ellipse.ed-planet[Tag=ammonia]">
+		<Setter Property="Fill">
+			<RadialGradientBrush GradientOrigin="30%,28%" Center="40%,38%">
+				<GradientStop Offset="0" Color="#F2E3A6"/>
+				<GradientStop Offset="0.55" Color="#B8963F"/>
+				<GradientStop Offset="1" Color="#5E4A1C"/>
+			</RadialGradientBrush>
+		</Setter>
+	</Style>
+	<Style Selector="Ellipse.ed-planet[Tag=hmc]">
+		<Setter Property="Fill">
+			<RadialGradientBrush GradientOrigin="30%,28%" Center="40%,38%">
+				<GradientStop Offset="0" Color="#F2B98A"/>
+				<GradientStop Offset="0.55" Color="#B86B3A"/>
+				<GradientStop Offset="1" Color="#5A2E16"/>
+			</RadialGradientBrush>
+		</Setter>
+	</Style>
+	<Style Selector="Ellipse.ed-planet[Tag=metal]">
+		<Setter Property="Fill">
+			<RadialGradientBrush GradientOrigin="30%,28%" Center="40%,38%">
+				<GradientStop Offset="0" Color="#F5D98A"/>
+				<GradientStop Offset="0.55" Color="#B08A2E"/>
+				<GradientStop Offset="1" Color="#5C4413"/>
+			</RadialGradientBrush>
+		</Setter>
+	</Style>
+	<Style Selector="Ellipse.ed-planet[Tag=rocky]">
+		<Setter Property="Fill">
+			<RadialGradientBrush GradientOrigin="30%,28%" Center="40%,38%">
+				<GradientStop Offset="0" Color="#D6CBBE"/>
+				<GradientStop Offset="0.55" Color="#8A7B6D"/>
+				<GradientStop Offset="1" Color="#433A32"/>
+			</RadialGradientBrush>
+		</Setter>
+	</Style>
+	<Style Selector="Ellipse.ed-planet[Tag=rockyice]">
+		<Setter Property="Fill">
+			<RadialGradientBrush GradientOrigin="30%,28%" Center="40%,38%">
+				<GradientStop Offset="0" Color="#E2EAF0"/>
+				<GradientStop Offset="0.55" Color="#8FA2B2"/>
+				<GradientStop Offset="1" Color="#465664"/>
+			</RadialGradientBrush>
+		</Setter>
+	</Style>
+	<Style Selector="Ellipse.ed-planet[Tag=icy]">
+		<Setter Property="Fill">
+			<RadialGradientBrush GradientOrigin="30%,28%" Center="40%,38%">
+				<GradientStop Offset="0" Color="#F2FBFF"/>
+				<GradientStop Offset="0.55" Color="#9ACBE5"/>
+				<GradientStop Offset="1" Color="#4C7FA0"/>
+			</RadialGradientBrush>
+		</Setter>
+	</Style>
+	<Style Selector="Ellipse.ed-planet[Tag=gas]">
+		<Setter Property="Fill">
+			<RadialGradientBrush GradientOrigin="30%,28%" Center="40%,38%">
+				<GradientStop Offset="0" Color="#F7D9B0"/>
+				<GradientStop Offset="0.55" Color="#C48A4E"/>
+				<GradientStop Offset="1" Color="#6B4320"/>
+			</RadialGradientBrush>
+		</Setter>
+	</Style>
+	<Style Selector="Ellipse.ed-planet[Tag=gaswater]">
+		<Setter Property="Fill">
+			<RadialGradientBrush GradientOrigin="30%,28%" Center="40%,38%">
+				<GradientStop Offset="0" Color="#CFF3FF"/>
+				<GradientStop Offset="0.55" Color="#5FB2D4"/>
+				<GradientStop Offset="1" Color="#245B75"/>
+			</RadialGradientBrush>
+		</Setter>
+	</Style>
+	<Style Selector="Ellipse.ed-planet[Tag=star]">
+		<Setter Property="Fill">
+			<RadialGradientBrush GradientOrigin="30%,28%" Center="40%,38%">
+				<GradientStop Offset="0" Color="#FFF6CC"/>
+				<GradientStop Offset="0.55" Color="#FFC94D"/>
+				<GradientStop Offset="1" Color="#E0701A"/>
+			</RadialGradientBrush>
+		</Setter>
+	</Style>
+	<Style Selector="Ellipse.ed-planet[Tag=unknown]">
+		<Setter Property="Fill">
+			<RadialGradientBrush GradientOrigin="30%,28%" Center="40%,38%">
+				<GradientStop Offset="0" Color="#B8C4CF"/>
+				<GradientStop Offset="0.55" Color="#6E7C89"/>
+				<GradientStop Offset="1" Color="#363F48"/>
+			</RadialGradientBrush>
+		</Setter>
+	</Style>
+
+	<!-- Labels of the settings forms -->
+	<Style Selector="TextBlock.ed-label">
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+		<Setter Property="FontSize" Value="15"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+	</Style>
+	<Style Selector="TextBlock.ed-hint">
+		<Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
+		<Setter Property="FontSize" Value="13"/>
+		<Setter Property="TextWrapping" Value="Wrap"/>
+	</Style>
+</Styles>

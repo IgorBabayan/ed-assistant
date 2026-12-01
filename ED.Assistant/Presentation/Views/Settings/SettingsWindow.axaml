@@ -6,412 +6,691 @@
         xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Settings"
         xmlns:local="clr-namespace:ED.Assistant.Presentation.Views.Settings"
         xmlns:global="clr-namespace:"
-        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+        mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="820"
 		x:Class="ED.Assistant.Presentation.Views.Settings.SettingsWindow"
 		x:DataType="vm:SettingsViewModel"
+		Icon="/Assets/logo.ico"
 		Title="Settings"
+		Width="1280" Height="820"
+		MinWidth="1060" MinHeight="680"
 		WindowStartupLocation="CenterOwner"
-		Background="{DynamicResource CardBackgroundBrush}"
-		SizeToContent="WidthAndHeight"
-		CanResize="False"
+		Background="{StaticResource BackgroundBrush}"
 		CanMinimize="False"
-		CanMaximize="False"
-		ShowInTaskbar="False">
+		ShowInTaskbar="False"
+		ExtendClientAreaToDecorationsHint="True"
+		ExtendClientAreaTitleBarHeightHint="56"
+		WindowDecorationsTheme="{DynamicResource SettingsWindowDecorations}">
+	<!-- Minimize stays off: the dialog is modal and not in the taskbar, so a minimized one could not
+	     be brought back while the main window waits for it. -->
+	<Window.Resources>
+		<!-- OS maximize / close drawn over our title bar, like the main window: no OS title text,
+		     no full-screen button -->
+		<ControlTheme x:Key="SettingsWindowDecorations"
+		              TargetType="WindowDrawnDecorations"
+		              BasedOn="{StaticResource {x:Type WindowDrawnDecorations}}">
+			<Style Selector="^ /template/ Panel#PART_TitleTextPanel > TextBlock">
+				<Setter Property="IsVisible" Value="False"/>
+			</Style>
+			<Style Selector="^ /template/ Button#PART_FullScreenButton">
+				<Setter Property="IsVisible" Value="False"/>
+			</Style>
+			<!-- Caption buttons span the whole title bar height instead of Fluent's fixed 30 px:
+			     no fixed height, so they stretch to the overlay panel (TitleBarHeight) -->
+			<Style Selector="^ /template/ StackPanel#PART_OverlayPanel > Button">
+				<Setter Property="Height" Value="NaN"/>
+			</Style>
+		</ControlTheme>
+
+		<!-- Voice form: on the General page (Voice Preview card) and on the Voice page -->
+		<DataTemplate x:Key="VoiceFormTemplate" x:DataType="vm:VoiceSettingsViewModel">
+			<StackPanel Spacing="12">
+				<TextBlock Classes="ed-hint"
+				           IsVisible="{Binding !HasEngines}"
+				           Text="No text-to-speech engine is installed. Install the Text-to-Speech plugin for your system on the Plugins page, then restart ED Assistant."/>
+
+				<StackPanel Spacing="12" IsEnabled="{Binding HasEngines}">
+					<StackPanel Orientation="Horizontal" Spacing="12">
+						<ToggleSwitch OnContent="" OffContent=""
+						              VerticalAlignment="Center"
+						              IsChecked="{Binding IsEnabled, Mode=TwoWay}"/>
+						<TextBlock Classes="ed-label" Text="Speak announcements"/>
+					</StackPanel>
+
+					<Grid ColumnDefinitions="90,*,48" RowDefinitions="Auto,Auto,Auto,Auto"
+					      ColumnSpacing="12" RowSpacing="12">
+						<TextBlock Grid.Row="0" Classes="ed-label" Text="Engine:"/>
+						<ComboBox Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2"
+						          Classes="ed-combo"
+						          HorizontalAlignment="Stretch"
+						          ItemsSource="{Binding Engines}"
+						          SelectedItem="{Binding SelectedEngine, Mode=TwoWay}">
+							<ComboBox.ItemTemplate>
+								<DataTemplate x:DataType="vm:SpeechEngineOption">
+									<TextBlock Text="{Binding Name}"/>
+								</DataTemplate>
+							</ComboBox.ItemTemplate>
+						</ComboBox>
+
+						<TextBlock Grid.Row="1" Classes="ed-label" Text="Voice:"/>
+						<ComboBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
+						          Classes="ed-combo"
+						          HorizontalAlignment="Stretch"
+						          ItemsSource="{Binding Voices}"
+						          SelectedItem="{Binding SelectedVoice, Mode=TwoWay}">
+							<ComboBox.ItemTemplate>
+								<DataTemplate x:DataType="vm:SpeechVoiceOption">
+									<TextBlock Text="{Binding Name}"/>
+								</DataTemplate>
+							</ComboBox.ItemTemplate>
+						</ComboBox>
+
+						<TextBlock Grid.Row="2" Classes="ed-label" Text="Speed:"/>
+						<Slider Grid.Row="2" Grid.Column="1"
+						        VerticalAlignment="Center"
+						        Minimum="{Binding MinRate}"
+						        Maximum="{Binding MaxRate}"
+						        TickFrequency="1"
+						        IsSnapToTickEnabled="True"
+						        Value="{Binding Rate, Mode=TwoWay}"/>
+						<TextBlock Grid.Row="2" Grid.Column="2" Classes="ed-label"
+						           HorizontalAlignment="Right"
+						           Text="{Binding Rate, StringFormat='{}{0:+0;-0;0}'}"/>
+
+						<TextBlock Grid.Row="3" Classes="ed-label" Text="Volume:"/>
+						<Slider Grid.Row="3" Grid.Column="1"
+						        VerticalAlignment="Center"
+						        Minimum="{Binding MinVolume}"
+						        Maximum="{Binding MaxVolume}"
+						        TickFrequency="5"
+						        IsSnapToTickEnabled="True"
+						        Value="{Binding Volume, Mode=TwoWay}"/>
+						<TextBlock Grid.Row="3" Grid.Column="2" Classes="ed-label"
+						           HorizontalAlignment="Right"
+						           Text="{Binding Volume, StringFormat='{}{0:0}'}"/>
+					</Grid>
+
+					<StackPanel Orientation="Horizontal" Spacing="14">
+						<Button Classes="ed-button" Command="{Binding TestCommand}">
+							<StackPanel Orientation="Horizontal" Spacing="10">
+								<materialIcons:MaterialIcon Kind="VolumeHigh" Width="20" Height="20"/>
+								<TextBlock Text="Test voice" VerticalAlignment="Center"/>
+							</StackPanel>
+						</Button>
+						<TextBlock Classes="ed-hint"
+						           VerticalAlignment="Center"
+						           Text="Uses the choices above, even before saving."/>
+					</StackPanel>
+
+					<TextBlock Classes="error" Text="{Binding StatusText}" IsVisible="{Binding HasStatus}"/>
+				</StackPanel>
+			</StackPanel>
+		</DataTemplate>
+
+		<!-- Progress, result and errors of the last plugin action -->
+		<DataTemplate x:Key="PluginActivityTemplate" x:DataType="vm:PluginsSettingsViewModel">
+			<StackPanel Spacing="8">
+				<Border Classes="plugin-row" IsVisible="{Binding IsBusy}">
+					<StackPanel Spacing="8">
+						<Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+							<TextBlock Classes="ed-label" Text="{Binding StatusText}" TextWrapping="Wrap"/>
+							<Button Grid.Column="1" Classes="ed-button" Content="Cancel" Command="{Binding CancelCommand}"/>
+						</Grid>
+						<ProgressBar Classes="ed-meter"
+						             Value="{Binding Progress}"
+						             IsIndeterminate="{Binding IsProgressIndeterminate}"/>
+					</StackPanel>
+				</Border>
+
+				<TextBlock Classes="ed-hint" Text="{Binding StatusText}" IsVisible="{Binding IsStatusLineVisible}"/>
+				<TextBlock Classes="error" Text="{Binding ErrorText}" IsVisible="{Binding HasError}"/>
+
+				<Border Classes="plugin-row" IsVisible="{Binding IsConfirmingFile}">
+					<Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+						<TextBlock Classes="ed-label" Text="{Binding PendingFileText}" TextWrapping="Wrap"/>
+						<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+							<Button Classes="ed-button primary" Content="Install" Command="{Binding ConfirmInstallFromFileCommand}"/>
+							<Button Classes="ed-button" Content="Cancel" Command="{Binding CancelInstallFromFileCommand}"/>
+						</StackPanel>
+					</Grid>
+				</Border>
+
+				<TextBlock Classes="warning"
+				           Text="Restart ED Assistant to apply plugin changes."
+				           IsVisible="{Binding HasPendingChanges}"/>
+			</StackPanel>
+		</DataTemplate>
+
+		<!-- One installed plugin: toggle, name and version, description, status, actions -->
+		<DataTemplate x:Key="InstalledPluginTemplate" x:DataType="global:AddonItemViewModel">
+			<Border Classes="plugin-row">
+				<Grid ColumnDefinitions="Auto,230,1,*,Auto,Auto" ColumnSpacing="16">
+					<ToggleSwitch Grid.Column="0"
+					              OnContent="" OffContent=""
+					              VerticalAlignment="Center"
+					              ToolTip.Tip="Enabled"
+					              IsEnabled="{Binding CanRemove}"
+					              IsChecked="{Binding IsEnabled, Mode=TwoWay}"/>
+
+					<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+						<TextBlock Classes="ed-text s17 bold" MaxWidth="170" ToolTip.Tip="{Binding Name}" Text="{Binding Name}"/>
+						<TextBlock Classes="ed-text s14 muted" VerticalAlignment="Bottom" Text="{Binding Version, StringFormat='v{0}'}"/>
+					</StackPanel>
+
+					<Border Grid.Column="2" Background="{StaticResource DividerBrush}" Height="24"/>
+
+					<TextBlock Grid.Column="3"
+					           Classes="ed-text s14"
+					           VerticalAlignment="Center"
+					           IsVisible="{Binding HasDescription}"
+					           ToolTip.Tip="{Binding Description}"
+					           Text="{Binding Description}"/>
+
+					<Border Grid.Column="4"
+					        Classes="ed-status"
+					        Classes.pending="{Binding RequiresRestart}"
+					        Classes.error="{Binding HasError}"
+					        MaxWidth="240"
+					        ToolTip.Tip="{Binding Status}">
+						<TextBlock Text="{Binding Status}"/>
+					</Border>
+
+					<!-- One panel: StackPanel spacing skips hidden children, a grid column would not -->
+					<StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+						<Button Classes="ed-button primary"
+						        Height="36"
+						        IsVisible="{Binding HasUpdate}"
+						        Content="{Binding UpdateText}"
+						        CommandParameter="{Binding}"
+						        Command="{Binding $parent[local:SettingsWindow].((vm:SettingsViewModel)DataContext).Plugins.UpdateCommand}"/>
+
+						<Button Classes="ed-square"
+						        ToolTip.Tip="Plugin settings"
+						        IsVisible="{Binding IsSettingsButtonVisible}"
+						        Command="{Binding OpenSettingsCommand}">
+							<materialIcons:MaterialIcon Kind="CogOutline" Width="20" Height="20"/>
+						</Button>
+
+						<Panel IsVisible="{Binding CanRemove}">
+							<Button Classes="ed-square danger"
+							        ToolTip.Tip="Remove plugin and its data"
+							        IsVisible="{Binding !IsConfirmingRemove}"
+							        Command="{Binding RequestRemoveCommand}">
+								<materialIcons:MaterialIcon Kind="TrashCanOutline" Width="20" Height="20"/>
+							</Button>
+
+							<StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsConfirmingRemove}">
+								<TextBlock Classes="ed-hint"
+								           Text="Delete with data?"
+								           TextWrapping="NoWrap"
+								           VerticalAlignment="Center"/>
+								<Button Classes="ed-button"
+								        Height="36"
+								        Foreground="#FF8A80"
+								        Content="Remove"
+								        Command="{Binding ConfirmRemoveCommand}"/>
+								<Button Classes="ed-button"
+								        Height="36"
+								        Content="Cancel"
+								        Command="{Binding CancelRemoveCommand}"/>
+							</StackPanel>
+						</Panel>
+					</StackPanel>
+				</Grid>
+			</Border>
+		</DataTemplate>
+	</Window.Resources>
+
 	<Window.Styles>
-		<Style Selector="TabItem">
-			<Setter Property="FontSize" Value="16"/>
-			<Setter Property="MinHeight" Value="36"/>
-		</Style>
-		<Style Selector="TextBlock.addon-hint">
-			<Setter Property="FontSize" Value="12"/>
-			<Setter Property="Opacity" Value="0.6"/>
-			<Setter Property="TextWrapping" Value="Wrap"/>
-		</Style>
-		<Style Selector="TextBlock.addon-status">
-			<Setter Property="FontSize" Value="12"/>
-			<Setter Property="Opacity" Value="0.6"/>
-			<Setter Property="TextWrapping" Value="Wrap"/>
-		</Style>
-		<Style Selector="TextBlock.addon-status.pending">
-			<Setter Property="Foreground" Value="Orange"/>
-			<Setter Property="Opacity" Value="1"/>
-		</Style>
-		<Style Selector="TextBlock.addon-status.error">
-			<Setter Property="Foreground" Value="#EF5350"/>
-			<Setter Property="Opacity" Value="1"/>
-		</Style>
 		<Style Selector="TextBlock.error">
-			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="FontSize" Value="13"/>
 			<Setter Property="Foreground" Value="#EF5350"/>
 			<Setter Property="TextWrapping" Value="Wrap"/>
 		</Style>
-		<Style Selector="TextBlock.section">
-			<Setter Property="FontSize" Value="14"/>
-			<Setter Property="FontWeight" Value="SemiBold"/>
-			<Setter Property="Margin" Value="0,10,0,6"/>
+		<Style Selector="TextBlock.warning">
+			<Setter Property="FontSize" Value="13"/>
+			<Setter Property="Foreground" Value="{StaticResource SecondaryAccentBrush}"/>
+			<Setter Property="TextWrapping" Value="Wrap"/>
 		</Style>
-		<!-- One card per plugin, like Navigator's plugin shop -->
-		<Style Selector="Border.plugin-card">
-			<Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+		<Style Selector="Border.plugin-row">
+			<Setter Property="Background" Value="{StaticResource RowBackgroundBrush}"/>
+			<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
 			<Setter Property="BorderThickness" Value="1"/>
-			<Setter Property="CornerRadius" Value="6"/>
-			<Setter Property="Padding" Value="12,10"/>
-			<Setter Property="Margin" Value="0,0,0,6"/>
+			<Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
+			<Setter Property="Padding" Value="16,10"/>
+			<Setter Property="MinHeight" Value="56"/>
+		</Style>
+		<Style Selector="ItemsControl.plugin-list > ContentPresenter">
+			<Setter Property="Margin" Value="0,0,0,8"/>
+		</Style>
+		<Style Selector="TextBlock.ed-card-heading">
+			<Setter Property="Foreground" Value="{StaticResource HeadingTextBrush}"/>
+			<Setter Property="FontSize" Value="18"/>
+			<Setter Property="FontWeight" Value="Bold"/>
+			<Setter Property="LetterSpacing" Value="2"/>
+			<Setter Property="VerticalAlignment" Value="Center"/>
+		</Style>
+		<Style Selector="NumericUpDown.ed-number">
+			<Setter Property="Height" Value="40"/>
+			<Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
+			<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+			<Setter Property="Background" Value="{StaticResource InputBackgroundBrush}"/>
+			<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+			<Setter Property="VerticalContentAlignment" Value="Center"/>
 		</Style>
 	</Window.Styles>
 
-	<Border Padding="20"
-			Width="720"
-			Height="560">
+	<Grid RowDefinitions="56,1,*">
 
-				<Grid RowDefinitions="*,Auto" RowSpacing="{DynamicResource Spacing5}">
+		<!-- Title bar: native drag region; maximize / close are the OS caption buttons drawn on top -->
+		<Border Grid.Row="0"
+		        Background="{StaticResource HeaderBackgroundBrush}"
+		        WindowDecorationProperties.ElementRole="TitleBar">
+			<StackPanel Orientation="Horizontal"
+			            Spacing="14"
+			            VerticalAlignment="Center"
+			            Margin="{OnPlatform '18,0,0,0', macOS='84,0,0,0'}">
+				<Image Source="/Assets/UI/Art/logo.png" Width="42" Height="39"/>
+				<TextBlock Classes="ed-text s21 bold" VerticalAlignment="Center" Text="Settings"/>
+				<Border Classes="ed-divider vertical" Height="28" VerticalAlignment="Center" Margin="14,0,0,0"/>
+			</StackPanel>
+		</Border>
 
-					<TabControl Grid.Row="0" Padding="0" SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}">
+		<Border Grid.Row="1" Background="{StaticResource DividerBrush}"/>
 
-						<!-- ============ General ============ -->
-						<TabItem Header="General">
-							<StackPanel Spacing="{DynamicResource Spacing5}" Margin="0,8,0,0">
-								<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{DynamicResource Spacing5}">
+		<Grid Grid.Row="2" ColumnDefinitions="210,1,*">
 
-									<TextBlock Grid.Column="0"
-											   Text="Log folder:"
-											   VerticalAlignment="Center"/>
+			<!-- Pages -->
+			<Panel Grid.Column="0" Background="{StaticResource SidebarBackgroundBrush}">
+				<Image Classes="ed-art"
+				       Source="/Assets/UI/Art/sidebar-planet.png"
+				       Width="207" Height="296"
+				       HorizontalAlignment="Left"
+				       VerticalAlignment="Bottom"/>
 
-									<TextBox Grid.Column="1"
-											 Text="{Binding LogFolder, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+				<StackPanel Margin="12,22,12,16" Spacing="8">
+					<Button Classes="ed-nav" Classes.active="{Binding IsGeneralPage}" Command="{Binding ShowGeneralCommand}">
+						<Grid ColumnDefinitions="30,*" ColumnSpacing="16">
+							<materialIcons:MaterialIcon Kind="CogOutline" Width="26" Height="26"
+							                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+							<TextBlock Grid.Column="1" Classes="ed-nav-title" Text="General"/>
+						</Grid>
+					</Button>
+					<Button Classes="ed-nav" Classes.active="{Binding IsVoicePage}" Command="{Binding ShowVoiceCommand}">
+						<Grid ColumnDefinitions="30,*" ColumnSpacing="16">
+							<materialIcons:MaterialIcon Kind="MicrophoneOutline" Width="26" Height="26"
+							                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+							<TextBlock Grid.Column="1" Classes="ed-nav-title" Text="Voice"/>
+						</Grid>
+					</Button>
+					<Button Classes="ed-nav" Classes.active="{Binding IsPluginsPage}" Command="{Binding ShowPluginsCommand}">
+						<Grid ColumnDefinitions="30,*" ColumnSpacing="16">
+							<materialIcons:MaterialIcon Kind="PuzzleOutline" Width="26" Height="26"
+							                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+							<TextBlock Grid.Column="1" Classes="ed-nav-title" Text="Plugins"/>
+						</Grid>
+					</Button>
+				</StackPanel>
+			</Panel>
 
+			<Border Grid.Column="1" Background="{StaticResource DividerBrush}"/>
+
+			<Grid Grid.Column="2" RowDefinitions="Auto,*" RowSpacing="18" Margin="24,18,24,20">
+
+				<!-- Page header with Save / Cancel -->
+				<Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+					<Panel Width="44" Height="44" VerticalAlignment="Center">
+						<materialIcons:MaterialIcon Kind="CogOutline" Width="40" Height="40"
+						                            Foreground="{StaticResource PrimaryAccentBrush}"
+						                            IsVisible="{Binding IsGeneralPage}"/>
+						<materialIcons:MaterialIcon Kind="MicrophoneOutline" Width="40" Height="40"
+						                            Foreground="{StaticResource PrimaryAccentBrush}"
+						                            IsVisible="{Binding IsVoicePage}"/>
+						<materialIcons:MaterialIcon Kind="PuzzleOutline" Width="40" Height="40"
+						                            Foreground="{StaticResource PrimaryAccentBrush}"
+						                            IsVisible="{Binding IsPluginsPage}"/>
+					</Panel>
+
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-page-title" Text="{Binding PageTitle}"/>
+						<TextBlock Classes="ed-page-subtitle" Text="{Binding PageSubtitle}"/>
+					</StackPanel>
+
+					<StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+						<Button Classes="ed-button primary tall" Padding="22,0" Command="{Binding SaveCommand}">
+							<StackPanel Orientation="Horizontal" Spacing="10">
+								<materialIcons:MaterialIcon Kind="ContentSaveOutline" Width="22" Height="22"/>
+								<TextBlock Text="Save Changes" VerticalAlignment="Center"/>
+							</StackPanel>
+						</Button>
+						<Button Classes="ed-button tall" Padding="22,0" Command="{Binding CancelCommand}">
+							<StackPanel Orientation="Horizontal" Spacing="10">
+								<materialIcons:MaterialIcon Kind="Close" Width="22" Height="22"/>
+								<TextBlock Text="Cancel" VerticalAlignment="Center"/>
+							</StackPanel>
+						</Button>
+					</StackPanel>
+				</Grid>
+
+				<!-- ============ General ============ -->
+				<ScrollViewer Grid.Row="1"
+				              IsVisible="{Binding IsGeneralPage}"
+				              VerticalScrollBarVisibility="Auto"
+				              HorizontalScrollBarVisibility="Disabled">
+					<StackPanel Spacing="16" Margin="0,0,4,0">
+
+						<!-- Shortcuts to the other pages, with what is set there -->
+						<Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+							<Button Classes="ed-summary" Command="{Binding ShowVoiceCommand}">
+								<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+									<materialIcons:MaterialIcon Kind="MicrophoneOutline" Width="30" Height="30"
+									                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+									<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+										<TextBlock Classes="ed-text s17 bold" Text="Voice"/>
+										<TextBlock Classes="ed-text s14 muted" Text="{Binding Voice.Summary}"/>
+									</StackPanel>
+									<materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronRight" Width="24" Height="24"
+									                            Foreground="{StaticResource PrimaryTextBrush}"/>
+								</Grid>
+							</Button>
+							<Button Grid.Column="1" Classes="ed-summary" Command="{Binding ShowPluginsCommand}">
+								<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+									<materialIcons:MaterialIcon Kind="PuzzleOutline" Width="30" Height="30"
+									                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+									<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+										<TextBlock Classes="ed-text s17 bold" Text="Plugins"/>
+										<TextBlock Classes="ed-text s14 muted" Text="{Binding Plugins.Summary}"/>
+									</StackPanel>
+									<materialIcons:MaterialIcon Grid.Column="2" Kind="ChevronRight" Width="24" Height="24"
+									                            Foreground="{StaticResource PrimaryTextBrush}"/>
+								</Grid>
+							</Button>
+						</Grid>
+
+						<Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+
+							<!-- Journal & tracking -->
+							<Border Grid.Column="0" Classes="ed-panel" Padding="20,16">
+								<StackPanel Spacing="14">
+									<StackPanel Orientation="Horizontal" Spacing="12">
+										<materialIcons:MaterialIcon Kind="FileDocumentOutline" Width="26" Height="26"
+										                            Foreground="{StaticResource HeadingTextBrush}"/>
+										<TextBlock Classes="ed-card-heading" Text="JOURNAL &amp; TRACKING"/>
+									</StackPanel>
+
+									<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+										<TextBlock Classes="ed-label" Text="Log folder:"/>
+										<TextBox Grid.Column="1"
+										         Classes="ed-search"
+										         ToolTip.Tip="{Binding LogFolder}"
+										         Text="{Binding LogFolder, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+										<Button Grid.Column="2"
+										        Classes="ed-square"
+										        Height="40" Width="44"
+										        ToolTip.Tip="Choose folder"
+										        CommandParameter="{Binding $parent[local:SettingsWindow]}"
+										        Command="{Binding OpenFolderCommand}">
+											<materialIcons:MaterialIcon Kind="FolderOpenOutline" Width="22" Height="22"
+											                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+										</Button>
+									</Grid>
+
+									<StackPanel Orientation="Horizontal" Spacing="12">
+										<TextBlock Classes="ed-label" Text="Read logs from the last days:"/>
+										<NumericUpDown Classes="ed-number"
+										               Width="140"
+										               Value="{Binding ReadLogsForDays, Mode=TwoWay}"
+										               Minimum="0"
+										               Maximum="3650"
+										               Increment="1"
+										               FormatString="0"
+										               ParsingNumberStyle="Integer"/>
+										<TextBlock Classes="ed-hint" VerticalAlignment="Center" Text="0 = all logs"/>
+									</StackPanel>
+
+									<StackPanel Orientation="Horizontal" Spacing="12">
+										<ToggleSwitch OnContent="" OffContent=""
+										              VerticalAlignment="Center"
+										              IsChecked="{Binding EnableAutoWatch, Mode=TwoWay}"/>
+										<TextBlock Classes="ed-label" Text="Enable auto watch log files"/>
+									</StackPanel>
+
+									<StackPanel Orientation="Horizontal" Spacing="12">
+										<ToggleSwitch OnContent="" OffContent=""
+										              VerticalAlignment="Center"
+										              IsChecked="{Binding HideExcludedSignals, Mode=TwoWay}"/>
+										<TextBlock Classes="ed-label" Text="Hide excluded signals"/>
+									</StackPanel>
+
+									<StackPanel Spacing="2">
+										<StackPanel Orientation="Horizontal" Spacing="12">
+											<ToggleSwitch OnContent="" OffContent=""
+											              VerticalAlignment="Center"
+											              IsEnabled="{Binding IsUpdateSupported}"
+											              IsChecked="{Binding AutoUpdate, Mode=TwoWay}"/>
+											<TextBlock Classes="ed-label" Text="Automatically install updates on startup"/>
+										</StackPanel>
+										<TextBlock Classes="ed-hint" Margin="2,0,0,0" Text="{Binding VersionInfo}"/>
+									</StackPanel>
+								</StackPanel>
+							</Border>
+
+							<!-- Voice preview -->
+							<Border Grid.Column="1" Classes="ed-panel" Padding="20,16">
+								<StackPanel Spacing="14">
+									<StackPanel Orientation="Horizontal" Spacing="12">
+										<materialIcons:MaterialIcon Kind="MicrophoneOutline" Width="26" Height="26"
+										                            Foreground="{StaticResource HeadingTextBrush}"/>
+										<TextBlock Classes="ed-card-heading" Text="VOICE PREVIEW"/>
+									</StackPanel>
+									<ContentControl Content="{Binding Voice}" ContentTemplate="{StaticResource VoiceFormTemplate}"/>
+								</StackPanel>
+							</Border>
+						</Grid>
+
+						<!-- Installed plugins -->
+						<Border Classes="ed-panel" Padding="20,16">
+							<StackPanel Spacing="12">
+								<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+									<materialIcons:MaterialIcon Kind="PuzzleOutline" Width="26" Height="26"
+									                            Foreground="{StaticResource HeadingTextBrush}"/>
+									<TextBlock Grid.Column="1" Classes="ed-card-heading" Text="PLUGINS"/>
 									<Button Grid.Column="2"
+									        Classes="ed-button"
+									        ToolTip.Tip="Install a plugin package (.zip) from disk"
 									        CommandParameter="{Binding $parent[local:SettingsWindow]}"
-											Command="{Binding OpenFolderCommand}"
-											Classes="app-button">
-										<materialIcons:MaterialIcon Kind="FolderOpen"/>
+									        Command="{Binding Plugins.InstallFromFileCommand}">
+										<StackPanel Orientation="Horizontal" Spacing="10">
+											<materialIcons:MaterialIcon Kind="Download" Width="20" Height="20"/>
+											<TextBlock Text="Install from file..." VerticalAlignment="Center"/>
+										</StackPanel>
 									</Button>
 								</Grid>
 
-								<Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Spacing5}">
-									<TextBlock Text="Dock position:" VerticalAlignment="Center"/>
-									<ComboBox Grid.Column="1"
-									          MinWidth="160"
-									          ItemsSource="{Binding DockPositions}"
-									          SelectedItem="{Binding DockPosition, Mode=TwoWay}"/>
-								</Grid>
+								<TextBlock Classes="ed-text s14 muted"
+								           ToolTip.Tip="{Binding Plugins.Folder}"
+								           Text="{Binding Plugins.Folder, StringFormat='Installed in:  {0}'}"/>
 
-								<Grid ColumnDefinitions="Auto,Auto,*"
-								      ColumnSpacing="{DynamicResource Spacing5}">
-									<TextBlock Grid.Column="0"
-									           Text="Read logs from the last days:"
-									           VerticalAlignment="Center"/>
-									<NumericUpDown Grid.Column="1"
-									               Width="140"
-									               Value="{Binding ReadLogsForDays, Mode=TwoWay}"
-									               Minimum="0"
-									               Maximum="3650"
-									               Increment="1"
-									               FormatString="0"
-									               ParsingNumberStyle="Integer"/>
+								<ContentControl Content="{Binding Plugins}" ContentTemplate="{StaticResource PluginActivityTemplate}"/>
 
-									<TextBlock Grid.Column="2"
-									           Text="0 = all logs"
-									           Opacity="0.6"
-									           VerticalAlignment="Center"/>
-								</Grid>
-
-								<StackPanel VerticalAlignment="Stretch"
-								            Spacing="8">
-									<CheckBox Content="Enable auto watch log files?"
-									          Foreground="Orange"
-									          IsChecked="{Binding EnableAutoWatch, Mode=TwoWay}"/>	
-									<CheckBox Content="Hide excluded signals?"
-									          Foreground="Orange"
-									          IsChecked="{Binding HideExcludedSignals, Mode=TwoWay}"/>	
-								</StackPanel>
-								
-								<CheckBox Content="Automatically install updates on startup"
-								          Foreground="Orange"
-								          IsEnabled="{Binding IsUpdateSupported}"
-								          IsChecked="{Binding AutoUpdate, Mode=TwoWay}"/>
-								<TextBlock Classes="addon-hint" Text="{Binding VersionInfo}"/>
+								<TextBlock Classes="ed-hint" Text="No plugins installed" IsVisible="{Binding !Plugins.HasInstalled}"/>
+								<ItemsControl Classes="plugin-list"
+								              ItemsSource="{Binding Plugins.Installed}"
+								              ItemTemplate="{StaticResource InstalledPluginTemplate}"/>
 							</StackPanel>
-						</TabItem>
-
-						<!-- ============ Voice ============ -->
-						<TabItem Header="Voice">
-							<StackPanel Spacing="10" Margin="0,8,0,0" x:DataType="vm:SettingsViewModel" DataContext="{Binding Voice}">
-								<TextBlock Classes="addon-hint"
-								           x:DataType="vm:VoiceSettingsViewModel"
-								           IsVisible="{Binding !HasEngines}"
-								           Text="No text-to-speech engine is installed. Install the Text-to-Speech plugin for your system on the Plugins tab, then restart ED Assistant."/>
-
-								<StackPanel Spacing="10" x:DataType="vm:VoiceSettingsViewModel" IsEnabled="{Binding HasEngines}">
-									<CheckBox Content="Speak announcements"
-									          Foreground="Orange"
-									          IsChecked="{Binding IsEnabled, Mode=TwoWay}"/>
-
-									<Grid ColumnDefinitions="120,*" RowDefinitions="Auto,Auto,Auto,Auto"
-									      ColumnSpacing="{DynamicResource Spacing5}" RowSpacing="10">
-										<TextBlock Grid.Row="0" Text="Engine:" VerticalAlignment="Center"/>
-										<ComboBox Grid.Row="0" Grid.Column="1"
-										          HorizontalAlignment="Stretch"
-										          ItemsSource="{Binding Engines}"
-										          SelectedItem="{Binding SelectedEngine, Mode=TwoWay}">
-											<ComboBox.ItemTemplate>
-												<DataTemplate x:DataType="vm:SpeechEngineOption">
-													<TextBlock Text="{Binding Name}"/>
-												</DataTemplate>
-											</ComboBox.ItemTemplate>
-										</ComboBox>
-
-										<TextBlock Grid.Row="1" Text="Voice:" VerticalAlignment="Center"/>
-										<ComboBox Grid.Row="1" Grid.Column="1"
-										          HorizontalAlignment="Stretch"
-										          ItemsSource="{Binding Voices}"
-										          SelectedItem="{Binding SelectedVoice, Mode=TwoWay}">
-											<ComboBox.ItemTemplate>
-												<DataTemplate x:DataType="vm:SpeechVoiceOption">
-													<TextBlock Text="{Binding Name}"/>
-												</DataTemplate>
-											</ComboBox.ItemTemplate>
-										</ComboBox>
-
-										<TextBlock Grid.Row="2" Text="Speed:" VerticalAlignment="Center"/>
-										<Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="*,40">
-											<Slider Minimum="{Binding MinRate}"
-											        Maximum="{Binding MaxRate}"
-											        TickFrequency="1"
-											        IsSnapToTickEnabled="True"
-											        Value="{Binding Rate, Mode=TwoWay}"/>
-											<TextBlock Grid.Column="1" Text="{Binding Rate, StringFormat='{}{0:+0;-0;0}'}"
-											           HorizontalAlignment="Right" VerticalAlignment="Center"/>
-										</Grid>
-
-										<TextBlock Grid.Row="3" Text="Volume:" VerticalAlignment="Center"/>
-										<Grid Grid.Row="3" Grid.Column="1" ColumnDefinitions="*,40">
-											<Slider Minimum="{Binding MinVolume}"
-											        Maximum="{Binding MaxVolume}"
-											        TickFrequency="5"
-											        IsSnapToTickEnabled="True"
-											        Value="{Binding Volume, Mode=TwoWay}"/>
-											<TextBlock Grid.Column="1" Text="{Binding Volume, StringFormat='{}{0:0}'}"
-											           HorizontalAlignment="Right" VerticalAlignment="Center"/>
-										</Grid>
-									</Grid>
-
-									<StackPanel Orientation="Horizontal" Spacing="10">
-										<Button Classes="app-button" Command="{Binding TestCommand}">
-											<StackPanel Orientation="Horizontal" Spacing="6">
-												<materialIcons:MaterialIcon Kind="AccountVoice"/>
-												<TextBlock Text="Test voice"/>
-											</StackPanel>
-										</Button>
-										<TextBlock Classes="addon-hint"
-										           VerticalAlignment="Center"
-										           Text="Uses the choices above, even before saving."/>
-									</StackPanel>
-
-									<TextBlock Classes="error" Text="{Binding StatusText}" IsVisible="{Binding HasStatus}"/>
-								</StackPanel>
-							</StackPanel>
-						</TabItem>
-
-						<!-- ============ Plugins ============ -->
-						<TabItem Header="Plugins">
-							<Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8" Margin="0,8,0,0"
-							      x:DataType="vm:SettingsViewModel" DataContext="{Binding Plugins}">
-
-								<Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Spacing5}"
-								      x:DataType="vm:PluginsSettingsViewModel">
-									<TextBlock Classes="addon-hint"
-									           VerticalAlignment="Center"
-									           TextWrapping="NoWrap"
-									           TextTrimming="CharacterEllipsis"
-									           ToolTip.Tip="{Binding Folder}"
-									           Text="{Binding Folder, StringFormat='Installed in: {0}'}"/>
-
-									<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-										<Button Classes="app-button"
-										        Content="Install from file…"
-										        ToolTip.Tip="Install a plugin package (.zip) from disk"
-										        CommandParameter="{Binding $parent[local:SettingsWindow]}"
-										        Command="{Binding InstallFromFileCommand}"/>
-										<Button Classes="app-button"
-										        ToolTip.Tip="Check the catalog for new plugins and updates"
-										        IsVisible="{Binding IsShopConfigured}"
-										        Command="{Binding RefreshCommand}">
-											<materialIcons:MaterialIcon Kind="Refresh"/>
-										</Button>
-										<Button Classes="app-button"
-										        ToolTip.Tip="Open plugins folder"
-										        CommandParameter="{Binding $parent[local:SettingsWindow]}"
-										        Command="{Binding OpenFolderCommand}">
-											<materialIcons:MaterialIcon Kind="FolderOpen"/>
-										</Button>
-									</StackPanel>
-								</Grid>
-
-								<!-- Progress, result and errors of the last action -->
-								<StackPanel Grid.Row="1" Spacing="6" x:DataType="vm:PluginsSettingsViewModel">
-									<Border Classes="plugin-card" IsVisible="{Binding IsBusy}">
-										<StackPanel Spacing="6">
-											<Grid ColumnDefinitions="*,Auto">
-												<TextBlock Text="{Binding StatusText}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-												<Button Grid.Column="1" Classes="app-button-default" Content="Cancel" Command="{Binding CancelCommand}"/>
-											</Grid>
-											<ProgressBar Value="{Binding Progress}" IsIndeterminate="{Binding IsProgressIndeterminate}"/>
-										</StackPanel>
-									</Border>
-
-									<TextBlock Classes="addon-hint" Text="{Binding StatusText}" IsVisible="{Binding IsStatusLineVisible}"/>
-									<TextBlock Classes="error" Text="{Binding ErrorText}" IsVisible="{Binding HasError}"/>
-
-									<Border Classes="plugin-card" IsVisible="{Binding IsConfirmingFile}">
-										<Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-											<TextBlock Text="{Binding PendingFileText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-											<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-												<Button Classes="app-button" Content="Install" Command="{Binding ConfirmInstallFromFileCommand}"/>
-												<Button Classes="app-button-default" Content="Cancel" Command="{Binding CancelInstallFromFileCommand}"/>
-											</StackPanel>
-										</Grid>
-									</Border>
-								</StackPanel>
-
-								<ScrollViewer Grid.Row="2" x:DataType="vm:PluginsSettingsViewModel">
-									<StackPanel Margin="0,0,12,0">
-										<!-- Installed -->
-										<TextBlock Classes="section" Text="Installed"/>
-										<TextBlock Classes="addon-hint" Text="No plugins installed" IsVisible="{Binding !HasInstalled}"/>
-										<ItemsControl ItemsSource="{Binding Installed}">
-											<ItemsControl.ItemTemplate>
-												<DataTemplate x:DataType="global:AddonItemViewModel">
-													<Border Classes="plugin-card">
-														<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-															<ToggleSwitch Grid.Column="0"
-															              VerticalAlignment="Top"
-															              OnContent="" OffContent=""
-															              ToolTip.Tip="Enabled"
-															              IsEnabled="{Binding CanRemove}"
-															              IsChecked="{Binding IsEnabled, Mode=TwoWay}"/>
-
-															<StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-																<StackPanel Orientation="Horizontal" Spacing="8">
-																	<TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-																	<TextBlock Text="{Binding Version, StringFormat='v{0}'}"
-																	           Classes="addon-hint"
-																	           VerticalAlignment="Bottom"/>
-																</StackPanel>
-																<TextBlock Text="{Binding Description}"
-																           IsVisible="{Binding HasDescription}"
-																           Classes="addon-hint"/>
-																<TextBlock Text="{Binding Status}"
-																           Classes="addon-status"
-																           Classes.pending="{Binding RequiresRestart}"
-																           Classes.error="{Binding HasError}"/>
-															</StackPanel>
-
-															<!-- One panel: StackPanel spacing skips hidden children, a grid column would not -->
-															<StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top">
-																<Button Classes="app-button"
-																        IsVisible="{Binding HasUpdate}"
-																        Content="{Binding UpdateText}"
-																        CommandParameter="{Binding}"
-																        Command="{Binding $parent[local:SettingsWindow].((vm:SettingsViewModel)DataContext).Plugins.UpdateCommand}"/>
-
-																<Button Classes="app-button"
-																        ToolTip.Tip="Plugin settings"
-																        IsVisible="{Binding IsSettingsButtonVisible}"
-																        Command="{Binding OpenSettingsCommand}">
-																	<materialIcons:MaterialIcon Kind="CogOutline"/>
-																</Button>
-
-																<Panel IsVisible="{Binding CanRemove}">
-																	<Button Classes="app-button"
-																	        ToolTip.Tip="Remove plugin and its data"
-																	        IsVisible="{Binding !IsConfirmingRemove}"
-																	        Command="{Binding RequestRemoveCommand}">
-																		<materialIcons:MaterialIcon Kind="TrashCanOutline"/>
-																	</Button>
-
-																	<StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsConfirmingRemove}">
-																		<TextBlock Text="Delete with data?"
-																		           Classes="addon-hint"
-																		           TextWrapping="NoWrap"
-																		           VerticalAlignment="Center"/>
-																		<Button Classes="app-button"
-																		        Foreground="#EF5350"
-																		        Content="Remove"
-																		        Command="{Binding ConfirmRemoveCommand}"/>
-																		<Button Classes="app-button"
-																		        Content="Cancel"
-																		        Command="{Binding CancelRemoveCommand}"/>
-																	</StackPanel>
-																</Panel>
-															</StackPanel>
-														</Grid>
-													</Border>
-												</DataTemplate>
-											</ItemsControl.ItemTemplate>
-										</ItemsControl>
-
-										<!-- Available from the catalog of the latest release -->
-										<TextBlock Classes="section" Text="Available"/>
-										<TextBlock Classes="addon-hint"
-										           IsVisible="{Binding !IsShopConfigured}"
-										           Text="The plugin catalog is only available in release builds. Use “Install from file…” instead."/>
-										<TextBlock Classes="addon-hint"
-										           IsVisible="{Binding IsCatalogEmpty}"
-										           Text="Every plugin available for this system is installed."/>
-										<ItemsControl ItemsSource="{Binding Available}">
-											<ItemsControl.ItemTemplate>
-												<DataTemplate x:DataType="vm:PluginShopItemViewModel">
-													<Border Classes="plugin-card">
-														<Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-															<StackPanel Spacing="2" VerticalAlignment="Center">
-																<StackPanel Orientation="Horizontal" Spacing="8">
-																	<TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-																	<TextBlock Text="{Binding Version, StringFormat='v{0}'}"
-																	           Classes="addon-hint"
-																	           VerticalAlignment="Bottom"/>
-																</StackPanel>
-																<TextBlock Text="{Binding Description}"
-																           IsVisible="{Binding HasDescription}"
-																           Classes="addon-hint"/>
-															</StackPanel>
-
-															<Button Grid.Column="1"
-															        Classes="app-button"
-															        VerticalAlignment="Center"
-															        Content="Install"
-															        CommandParameter="{Binding}"
-															        Command="{Binding $parent[local:SettingsWindow].((vm:SettingsViewModel)DataContext).Plugins.InstallCommand}"/>
-														</Grid>
-													</Border>
-												</DataTemplate>
-											</ItemsControl.ItemTemplate>
-										</ItemsControl>
-									</StackPanel>
-								</ScrollViewer>
-
-								<TextBlock Grid.Row="3"
-								           x:DataType="vm:PluginsSettingsViewModel"
-								           Text="Restart ED Assistant to apply plugin changes."
-								           Foreground="Orange"
-								           IsVisible="{Binding HasPendingChanges}"/>
-							</Grid>
-						</TabItem>
-					</TabControl>
-
-					<StackPanel Grid.Row="1"
-								Spacing="{DynamicResource Spacing5}"
-								Orientation="Horizontal"
-								HorizontalAlignment="Right">
-						<Button Content="Save"
-								Command="{Binding SaveCommand}"
-								Classes="app-button"/>
-
-						<Button Content="Cancel"
-								Classes="app-button-default"
-								Command="{Binding CancelCommand}"/>
+						</Border>
 					</StackPanel>
+				</ScrollViewer>
 
+				<!-- ============ Voice ============ -->
+				<ScrollViewer Grid.Row="1"
+				              IsVisible="{Binding IsVoicePage}"
+				              VerticalScrollBarVisibility="Auto"
+				              HorizontalScrollBarVisibility="Disabled">
+					<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" Margin="0,0,4,0">
+						<Border Classes="ed-panel" Padding="24,20" Width="460" VerticalAlignment="Top">
+							<StackPanel Spacing="16">
+								<StackPanel Orientation="Horizontal" Spacing="12">
+									<materialIcons:MaterialIcon Kind="AccountVoice" Width="26" Height="26"
+									                            Foreground="{StaticResource HeadingTextBrush}"/>
+									<TextBlock Classes="ed-card-heading" Text="VOICE"/>
+								</StackPanel>
+								<ContentControl Content="{Binding Voice}" ContentTemplate="{StaticResource VoiceFormTemplate}"/>
+							</StackPanel>
+						</Border>
+
+						<!-- What is said in game: one editable text per announcement -->
+						<Border Grid.Column="1" Classes="ed-panel" Padding="24,20" VerticalAlignment="Top">
+							<StackPanel Spacing="14">
+								<StackPanel Orientation="Horizontal" Spacing="12">
+									<materialIcons:MaterialIcon Kind="CommentTextOutline" Width="26" Height="26"
+									                            Foreground="{StaticResource HeadingTextBrush}"/>
+									<TextBlock Classes="ed-card-heading" Text="ANNOUNCEMENTS"/>
+								</StackPanel>
+								<TextBlock Classes="ed-hint"
+								           Text="What the voice says in game. Words in {braces} are replaced with the game values; leave a text empty to keep that announcement silent."/>
+
+								<ItemsControl ItemsSource="{Binding Voice.Templates}">
+									<ItemsControl.ItemsPanel>
+										<ItemsPanelTemplate>
+											<StackPanel Spacing="10"/>
+										</ItemsPanelTemplate>
+									</ItemsControl.ItemsPanel>
+									<ItemsControl.ItemTemplate>
+										<DataTemplate x:DataType="vm:VoiceTemplateViewModel">
+											<Border Classes="plugin-row" Padding="16,12">
+												<StackPanel Spacing="8">
+													<Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+														<StackPanel Spacing="2">
+															<TextBlock Classes="ed-text s16 bold" Text="{Binding Title}"/>
+															<TextBlock Classes="ed-hint" Text="{Binding Description}"/>
+														</StackPanel>
+														<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+															<Button Classes="ed-square"
+															        ToolTip.Tip="Say it with example values"
+															        CommandParameter="{Binding}"
+															        Command="{Binding $parent[local:SettingsWindow].((vm:SettingsViewModel)DataContext).Voice.TestTemplateCommand}">
+																<materialIcons:MaterialIcon Kind="VolumeHigh" Width="20" Height="20"/>
+															</Button>
+															<Button Classes="ed-square"
+															        ToolTip.Tip="Back to the default text"
+															        IsEnabled="{Binding !IsDefault}"
+															        Command="{Binding ResetCommand}">
+																<materialIcons:MaterialIcon Kind="Restore" Width="20" Height="20"/>
+															</Button>
+														</StackPanel>
+													</Grid>
+													<TextBox Classes="ed-search"
+													         Height="NaN" MinHeight="40"
+													         TextWrapping="Wrap"
+													         Padding="10,8"
+													         Text="{Binding Text, Mode=TwoWay}"/>
+													<TextBlock Classes="ed-hint" Text="{Binding PlaceholdersText}"/>
+												</StackPanel>
+											</Border>
+										</DataTemplate>
+									</ItemsControl.ItemTemplate>
+								</ItemsControl>
+							</StackPanel>
+						</Border>
+					</Grid>
+				</ScrollViewer>
+
+				<!-- ============ Plugins ============ -->
+				<Grid Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="16" IsVisible="{Binding IsPluginsPage}">
+					<Border Grid.Row="0" Classes="ed-panel" Padding="20,14">
+						<StackPanel Spacing="10">
+							<Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+								<TextBlock Classes="ed-text s14 muted"
+								           VerticalAlignment="Center"
+								           ToolTip.Tip="{Binding Plugins.Folder}"
+								           Text="{Binding Plugins.Folder, StringFormat='Installed in:  {0}'}"/>
+
+								<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+									<Button Classes="ed-button"
+									        ToolTip.Tip="Install a plugin package (.zip) from disk"
+									        CommandParameter="{Binding $parent[local:SettingsWindow]}"
+									        Command="{Binding Plugins.InstallFromFileCommand}">
+										<StackPanel Orientation="Horizontal" Spacing="10">
+											<materialIcons:MaterialIcon Kind="Download" Width="20" Height="20"/>
+											<TextBlock Text="Install from file..." VerticalAlignment="Center"/>
+										</StackPanel>
+									</Button>
+									<Button Classes="ed-square"
+									        Height="40"
+									        ToolTip.Tip="Check the catalog for new plugins and updates"
+									        IsVisible="{Binding Plugins.IsShopConfigured}"
+									        Command="{Binding Plugins.RefreshCommand}">
+										<materialIcons:MaterialIcon Kind="Refresh" Width="20" Height="20"/>
+									</Button>
+									<Button Classes="ed-square"
+									        Height="40"
+									        ToolTip.Tip="Open plugins folder"
+									        CommandParameter="{Binding $parent[local:SettingsWindow]}"
+									        Command="{Binding Plugins.OpenFolderCommand}">
+										<materialIcons:MaterialIcon Kind="FolderOpenOutline" Width="20" Height="20"/>
+									</Button>
+								</StackPanel>
+							</Grid>
+
+							<ContentControl Content="{Binding Plugins}" ContentTemplate="{StaticResource PluginActivityTemplate}"/>
+						</StackPanel>
+					</Border>
+
+					<ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+						<StackPanel Spacing="12" Margin="0,0,4,0">
+							<TextBlock Classes="ed-card-heading" Text="INSTALLED"/>
+							<TextBlock Classes="ed-hint" Text="No plugins installed" IsVisible="{Binding !Plugins.HasInstalled}"/>
+							<ItemsControl Classes="plugin-list"
+							              ItemsSource="{Binding Plugins.Installed}"
+							              ItemTemplate="{StaticResource InstalledPluginTemplate}"/>
+
+							<!-- Available from the catalog of the latest release -->
+							<TextBlock Classes="ed-card-heading" Text="AVAILABLE" Margin="0,8,0,0"/>
+							<TextBlock Classes="ed-hint"
+							           IsVisible="{Binding !Plugins.IsShopConfigured}"
+							           Text="The plugin catalog is only available in release builds. Use “Install from file...” instead."/>
+							<TextBlock Classes="ed-hint"
+							           IsVisible="{Binding Plugins.IsCatalogEmpty}"
+							           Text="Every plugin available for this system is installed."/>
+							<ItemsControl Classes="plugin-list" ItemsSource="{Binding Plugins.Available}">
+								<ItemsControl.ItemTemplate>
+									<DataTemplate x:DataType="vm:PluginShopItemViewModel">
+										<Border Classes="plugin-row">
+											<Grid ColumnDefinitions="230,1,*,Auto" ColumnSpacing="16">
+												<StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+													<TextBlock Classes="ed-text s17 bold" MaxWidth="170" ToolTip.Tip="{Binding Name}" Text="{Binding Name}"/>
+													<TextBlock Classes="ed-text s14 muted" VerticalAlignment="Bottom" Text="{Binding Version, StringFormat='v{0}'}"/>
+												</StackPanel>
+
+												<Border Grid.Column="1" Background="{StaticResource DividerBrush}" Height="24"/>
+
+												<TextBlock Grid.Column="2"
+												           Classes="ed-text s14"
+												           VerticalAlignment="Center"
+												           IsVisible="{Binding HasDescription}"
+												           ToolTip.Tip="{Binding Description}"
+												           Text="{Binding Description}"/>
+
+												<Button Grid.Column="3"
+												        Classes="ed-button primary"
+												        Height="36"
+												        VerticalAlignment="Center"
+												        CommandParameter="{Binding}"
+												        Command="{Binding $parent[local:SettingsWindow].((vm:SettingsViewModel)DataContext).Plugins.InstallCommand}">
+													<StackPanel Orientation="Horizontal" Spacing="8">
+														<materialIcons:MaterialIcon Kind="Download" Width="18" Height="18"/>
+														<TextBlock Text="Install" VerticalAlignment="Center"/>
+													</StackPanel>
+												</Button>
+											</Grid>
+										</Border>
+									</DataTemplate>
+								</ItemsControl.ItemTemplate>
+							</ItemsControl>
+						</StackPanel>
+					</ScrollViewer>
 				</Grid>
-	</Border>
+			</Grid>
+		</Grid>
+	</Grid>
 </Window>

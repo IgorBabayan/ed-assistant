@@ -1,0 +1,172 @@
+using ED.Assistant.Application.Catalog;
+using ED.Assistant.Application.Notifications;
+using ED.Assistant.Application.Speech;
+using ED.Assistant.Domain.Config;
+using ED.Assistant.Domain.Types;
+using ED.Assistant.Plugins;
+using Genus = ED.Assistant.Data.Biology.Genus;
+
+namespace ED.Assistant.Tests.Speech;
+
+/// <summary>In-game events reach the chosen voice, worded by the templates of Settings → Voice.</summary>
+public sealed class VoiceAnnouncerTests
+{
+    private const string System = "Byeia Aod ZB-F c11-8";
+    private const string Tectonicas = "$Codex_Ent_Stratum_07_Name;";
+
+    private sealed class RecordingSpeech : ISpeechService
+    {
+        public List<(string Text, SpeechPriority Priority)> Said { get; } = [];
+        public bool IsEnabled => true;
+        public void Say(string text, SpeechPriority priority = SpeechPriority.Normal) => Said.Add((text, priority));
+        public void StopAll() { }
+    }
+
+    private sealed class Catalog : IGenusCatalog
+    {
+        public Task<IReadOnlyList<Genus>> GetAllAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<Genus>>(
+            [
+                new Genus { Id = 2508, Name = "Stratum Tectonicas", Value = 19_010_800, CodexType = "s", CodexName = Tectonicas, Distance = 500 }
+            ]);
+
+        public Task<IReadOnlyDictionary<string, Genus>> GetByCodexNameAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyDictionary<string, Genus>>(new Dictionary<string, Genus>());
+    }
+
+    private readonly RecordingSpeech _speech = new();
+    private VoiceSettings _settings = new();
+
+    private VoiceAnnouncer Create() => new(_speech, () => _settings, new Catalog());
+
+    private static SampleAlert Sample(int samples, bool firstFootfall = false) =>
+        new(1, 5, "Stratum Tectonicas", samples, Tectonicas, System + " 2 a", firstFootfall);
+
+    [Theory]
+    [InlineData(1, "Stratum Tectonicas. First sample logged. Take the next one at least 500 metres away.")]
+    [InlineData(2, "Stratum Tectonicas. Second sample. One more, at least 500 metres away.")]
+    [InlineData(3, "Stratum Tectonicas analysed. All three samples collected, worth 19 million credits.")]
+    public async Task Sample_SaysTheProgressAndTheColonyRange(int samples, string text)
+    {
+        await Create().AnnounceAsync(Sample(samples), System);
+
+        var said = Assert.Single(_speech.Said);
+        Assert.Equal(text, said.Text);
+        Assert.Equal(samples == 3 ? SpeechPriority.High : SpeechPriority.Normal, said.Priority);
+    }
+
+    [Fact]
+    public async Task CompletedSample_OnAFirstFootfall_IsWorthFiveTimesMore()
+    {
+        await Create().AnnounceAsync(Sample(3, firstFootfall: true), System);
+
+        Assert.Contains("worth 95.1 million credits", Assert.Single(_speech.Said).Text);
+    }
+
+    [Fact]
+    public async Task UnknownSpecies_StillSaysTheSample()
+    {
+        await Create().AnnounceAsync(new SampleAlert(1, 5, "Bacterium Novum", 1, "$Unknown;"), System);
+
+        Assert.Equal("Bacterium Novum. First sample logged. Take the next one at least the colony range away.", Assert.Single(_speech.Said).Text);
+    }
+
+    [Fact]
+    public async Task UndiscoveredSystem_IsSaidOncePerSystem()
+    {
+        var voice = Create();
+
+        await voice.AnnounceAsync(new UndiscoveredSystemAlert(1, System, "M"), System);
+        await voice.AnnounceAsync(new UndiscoveredSystemAlert(1, System, "M"), System);
+
+        Assert.Equal(new[] { $"Undiscovered system. {System} has never been visited." }, _speech.Said.Select(s => s.Text));
+        Assert.Equal(SpeechPriority.High, _speech.Said[0].Priority);
+    }
+
+    [Fact]
+    public async Task FirstFootfall_UsesTheShortBodyName_OncePerBody()
+    {
+        var voice = Create();
+
+        await voice.AnnounceAsync(new FirstFootfallAlert(1, 5, System + " 2 a"), System);
+        await voice.AnnounceAsync(new FirstFootfallAlert(1, 5, System + " 2 a"), System);
+
+        Assert.Equal(new[] { "First footfall on body 2 a. Biological samples here are worth five times more." },
+            _speech.Said.Select(s => s.Text));
+    }
+
+    [Fact]
+    public async Task SavedTemplate_ReplacesTheDefault_AndEmptyIsSilent()
+    {
+        _settings = new VoiceSettings
+        {
+            Templates = new Dictionary<string, string>
+            {
+                [VoiceTemplates.FirstSample] = "{genus} one of three, next in {DISTANCE}",
+                [VoiceTemplates.FirstFootfall] = ""
+            }
+        };
+        var voice = Create();
+
+        await voice.AnnounceAsync(Sample(1), System);
+        await voice.AnnounceAsync(new FirstFootfallAlert(1, 5, "B5"), System);
+
+        Assert.Equal(new[] { "Stratum one of three, next in 500 metres" }, _speech.Said.Select(s => s.Text));
+    }
+
+    [Fact]
+    public void BiologicalSignals_UseTheShortBodyName()
+    {
+        var voice = Create();
+
+        voice.BiologicalSignals(new BioAlert(1, 4, System + " 2 a", 3, null), System);
+        voice.BiologicalSignals(new BioAlert(1, 4, System + " 3", 1, ["Bacterium", "Stratum"]), System);
+
+        Assert.Equal(new[]
+        {
+            "3 biological signals on body 2 a.",
+            "1 biological signal on body 3: Bacterium, Stratum."
+        }, _speech.Said.Select(s => s.Text));
+    }
+
+    [Theory]
+    [InlineData("Sol 3", "Sol", "body 3")]
+    [InlineData("Earth", "Sol", "Earth")]
+    [InlineData("Sol", "Sol", "Sol")]
+    [InlineData("Byeia Aod 2", null, "Byeia Aod 2")]
+    [InlineData("", "Sol", "this body")]
+    public void SpokenBodyName(string body, string? system, string spoken)
+        => Assert.Equal(spoken, VoiceAnnouncer.SpokenBodyName(body, system));
+
+    [Theory]
+    [InlineData(null, "an unknown amount")]
+    [InlineData(850_000d, "850,000 credits")]
+    [InlineData(19_010_800d, "19 million credits")]
+    [InlineData(1_250_000_000d, "1.3 billion credits")]
+    public void SpokenCredits(double? credits, string spoken)
+        => Assert.Equal(spoken, VoiceAnnouncer.SpokenCredits((decimal?)credits));
+
+    [Fact]
+    public async Task Sample_IsSpokenByTheEngineChosenInSettings()
+    {
+        var engine = new FakeSpeechEngine("windows");
+        using var speech = new SpeechService([engine], () => new VoiceSettings { Enabled = true, EngineId = "windows" });
+
+        await new VoiceAnnouncer(speech, () => speech.CurrentSettings, new Catalog()).AnnounceAsync(Sample(2), System);
+        await engine.WaitFinishedAsync();
+
+        Assert.Equal("Stratum Tectonicas. Second sample. One more, at least 500 metres away.", Assert.Single(engine.Spoken).Text);
+    }
+
+    [Fact]
+    public async Task VoiceOff_SaysNothing()
+    {
+        var engine = new FakeSpeechEngine("windows");
+        using var speech = new SpeechService([engine], () => new VoiceSettings { Enabled = false });
+
+        await new VoiceAnnouncer(speech).AnnounceAsync(Sample(3), System);
+
+        Assert.False(speech.IsEnabled);
+        Assert.Empty(engine.Spoken);
+    }
+}

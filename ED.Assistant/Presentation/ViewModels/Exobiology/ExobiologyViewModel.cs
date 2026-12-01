@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using Avalonia.Threading;
 using ED.Assistant.Application.Catalog;
@@ -17,15 +18,66 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 	private readonly IPathFinder _pathFinder;
 
 	private long? _previousSystemAddress;
-	
+
 	private IReadOnlyList<OrganicPlanetViewModel> _previousPlanets = [];
 
-	public BulkObservableCollection<OrganicPlanetViewModel> Planets { get; } = [];
-	
-	public bool HasBiologicalSignals => Planets.Count > 0;
-	
+	// Rows and cards are rebuilt on every journal line: their open / closed state is kept here
+	private readonly HashSet<string> _expandedSignals = new(StringComparer.OrdinalIgnoreCase);
+	private readonly HashSet<int> _collapsedPlanets = [];
+
+	public BulkObservableCollection<ExobiologyPlanetCardViewModel> Planets { get; } = [];
+
+	/// <summary>"All" and the genera found in the system.</summary>
+	public BulkObservableCollection<string> Genera { get; } = [ExobiologyFilter.All];
+
+	public IReadOnlyList<string> Statuses => ExobiologyFilter.Statuses;
+
+	public IReadOnlyList<string> SortOptions => ExobiologyFilter.Sorts;
+
+	public bool HasBiologicalSignals => _previousPlanets.Count > 0;
+
+	public bool HasNoResults => HasBiologicalSignals && Planets.Count == 0;
+
 	[ObservableProperty]
 	public partial bool HideExcludedSignals { get; private set; }
+
+	[ObservableProperty]
+	public partial string SearchText { get; set; } = string.Empty;
+
+	[ObservableProperty]
+	public partial string SelectedStatus { get; set; } = ExobiologyFilter.All;
+
+	[ObservableProperty]
+	public partial string SelectedGenus { get; set; } = ExobiologyFilter.All;
+
+	[ObservableProperty]
+	public partial string SelectedSort { get; set; } = ExobiologyFilter.SortPlanet;
+
+	// Stat tiles (whole system, before the filters)
+	[ObservableProperty]
+	public partial int PlanetCount { get; private set; }
+
+	[ObservableProperty]
+	public partial int SignalCount { get; private set; }
+
+	[ObservableProperty]
+	public partial int SpeciesCount { get; private set; }
+
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(SamplesText), nameof(CompletionPercent), nameof(CompletionText),
+		nameof(CompletionAngle), nameof(CompletionCaption))]
+	public partial int CompletedCount { get; private set; }
+
+	public string SamplesText => $"{CompletedCount} / {SignalCount}";
+
+	public double CompletionPercent => SignalCount <= 0 ? 0 : Math.Min(100, CompletedCount * 100.0 / SignalCount);
+
+	public string CompletionText => $"{Math.Floor(CompletionPercent):0}%";
+
+	/// <summary>Sweep of the completion ring, 0…360°.</summary>
+	public double CompletionAngle => CompletionPercent * 3.6;
+
+	public string CompletionCaption => $"{CompletedCount} of {SignalCount} species";
 
 	public ExobiologyViewModel(IJournalLoaderService journalLoader, IJournalStateStore stateStore,
 		IMemoryCache memoryCache, IGenusCatalog genusCatalog, ISettingsStorage settingsStorage, IPathFinder pathFinder)
@@ -38,7 +90,7 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 		_settingsStorage.SettingsSaved += OnSettingsSaved;
 		_ = LoadSettingsAsync();
 	}
-	
+
 	protected override void OnDispose()
 	{
 		_settingsStorage.SettingsSaved -= OnSettingsSaved;
@@ -67,7 +119,7 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 		snapshot.Organics.AddRange(state.Organics);
 
 		IReadOnlyList<OrganicPlanetViewModel> planets = [];
-		
+
 		if (snapshot.CurrentSystemAddress is { } address)
 		{
 			// Seed data: loaded from the database once, then served from memory
@@ -80,24 +132,124 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 					? _previousPlanets
 					: null);
 		}
-		
+
 		cancellationToken.ThrowIfCancellationRequested();
-		
-		_previousPlanets = planets;
-		_previousSystemAddress = snapshot.CurrentSystemAddress;
-		
+
+		var newSystem = _previousSystemAddress != snapshot.CurrentSystemAddress;
+
 		await Dispatcher.UIThread.InvokeAsync(() =>
 		{
 			cancellationToken.ThrowIfCancellationRequested();
 
-			Planets.ReplaceAll(planets);
-			OnPropertyChanged(nameof(HasBiologicalSignals));
+			if (newSystem)
+			{
+				_expandedSignals.Clear();
+				_collapsedPlanets.Clear();
+			}
+
+			Apply(planets);
+			_previousSystemAddress = snapshot.CurrentSystemAddress;
 		});
 	}
 
+	/// <summary>Shows a new build of the system's planets. UI thread only.</summary>
+	internal void Apply(IReadOnlyList<OrganicPlanetViewModel> planets)
+	{
+		_previousPlanets = planets;
+
+		PlanetCount = planets.Count;
+		SignalCount = planets.Sum(p => p.SignalCount);
+		SpeciesCount = planets.Sum(p => p.Signals.Count(s => s.IsCollected || s is { IsPrediction: true, IsExcluded: false }));
+		CompletedCount = planets.Sum(p => p.CompletedCount);
+		// Same value, other planets: the dependent texts must refresh too
+		OnPropertyChanged(nameof(SamplesText));
+		OnPropertyChanged(nameof(CompletionText));
+		OnPropertyChanged(nameof(CompletionAngle));
+		OnPropertyChanged(nameof(CompletionCaption));
+
+		var genera = ExobiologyFilter.Genera(planets);
+		if (!genera.SequenceEqual(Genera))
+		{
+			var selected = SelectedGenus;
+			Genera.ReplaceAll(genera);
+			SelectedGenus = genera.Contains(selected) ? selected : ExobiologyFilter.All;
+		}
+
+		ApplyFilters();
+		OnPropertyChanged(nameof(HasBiologicalSignals));
+	}
+
+	partial void OnSearchTextChanged(string value) => ApplyFilters();
+
+	partial void OnSelectedStatusChanged(string value) => ApplyFilters();
+
+	// Null while the combo box swaps its items
+	partial void OnSelectedGenusChanged(string value) => ApplyFilters();
+
+	partial void OnSelectedSortChanged(string value) => ApplyFilters();
+
+	partial void OnHideExcludedSignalsChanged(bool value) => ApplyFilters();
+
+	private void ApplyFilters()
+	{
+		var cards = ExobiologyFilter.Apply(_previousPlanets, SearchText, SelectedStatus,
+			SelectedGenus ?? ExobiologyFilter.All, SelectedSort, HideExcludedSignals);
+
+		foreach (var card in cards)
+		{
+			card.IsExpanded = !_collapsedPlanets.Contains(card.BodyId);
+			card.PropertyChanged += OnCardChanged;
+
+			foreach (var row in card.Collected.Concat(card.NotCollected))
+			{
+				row.IsExpanded = _expandedSignals.Contains(SignalKey(card.BodyId, row));
+				row.PropertyChanged += OnRowChanged;
+			}
+		}
+
+		foreach (var old in Planets)
+		{
+			old.PropertyChanged -= OnCardChanged;
+			foreach (var row in old.Collected.Concat(old.NotCollected))
+				row.PropertyChanged -= OnRowChanged;
+		}
+
+		Planets.ReplaceAll(cards);
+		OnPropertyChanged(nameof(HasNoResults));
+	}
+
+	private void OnCardChanged(object? sender, PropertyChangedEventArgs e)
+	{
+		if (sender is not ExobiologyPlanetCardViewModel card || e.PropertyName != nameof(ExobiologyPlanetCardViewModel.IsExpanded))
+			return;
+
+		if (card.IsExpanded)
+			_collapsedPlanets.Remove(card.BodyId);
+		else
+			_collapsedPlanets.Add(card.BodyId);
+	}
+
+	private void OnRowChanged(object? sender, PropertyChangedEventArgs e)
+	{
+		if (sender is not OrganicSignalViewModel row || e.PropertyName != nameof(OrganicSignalViewModel.IsExpanded))
+			return;
+
+		var card = Planets.FirstOrDefault(c => c.Collected.Contains(row) || c.NotCollected.Contains(row));
+		if (card is null)
+			return;
+
+		var key = SignalKey(card.BodyId, row);
+		if (row.IsExpanded)
+			_expandedSignals.Add(key);
+		else
+			_expandedSignals.Remove(key);
+	}
+
+	private static string SignalKey(int bodyId, OrganicSignalViewModel row) => $"{bodyId}:{row.Key}";
+
 	private void OnSettingsSaved(AppSettings settings)
 		=> Dispatcher.UIThread.Post(() => HideExcludedSignals = settings.HideExcludedSignals);
-	
+
 	private async Task LoadSettingsAsync(CancellationToken cancellationToken = default)
 	{
 		try

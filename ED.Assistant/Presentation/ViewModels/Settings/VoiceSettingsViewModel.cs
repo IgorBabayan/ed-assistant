@@ -8,10 +8,17 @@ namespace ED.Assistant.Presentation.ViewModels.Settings;
 public sealed record SpeechEngineOption(ITextToSpeechEngine Engine)
 {
 	public string Name => Engine.Name;
+
+	// Shown as is by the app's combo box items
+	public override string ToString() => Name;
 }
 
 /// <param name="Id">Null for the engine's default voice.</param>
-public sealed record SpeechVoiceOption(string? Id, string Name);
+public sealed record SpeechVoiceOption(string? Id, string Name)
+{
+	// Shown as is by the app's combo box items
+	public override string ToString() => Name;
+}
 
 /// <summary>
 /// Settings → Voice: which text-to-speech engine (from the installed plugins), voice, speed and volume
@@ -32,10 +39,12 @@ public sealed partial class VoiceSettingsViewModel : ObservableObject, IDisposab
 	private bool _applyingSettings;
 
 	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(Summary))]
 	public partial bool IsEnabled { get; set; } = true;
 
 	[ObservableProperty]
-	[NotifyCanExecuteChangedFor(nameof(TestCommand))]
+	[NotifyCanExecuteChangedFor(nameof(TestCommand), nameof(TestTemplateCommand))]
+	[NotifyPropertyChangedFor(nameof(Summary))]
 	public partial SpeechEngineOption? SelectedEngine { get; set; }
 
 	[ObservableProperty]
@@ -47,7 +56,13 @@ public sealed partial class VoiceSettingsViewModel : ObservableObject, IDisposab
 
 	/// <summary>0…100.</summary>
 	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(Summary))]
 	public partial double Volume { get; set; } = SpeechOptions.MaxVolume;
+
+	/// <summary>One line for the Voice card of the General page: "Announcements ON · Windows Text-to-Speech · Vol 100".</summary>
+	public string Summary => !HasEngines
+		? "No text-to-speech engine installed"
+		: $"Announcements {(IsEnabled ? "ON" : "OFF")} · {SelectedEngine?.Name ?? "No engine"} · Vol {Math.Round(Volume):0}";
 
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(HasStatus))]
@@ -64,6 +79,10 @@ public sealed partial class VoiceSettingsViewModel : ObservableObject, IDisposab
 		.ToList();
 
 	public bool HasEngines => Engines.Count > 0;
+
+	/// <summary>Wording of the announcements spoken in game (samples, undiscovered systems, first footfalls).</summary>
+	public IReadOnlyList<VoiceTemplateViewModel> Templates { get; } =
+		[.. VoiceTemplates.All.Select(t => new VoiceTemplateViewModel(t))];
 
 	/// <summary>Listing the selected engine's voices (completes when they are shown).</summary>
 	internal Task VoicesLoading { get; private set; } = Task.CompletedTask;
@@ -86,6 +105,9 @@ public sealed partial class VoiceSettingsViewModel : ObservableObject, IDisposab
 		Rate = Math.Clamp(settings.Rate, SpeechOptions.MinRate, SpeechOptions.MaxRate);
 		Volume = Math.Clamp(settings.Volume, SpeechOptions.MinVolume, SpeechOptions.MaxVolume);
 		_wantedVoiceId = settings.VoiceId;
+
+		foreach (var template in Templates)
+			template.Text = VoiceTemplates.TextOf(settings, template.Key);
 
 		var engine = Engines.FirstOrDefault(e => string.Equals(e.Engine.Id, settings.EngineId, StringComparison.Ordinal))
 		             ?? Engines.FirstOrDefault();
@@ -110,7 +132,11 @@ public sealed partial class VoiceSettingsViewModel : ObservableObject, IDisposab
 		EngineId = SelectedEngine?.Engine.Id,
 		VoiceId = _wantedVoiceId,
 		Rate = (int)Math.Round(Rate),
-		Volume = (int)Math.Round(Volume)
+		Volume = (int)Math.Round(Volume),
+		// Only reworded announcements are stored: a default improved by an update reaches everyone else
+		Templates = Templates.Any(t => !t.IsDefault)
+			? Templates.Where(t => !t.IsDefault).ToDictionary(t => t.Key, t => t.Text.Trim())
+			: null
 	};
 
 	public void Dispose()
@@ -140,7 +166,16 @@ public sealed partial class VoiceSettingsViewModel : ObservableObject, IDisposab
 	private bool CanTest() => SelectedEngine is not null;
 
 	[RelayCommand(CanExecute = nameof(CanTest))]
-	private async Task Test()
+	private Task Test() => SpeakTestAsync(TestPhrase);
+
+	private bool CanTestTemplate(VoiceTemplateViewModel? template) => SelectedEngine is not null;
+
+	/// <summary>Says a template with example values, with the choices above (even before saving).</summary>
+	[RelayCommand(CanExecute = nameof(CanTestTemplate))]
+	private Task TestTemplate(VoiceTemplateViewModel? template) =>
+		template is null || template.IsSilent ? Task.CompletedTask : SpeakTestAsync(template.Preview);
+
+	private async Task SpeakTestAsync(string text)
 	{
 		if (SelectedEngine is not { } engine)
 			return;
@@ -151,7 +186,7 @@ public sealed partial class VoiceSettingsViewModel : ObservableObject, IDisposab
 		try
 		{
 			var options = Build().ToOptions();
-			await _speech.TestAsync(engine.Engine, TestPhrase, options, cancellation.Token);
+			await _speech.TestAsync(engine.Engine, text, options, cancellation.Token);
 		}
 		catch (OperationCanceledException)
 		{

@@ -15,46 +15,49 @@ internal static class RecentEventsBuilder
 		{
 			var journalEvent = events[i];
 
-			if (Format(journalEvent) is not { } message)
+			if (Describe(journalEvent) is not { } description)
 				continue;
 
 			var local = journalEvent.Timestamp.ToLocalTime();
 
 			result.Add(new RecentEventViewModel
 			{
-				Time = local.Date == localNow.Date
-					? local.ToString("HH:mm:ss", CultureInfo.InvariantCulture)
-					: local.ToString("dd.MM HH:mm", CultureInfo.InvariantCulture),
+				Title = description.Title,
+				Kind = description.Kind,
+				Ago = RelativeTimeFormatter.Format(local, localNow),
 				FullTime = local.ToString("F", CultureInfo.CurrentCulture),
-				Message = message
+				Message = description.Message
 			});
 		}
 
 		return result;
 	}
 
-	private static string? Format(IJournalEvent journalEvent) => journalEvent switch
+	private readonly record struct Description(string Title, string Message, RecentEventKind Kind);
+
+	private static Description? Describe(IJournalEvent journalEvent) => journalEvent switch
 	{
-		FSDJumpEvent e => $"Jumped to {e.StarSystem} ({e.JumpDist:0.00} ly)",
+		FSDJumpEvent e => new Description("System Entered", $"Jumped to {e.StarSystem} ({e.JumpDist:0.00} ly)", RecentEventKind.System),
 
 		LocationEvent e when string.Equals(e.Event, "CarrierJump", StringComparison.OrdinalIgnoreCase)
-			=> $"Carrier jumped to {e.StarSystem}",
+			=> new Description("Carrier Jump", $"Carrier jumped to {e.StarSystem}", RecentEventKind.System),
 
-		LocationEvent e => $"Located in {e.StarSystem}",
+		LocationEvent e => new Description("Location", $"Located in {e.StarSystem}", RecentEventKind.System),
 
-		LoadGameEvent e => string.IsNullOrWhiteSpace(e.ShipFullTitle)
+		LoadGameEvent e => new Description("Game Loaded", string.IsNullOrWhiteSpace(e.ShipFullTitle)
 			? "Game loaded"
-			: $"Game loaded in {e.ShipFullTitle}",
+			: $"Game loaded in {e.ShipFullTitle}", RecentEventKind.Game),
 
-		ScanEvent e => FormatScan(e),
+		ScanEvent e => FormatScan(e) is { } scan ? new Description("Body Scanned", scan, RecentEventKind.Scan) : (Description?)null,
 
-		FSSBodySignalsEvent e => $"Signals detected on {e.BodyName}: {Summarize(e.Signals)}",
+		FSSBodySignalsEvent e => new Description("Signals Detected", $"Signals detected on {e.BodyName}: {Summarize(e.Signals)}",
+			RecentEventKind.Signals),
 
-		SAASignalsFoundEvent e => Summarize(e.Signals) is { Length: > 0 } summary
+		SAASignalsFoundEvent e => new Description("Surface Mapped", Summarize(e.Signals) is { Length: > 0 } summary
 			? $"Surface mapped: {e.BodyName} ({summary})"
-			: $"Surface mapped: {e.BodyName}",
+			: $"Surface mapped: {e.BodyName}", RecentEventKind.Signals),
 
-		ScanOrganicEvent e => FormatOrganic(e),
+		ScanOrganicEvent e => new Description("Organic Scan", FormatOrganic(e), RecentEventKind.Organic),
 
 		_ => null
 	};

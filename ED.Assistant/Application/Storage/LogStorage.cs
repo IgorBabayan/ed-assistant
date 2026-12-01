@@ -57,6 +57,10 @@ internal class LogStorage : ILogStorage
 			files,
 			cancellationToken);
 
+		// Alerts are only announced for live lines (the watcher); old journals must not speak
+		state.PendingAlerts.Clear();
+		state.PendingAnnouncements.Clear();
+
 		return state;
 	}
 

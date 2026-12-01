@@ -2,180 +2,343 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             xmlns:materialIcons="using:Material.Icons.Avalonia"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Evaluator"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             xmlns:systemVm="using:ED.Assistant.Presentation.ViewModels.System"
+             mc:Ignorable="d" d:DesignWidth="1402" d:DesignHeight="780"
              x:Class="ED.Assistant.Presentation.Views.Evaluator.EvaluatorView"
              x:DataType="vm:EvaluatorViewModel">
     <UserControl.Styles>
         <Style Selector="TextBlock.bonus">
-            <Setter Property="Foreground" Value="#66BB6A" />
+            <Setter Property="Foreground" Value="#6BE3A0"/>
         </Style>
         <Style Selector="TextBlock.number">
-            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="HorizontalAlignment" Value="Right"/>
         </Style>
-
         <Style Selector="TextBlock.import-message">
-            <Setter Property="Foreground" Value="#66BB6A" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="#6BE3A0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
         <Style Selector="TextBlock.import-message.error">
-            <Setter Property="Foreground" Value="#EF5350" />
+            <Setter Property="Foreground" Value="#EF5350"/>
         </Style>
-        <Style Selector="materialIcons|MaterialIcon.import-icon">
-            <Setter Property="Width" Value="18" />
-            <Setter Property="Height" Value="18" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Foreground" Value="#66BB6A" />
+        <Style Selector="materialIcons|MaterialIcon.status-icon">
+            <Setter Property="Foreground" Value="#F2B860"/>
         </Style>
-        <Style Selector="materialIcons|MaterialIcon.import-icon.error">
-            <Setter Property="Foreground" Value="#EF5350" />
+        <Style Selector="materialIcons|MaterialIcon.status-icon.collected">
+            <Setter Property="Foreground" Value="#6BE3A0"/>
         </Style>
-
-        <!-- ============================= -->
-        <!-- Data table                    -->
-        <!-- ============================= -->
-
-        <!-- Header: same horizontal padding as rows (+20 for the scrollbar margin) -->
-        <Style Selector="Border.table-header">
-            <Setter Property="BorderBrush" Value="#22FFFFFF" />
-            <Setter Property="BorderThickness" Value="0,0,0,1" />
-            <Setter Property="Padding" Value="10,0,30,6" />
+        <Style Selector="TextBlock.status-text">
+            <Setter Property="Foreground" Value="#F2B860"/>
         </Style>
-
-        <!-- Every row container -->
-        <Style Selector="ItemsControl.data-table > ContentPresenter">
-            <Setter Property="Padding" Value="10,7" />
-            <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Background" Value="Transparent" />
+        <Style Selector="TextBlock.status-text.collected">
+            <Setter Property="Foreground" Value="#6BE3A0"/>
         </Style>
-
-        <!-- Zebra striping: keeps the eye on one row across wide columns -->
-        <Style Selector="ItemsControl.data-table > ContentPresenter:nth-child(2n)">
-            <Setter Property="Background" Value="#0AFFFFFF" />
-        </Style>
-
-        <!-- Hover highlight -->
-        <Style Selector="ItemsControl.data-table > ContentPresenter:pointerover">
-            <Setter Property="Background" Value="#18FFFFFF" />
-        </Style>
-
-        <Style Selector="ItemsControl.data-table TextBlock">
-            <Setter Property="VerticalAlignment" Value="Center" />
+        <!-- Species not collected yet: their values don't count, so they are dimmed -->
+        <Style Selector="Grid.in-progress TextBlock.value">
+            <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
         </Style>
     </UserControl.Styles>
 
-    <Grid RowDefinitions="Auto,*" RowSpacing="16">
-        <!-- StackPanel skips hidden children when spacing, so no gap while there's no message -->
-        <StackPanel Grid.Row="0" Spacing="8">
+    <!-- Evaluator page of the design: summary tiles, filters, species table and the selected species -->
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="16">
 
-            <!-- Import result -->
-            <Border Classes="dashboard-card" IsVisible="{Binding HasImportMessage}">
-                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                    <materialIcons:MaterialIcon Grid.Column="0"
-                                                Kind="DatabaseImport"
-                                                Classes="import-icon"
-                                                Classes.error="{Binding IsImportError}" />
+        <!-- Import result -->
+        <Border Grid.Row="0" Classes="ed-panel" Padding="14,10" IsVisible="{Binding HasImportMessage}">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                <materialIcons:MaterialIcon Kind="DatabaseImport" Width="20" Height="20"
+                                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+                <TextBlock Grid.Column="1" Classes="import-message" Classes.error="{Binding IsImportError}"
+                           Text="{Binding ImportMessage}"/>
+                <Button Grid.Column="2" Classes="ed-square" Height="32" Width="36"
+                        ToolTip.Tip="Dismiss"
+                        Command="{Binding DismissImportMessageCommand}">
+                    <materialIcons:MaterialIcon Kind="Close" Width="16" Height="16"/>
+                </Button>
+            </Grid>
+        </Border>
 
-                    <TextBlock Grid.Column="1"
-                               Text="{Binding ImportMessage}"
-                               Classes="import-message"
-                               Classes.error="{Binding IsImportError}" />
+        <!-- Header -->
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+            <Image Source="/Assets/UI/Icons/nav-evaluator.png" Width="48" Height="50" VerticalAlignment="Center"/>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Classes="ed-page-title" Text="Evaluator"/>
+                <TextBlock Classes="ed-page-subtitle"
+                           Text="Unsold biological finds, their values and first footfall bonuses, plus species you are still sampling."/>
+            </StackPanel>
+        </Grid>
 
-                    <Button Grid.Column="2"
-                            Classes="window-button"
-                            ToolTip.Tip="Dismiss"
-                            Command="{Binding DismissImportMessageCommand}">
-                        <materialIcons:MaterialIcon Kind="Close" Width="14" Height="14" />
+        <!-- Summary tiles -->
+        <Grid Grid.Row="2" ColumnDefinitions="*,*,*,*,*" ColumnSpacing="12">
+            <Border Grid.Column="0" Classes="ed-stat">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <materialIcons:MaterialIcon Kind="Leaf" Width="36" Height="36" Foreground="{StaticResource PrimaryAccentBrush}"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Classes="ed-text s14 muted" Text="Species"/>
+                        <TextBlock Classes="ed-stat-value" Text="{Binding SpeciesCount}"/>
+                        <TextBlock Classes="ed-text s13 muted" Text="{Binding SpeciesCaption}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Border Grid.Column="1" Classes="ed-stat">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                    <materialIcons:MaterialIcon Kind="FlaskOutline" Width="36" Height="36" Foreground="{StaticResource PrimaryAccentBrush}"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Classes="ed-text s14 muted" Text="Samples"/>
+                        <TextBlock Classes="ed-stat-value" Text="{Binding SamplesText}"/>
+                    </StackPanel>
+                    <Panel Grid.Column="2" Width="54" Height="54">
+                        <Ellipse Stroke="{StaticResource MeterTrackBrush}" StrokeThickness="5"/>
+                        <Arc Stroke="{StaticResource PrimaryAccentBrush}" StrokeThickness="5" StrokeLineCap="Round"
+                             StartAngle="-90" SweepAngle="{Binding SamplesAngle}"/>
+                        <TextBlock Classes="ed-text s13 bold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Text="{Binding SamplesPercentText}"/>
+                    </Panel>
+                </Grid>
+            </Border>
+            <Border Grid.Column="2" Classes="ed-stat">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <materialIcons:MaterialIcon Kind="DatabaseOutline" Width="36" Height="36" Foreground="{StaticResource PrimaryAccentBrush}"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Classes="ed-text s14 muted" Text="Base value"/>
+                        <TextBlock Classes="ed-stat-value" Text="{Binding BaseValueText}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Border Grid.Column="3" Classes="ed-stat">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <materialIcons:MaterialIcon Kind="StarFourPointsOutline" Width="36" Height="36" Foreground="{StaticResource PrimaryAccentBrush}"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Classes="ed-text s14 muted" Text="First footfall bonus (×5)"/>
+                        <TextBlock Classes="ed-stat-value bonus" Text="{Binding BonusText}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Border Grid.Column="4" Classes="ed-stat">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <materialIcons:MaterialIcon Kind="Cash" Width="36" Height="36" Foreground="{StaticResource PrimaryAccentBrush}"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Classes="ed-text s14 muted" Text="Total value"/>
+                        <TextBlock Classes="ed-stat-value" Text="{Binding TotalText}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Filters -->
+        <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="14">
+            <Border Classes="ed-panel" Padding="4">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                    <Button Classes="ed-filter" Height="40" Classes.active="{Binding IsAllFilter}"
+                            Command="{Binding ShowFilterCommand}" CommandParameter="All">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <materialIcons:MaterialIcon Kind="ViewGridOutline" Width="18" Height="18"/>
+                            <TextBlock VerticalAlignment="Center" Text="{Binding AllFilterText}"/>
+                        </StackPanel>
                     </Button>
+                    <Button Classes="ed-filter" Height="40" Classes.active="{Binding IsCollectedFilter}"
+                            Command="{Binding ShowFilterCommand}" CommandParameter="Collected">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <materialIcons:MaterialIcon Kind="Check" Width="18" Height="18"/>
+                            <TextBlock VerticalAlignment="Center" Text="{Binding CollectedFilterText}"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="ed-filter" Height="40" Classes.active="{Binding IsInProgressFilter}"
+                            Command="{Binding ShowFilterCommand}" CommandParameter="In progress">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <materialIcons:MaterialIcon Kind="CircleOutline" Width="18" Height="18"/>
+                            <TextBlock VerticalAlignment="Center" Text="{Binding InProgressFilterText}"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Border>
+
+            <TextBox Grid.Column="1" Classes="ed-search" VerticalAlignment="Center"
+                     PlaceholderText="Search species..." Text="{Binding SearchText}">
+                <TextBox.InnerLeftContent>
+                    <materialIcons:MaterialIcon Kind="Magnify" Width="20" Height="20" Margin="10,0,4,0"
+                                                Foreground="{StaticResource SecondaryTextBrush}"/>
+                </TextBox.InnerLeftContent>
+            </TextBox>
+
+            <TextBlock Grid.Column="2" Classes="ed-label" Text="Sort:"/>
+            <ComboBox Grid.Column="3" Classes="ed-combo" MinWidth="190"
+                      ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSort}"/>
+        </Grid>
+
+        <Grid Grid.Row="4" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="520"/>
+                <ColumnDefinition Width="0.85*" MinWidth="420"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Species table -->
+            <Border Grid.Column="0" Classes="ed-panel" Padding="12,8,12,12">
+                <Grid RowDefinitions="Auto,*" RowSpacing="6">
+                    <Grid ColumnDefinitions="2*,1.3*,90,60,100" ColumnSpacing="10" Margin="13,0,19,0" Height="32">
+                        <TextBlock Classes="ed-column-title" Text="SPECIES"/>
+                        <TextBlock Grid.Column="1" Classes="ed-column-title" Text="STATUS"/>
+                        <TextBlock Grid.Column="2" Classes="ed-column-title" HorizontalAlignment="Right" Text="BASE"/>
+                        <TextBlock Grid.Column="3" Classes="ed-column-title" HorizontalAlignment="Right" Text="BONUS"/>
+                        <TextBlock Grid.Column="4" Classes="ed-column-title" HorizontalAlignment="Right" Text="TOTAL"/>
+                    </Grid>
+
+                    <ListBox Grid.Row="1"
+                             Classes="ed-table"
+                             ItemsSource="{Binding Items}"
+                             SelectedItem="{Binding SelectedRow}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:EvaluatorRowViewModel">
+                                <Grid ColumnDefinitions="2*,1.3*,90,60,100" ColumnSpacing="10" Margin="12,0,6,0"
+                                      Classes.in-progress="{Binding !IsCollected}">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                        <Border Classes="ed-thumb" ClipToBounds="True" Padding="0">
+                                            <Image Stretch="UniformToFill"
+                                                   Source="{Binding GenusId, Converter={StaticResource BiologyImageConverter}}"/>
+                                        </Border>
+                                        <TextBlock Grid.Column="1" Classes="ed-text s15 bold" VerticalAlignment="Center"
+                                                   ToolTip.Tip="{Binding Name}" Text="{Binding Name}"/>
+                                    </Grid>
+
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <Panel>
+                                            <materialIcons:MaterialIcon Kind="CheckCircle" Width="20" Height="20"
+                                                                        Classes="status-icon collected"
+                                                                        IsVisible="{Binding IsCollected}"/>
+                                            <materialIcons:MaterialIcon Kind="ProgressClock" Width="20" Height="20"
+                                                                        Classes="status-icon"
+                                                                        IsVisible="{Binding !IsCollected}"/>
+                                        </Panel>
+                                        <TextBlock Classes="ed-text s14 status-text" Classes.collected="{Binding IsCollected}"
+                                                   VerticalAlignment="Center" Text="{Binding StatusText}"/>
+                                    </StackPanel>
+
+                                    <TextBlock Grid.Column="2" Classes="ed-text s15 number value" VerticalAlignment="Center"
+                                               Text="{Binding BaseText}"/>
+                                    <TextBlock Grid.Column="3" Classes="ed-text s15 number value" VerticalAlignment="Center"
+                                               Classes.bonus="{Binding HasBonus}" Text="{Binding MultiplierText}"/>
+                                    <TextBlock Grid.Column="4" Classes="ed-text s15 bold number value" VerticalAlignment="Center"
+                                               Classes.bonus="{Binding HasBonus}" Text="{Binding TotalText}"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <TextBlock Grid.Row="1"
+                               Classes="ed-text s15 muted"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               IsVisible="{Binding !HasItems}"
+                               Text="No unsold exobiology data. Take all three samples of a species to see it here."/>
                 </Grid>
             </Border>
 
-            <!-- Summary -->
-            <UniformGrid Columns="3" ColumnSpacing="8">
-                <Border Classes="dashboard-card">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="Unsold samples" Classes="dashboard-label" />
-                        <TextBlock Text="{Binding UnsoldCount}" Classes="dashboard-value" />
-                    </StackPanel>
-                </Border>
-                <Border Classes="dashboard-card">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="Unsold value" Classes="dashboard-label" />
-                        <TextBlock Text="{Binding UnsoldValue}" Classes="dashboard-value" />
-                    </StackPanel>
-                </Border>
-                <Border Classes="dashboard-card">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="First footfall (×5)" Classes="dashboard-label" />
-                        <TextBlock Text="{Binding FirstFootStepCount}" Classes="dashboard-value" />
-                    </StackPanel>
-                </Border>
-            </UniformGrid>
-        </StackPanel>
+            <!-- Selected species -->
+            <Border Grid.Column="1" Classes="ed-panel" Padding="20,16">
+                <Panel>
+                    <TextBlock Classes="ed-text s15 muted"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               IsVisible="{Binding !HasSelection}"
+                               Text="Select a species to see its details."/>
 
-        <!-- List -->
-        <Border Grid.Row="1" Classes="dashboard-card">
-            <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8">
-                <TextBlock Text="UNSOLD EXOBIOLOGY DATA" Classes="dashboard-card-header" />
-
-                <!-- Fixed-width numeric columns keep values close together -->
-                <Border Grid.Row="1" Classes="table-header">
-                    <Grid ColumnDefinitions="*,150,110,60,120" ColumnSpacing="12">
-                        <TextBlock Grid.Column="0" Text="Species" Classes="dashboard-label" />
-                        <TextBlock Grid.Column="1" Text="Sampled" Classes="dashboard-label" />
-                        <TextBlock Grid.Column="2" Text="Base value" Classes="dashboard-label number" />
-                        <TextBlock Grid.Column="3" Text="Bonus" Classes="dashboard-label number" />
-                        <TextBlock Grid.Column="4" Text="Total" Classes="dashboard-label number" />
-                    </Grid>
-                </Border>
-
-                <TextBlock Grid.Row="2"
-                           Text="No unsold exobiology data"
-                           IsVisible="{Binding !HasItems}"
-                           HorizontalAlignment="Center"
-                           VerticalAlignment="Center"
-                           FontSize="18"
-                           Foreground="{DynamicResource SecondaryTextBrush}" />
-
-                <!-- Virtualized: only the visible rows get controls; older pages load as you scroll -->
-                <ItemsControl Grid.Row="2"
-                              ItemsSource="{Binding Items}"
-                              IsVisible="{Binding HasItems}"
-                              Classes="data-table">
-                    <ItemsControl.Template>
-                        <ControlTemplate>
-                            <ScrollViewer>
-                                <ItemsPresenter Margin="0,0,20,0" />
-                            </ScrollViewer>
-                        </ControlTemplate>
-                    </ItemsControl.Template>
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <VirtualizingStackPanel />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:EvaluatorItemViewModel">
-                            <Grid ColumnDefinitions="*,150,110,60,120" ColumnSpacing="12">
-                                <TextBlock Grid.Column="0" Text="{Binding Name}"
-                                           Classes="dashboard-value"
-                                           TextTrimming="CharacterEllipsis" />
-                                <TextBlock Grid.Column="1" Text="{Binding Sampled}" Classes="dashboard-label" />
-                                <TextBlock Grid.Column="2" Text="{Binding BaseValue}" Classes="dashboard-value number" />
-                                <TextBlock Grid.Column="3" Text="{Binding Multiplier}"
-                                           Classes="dashboard-value number"
-                                           Classes.bonus="{Binding HasFirstFootStep}" />
-                                <TextBlock Grid.Column="4" Text="{Binding Total}"
-                                           FontWeight="SemiBold"
-                                           Classes="dashboard-value number"
-                                           Classes.bonus="{Binding HasFirstFootStep}" />
+                    <ScrollViewer IsVisible="{Binding HasSelection}"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Spacing="16" Margin="0,0,6,0">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                                <materialIcons:MaterialIcon Kind="Bacteria" Width="34" Height="34" VerticalAlignment="Top"
+                                                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+                                <StackPanel Grid.Column="1" Spacing="4">
+                                    <TextBlock Classes="ed-text s22 bold" Text="{Binding SelectedRow.Name, FallbackValue=''}"/>
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Panel>
+                                            <materialIcons:MaterialIcon Kind="CheckCircle" Width="20" Height="20"
+                                                                        Classes="status-icon collected"
+                                                                        IsVisible="{Binding SelectedRow.IsCollected, FallbackValue=False}"/>
+                                            <materialIcons:MaterialIcon Kind="ProgressClock" Width="20" Height="20"
+                                                                        Classes="status-icon"
+                                                                        IsVisible="{Binding !SelectedRow.IsCollected, FallbackValue=False}"/>
+                                        </Panel>
+                                        <TextBlock Classes="ed-text s15 bold status-text"
+                                                   Classes.collected="{Binding SelectedRow.IsCollected, FallbackValue=False}"
+                                                   Text="{Binding SelectedRow.StatusText, FallbackValue=''}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Spacing="2">
+                                    <TextBlock Classes="ed-text s14 muted" HorizontalAlignment="Right" Text="Total value"/>
+                                    <TextBlock Classes="ed-text s24 bold bonus" HorizontalAlignment="Right"
+                                               Text="{Binding SelectedRow.TotalText, FallbackValue=''}"/>
+                                </StackPanel>
                             </Grid>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </Grid>
-        </Border>
+
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="18">
+                                <Border Height="190" CornerRadius="8" ClipToBounds="True"
+                                        BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1"
+                                        Background="{StaticResource EventIconBackgroundBrush}">
+                                    <Panel>
+                                        <TextBlock Classes="ed-text s14 muted" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                   Text="No image available"/>
+                                        <Image Stretch="UniformToFill"
+                                               Source="{Binding SelectedRow.GenusId, Converter={StaticResource BiologyImageConverter}, FallbackValue={x:Null}}"/>
+                                    </Panel>
+                                </Border>
+
+                                <Grid Grid.Column="1" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto"
+                                      ColumnSpacing="10" RowSpacing="16" VerticalAlignment="Center">
+                                    <materialIcons:MaterialIcon Kind="DatabaseOutline" Width="22" Height="22" Foreground="{StaticResource PrimaryAccentBrush}"/>
+                                    <TextBlock Grid.Column="1" Classes="ed-text s14" VerticalAlignment="Center" Text="Base value"/>
+                                    <TextBlock Grid.Column="2" Classes="ed-text s15 bold" Text="{Binding SelectedRow.BaseText, FallbackValue=''}"/>
+
+                                    <materialIcons:MaterialIcon Grid.Row="1" Kind="StarFourPointsOutline" Width="22" Height="22" Foreground="{StaticResource PrimaryAccentBrush}"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Classes="ed-text s14" VerticalAlignment="Center"
+                                               Text="{Binding SelectedRow.MultiplierText, StringFormat='Bonus ({0})', FallbackValue='Bonus'}"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="2" Classes="ed-text s15 bold" Text="{Binding SelectedRow.BonusText, FallbackValue=''}"/>
+
+                                    <materialIcons:MaterialIcon Grid.Row="2" Kind="FlaskOutline" Width="22" Height="22" Foreground="{StaticResource PrimaryAccentBrush}"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="1" Classes="ed-text s14" VerticalAlignment="Center" Text="Sample distance"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="2" Classes="ed-text s15 bold" Text="{Binding SelectedRow.Distance, FallbackValue=''}"/>
+
+                                    <materialIcons:MaterialIcon Grid.Row="3" Kind="CalendarMonthOutline" Width="22" Height="22" Foreground="{StaticResource PrimaryAccentBrush}"/>
+                                    <TextBlock Grid.Row="3" Grid.Column="1" Classes="ed-text s14" VerticalAlignment="Center"
+                                               Text="{Binding SelectedRow.DateLabel, FallbackValue=''}"/>
+                                    <TextBlock Grid.Row="3" Grid.Column="2" Classes="ed-text s15 bold" Text="{Binding SelectedRow.DateText, FallbackValue=''}"/>
+                                </Grid>
+                            </Grid>
+
+                            <TextBlock Classes="ed-heading" FontSize="16" Text="SPAWN RULES"/>
+
+                            <Border Classes="ed-tile" Padding="16,12">
+                                <Panel>
+                                    <TextBlock Classes="ed-text s14 muted" Text="No spawn rules known for this species."
+                                               IsVisible="{Binding !HasSelectedRules}"/>
+                                    <ItemsControl ItemsSource="{Binding SelectedRules}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Spacing="12"/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="systemVm:OrganicSpawnRuleViewModel">
+                                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                                                    <materialIcons:MaterialIcon Kind="Molecule" Width="26" Height="26" VerticalAlignment="Top"
+                                                                                Foreground="{StaticResource PrimaryAccentBrush}"/>
+                                                    <StackPanel Grid.Column="1" Spacing="4">
+                                                        <TextBlock Classes="ed-text s15 bold" Text="{Binding Title}"/>
+                                                        <TextBlock Classes="ed-text s14" TextWrapping="Wrap" TextTrimming="None"
+                                                                   LineHeight="22" Text="{Binding Description}"/>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Panel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Panel>
+            </Border>
+        </Grid>
     </Grid>
 </UserControl>

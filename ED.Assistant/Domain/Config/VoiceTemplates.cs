@@ -1,0 +1,81 @@
+using System.Text.RegularExpressions;
+
+namespace ED.Assistant.Domain.Config;
+
+/// <summary>One announcement the commander can reword in Settings → Voice.</summary>
+/// <param name="Key">Stored in <see cref="VoiceSettings.Templates"/>.</param>
+/// <param name="Placeholders">The {names} the text can use.</param>
+/// <param name="Example">Values used by the Test button.</param>
+public sealed record VoiceTemplate(
+    string Key,
+    string Title,
+    string Description,
+    string Default,
+    IReadOnlyList<string> Placeholders,
+    IReadOnlyDictionary<string, string> Example);
+
+/// <summary>
+/// The announcements spoken in game and their default wording. A saved text replaces the default;
+/// an empty one silences the announcement.
+/// </summary>
+public static partial class VoiceTemplates
+{
+    public const string FirstSample = "SampleFirst";
+    public const string SecondSample = "SampleSecond";
+    public const string SampleComplete = "SampleComplete";
+    public const string UndiscoveredSystem = "UndiscoveredSystem";
+    public const string FirstFootfall = "FirstFootfall";
+
+    private static readonly string[] SamplePlaceholders = ["species", "genus", "distance", "value", "body", "samples", "remaining"];
+
+    private static readonly Dictionary<string, string> SampleExample = new()
+    {
+        ["species"] = "Stratum Tectonicas",
+        ["genus"] = "Stratum",
+        ["distance"] = "500 metres",
+        ["value"] = "95 million credits",
+        ["body"] = "body 2 a",
+        ["samples"] = "1",
+        ["remaining"] = "2"
+    };
+
+    public static IReadOnlyList<VoiceTemplate> All { get; } =
+    [
+        new(FirstSample, "First sample",
+            "The first of three samples of a species. {distance} is how far apart the next sample must be (the colony range).",
+            "{species}. First sample logged. Take the next one at least {distance} away.",
+            SamplePlaceholders, SampleExample),
+        new(SecondSample, "Second sample",
+            "The second sample: one more, again outside the colony range.",
+            "{species}. Second sample. One more, at least {distance} away.",
+            SamplePlaceholders, new Dictionary<string, string>(SampleExample) { ["samples"] = "2", ["remaining"] = "1" }),
+        new(SampleComplete, "Species collected",
+            "The third sample: the species is analysed. {value} includes the first footfall bonus.",
+            "{species} analysed. All three samples collected, worth {value}.",
+            SamplePlaceholders, new Dictionary<string, string>(SampleExample) { ["samples"] = "3", ["remaining"] = "0" }),
+        new(UndiscoveredSystem, "Undiscovered system",
+            "Arrived in a system nobody has discovered before.",
+            "Undiscovered system. {system} has never been visited.",
+            ["system", "star"],
+            new Dictionary<string, string> { ["system"] = "Byeia Aod ZB-F c11-8", ["star"] = "M" }),
+        new(FirstFootfall, "First footfall",
+            "Stepped onto a body nobody has walked on before.",
+            "First footfall on {body}. Biological samples here are worth five times more.",
+            ["body", "system"],
+            new Dictionary<string, string> { ["body"] = "body 2 a", ["system"] = "Byeia Aod ZB-F c11-8" })
+    ];
+
+    public static VoiceTemplate Get(string key) => All.First(t => t.Key == key);
+
+    /// <summary>The saved wording of <paramref name="key"/>, or its default. Empty means "don't say it".</summary>
+    public static string TextOf(VoiceSettings? settings, string key) =>
+        settings?.Templates is { } saved && saved.TryGetValue(key, out var text) ? text ?? string.Empty : Get(key).Default;
+
+    /// <summary>Replaces {name} with its value (any case). Unknown names are left as they are.</summary>
+    public static string Render(string template, IReadOnlyDictionary<string, string> values) =>
+        Placeholder().Replace(template, match =>
+            values.TryGetValue(match.Groups[1].Value.ToLowerInvariant(), out var value) ? value : match.Value).Trim();
+
+    [GeneratedRegex(@"\{(\w+)\}")]
+    private static partial Regex Placeholder();
+}

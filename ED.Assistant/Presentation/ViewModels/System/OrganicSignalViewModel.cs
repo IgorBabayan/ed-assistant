@@ -1,7 +1,9 @@
 ﻿namespace ED.Assistant.Presentation.ViewModels.System;
 
-public sealed class OrganicSignalViewModel
+public sealed partial class OrganicSignalViewModel : ObservableObject
 {
+	public const int SamplesPerSpecies = 3;
+
 	public bool IsFirstUncollected { get; set; }
 	
 	public string Type { get; init; } = string.Empty;
@@ -35,6 +37,43 @@ public sealed class OrganicSignalViewModel
 		Value > 10_000_000;
 	
 	public string BiologyType { get; init; } = string.Empty;
+
+	/// <summary>Details shown under the row. Kept by the page across journal updates.</summary>
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(ImageId))]
+	public partial bool IsExpanded { get; set; }
+
+	/// <summary>The picture is only loaded once the row is opened.</summary>
+	public int? ImageId => IsExpanded ? BiologyId : null;
+
+	/// <summary>Identifies the row on its body across rebuilds.</summary>
+	public string Key => string.IsNullOrWhiteSpace(SpeciesId) ? "genus:" + Type : SpeciesId;
+
+	/// <summary>Sampled at least once: listed under "Collected".</summary>
+	public bool IsCollected => !IsPrediction && CollectedCount > 0;
+
+	/// <summary>All three samples taken.</summary>
+	public bool IsComplete => CollectedCount >= SamplesPerSpecies;
+
+	/// <summary>The genus, for the Type filter: "Bacterium", "Stratum".</summary>
+	public string Genus => !string.IsNullOrWhiteSpace(BiologyType) ? BiologyType : Type;
+
+	public string DisplayName => Name == "—" ? $"{Type} (species unknown)" : Name;
+
+	public string SamplesText => $"{Math.Min(CollectedCount, SamplesPerSpecies)} / {SamplesPerSpecies}";
+
+	public string StatusText => IsComplete ? "Collected"
+		: CollectedCount > 0 ? $"In progress {CollectedCount}/{SamplesPerSpecies}"
+		: IsExcluded ? Type
+		: IsPrediction ? (Type.StartsWith("Predicted", StringComparison.Ordinal) ? Type : "Predicted")
+		: "Genus detected";
+
+	/// <summary>Colour of the status pill: complete, progress, excluded, predicted or detected.</summary>
+	public string StatusKind => IsComplete ? "complete"
+		: CollectedCount > 0 ? "progress"
+		: IsExcluded ? "excluded"
+		: IsPrediction ? "predicted"
+		: "detected";
 }
 
 public sealed class OrganicSpawnRuleViewModel

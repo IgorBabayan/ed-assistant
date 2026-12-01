@@ -2,291 +2,473 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Exobiology"
              xmlns:systemVm="using:ED.Assistant.Presentation.ViewModels.System"
-             mc:Ignorable="d"
-             d:DesignWidth="800"
-             d:DesignHeight="450"
+             mc:Ignorable="d" d:DesignWidth="1402" d:DesignHeight="780"
              x:Class="ED.Assistant.Presentation.Views.Exobiology.ExobiologyView"
              x:DataType="vm:ExobiologyViewModel">
+    <UserControl.Resources>
+        <!-- One species: a header that opens the details (picture, value, spawn rules) -->
+        <DataTemplate x:Key="SpeciesRowTemplate" x:DataType="systemVm:OrganicSignalViewModel">
+            <Border Classes="bio-row" Classes.open="{Binding IsExpanded}">
+                <StackPanel>
+                    <ToggleButton Classes="bio-row-header" IsChecked="{Binding IsExpanded}">
+                        <Grid ColumnDefinitions="28,*,Auto,Auto,Auto,Auto,24" ColumnSpacing="14"
+                              Classes.medium-value="{Binding IsMediumValue}"
+                              Classes.high-value="{Binding IsHighValue}"
+                              Classes.excluded="{Binding IsExcluded}">
+                            <materialIcons:MaterialIcon Kind="Leaf" Width="22" Height="22"
+                                                        Classes="bio-leaf"
+                                                        Classes.collected="{Binding IsCollected}"/>
+
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                                <TextBlock Classes="ed-text s16 bold bio-name" VerticalAlignment="Center" Text="{Binding DisplayName}"/>
+                                <Border Classes="bio-status" Tag="{Binding StatusKind}">
+                                    <TextBlock Text="{Binding StatusText}"/>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- Sample progress: red, orange, green as in the game -->
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center"
+                                        ToolTip.Tip="{Binding SamplesText, StringFormat='Samples: {0}'}">
+                                <Ellipse Width="10" Height="10"
+                                         Fill="{Binding CollectedCount, Converter={StaticResource OrganicSampleBrushConverter}, ConverterParameter=1}"/>
+                                <Ellipse Width="10" Height="10"
+                                         Fill="{Binding CollectedCount, Converter={StaticResource OrganicSampleBrushConverter}, ConverterParameter=2}"/>
+                                <Ellipse Width="10" Height="10"
+                                         Fill="{Binding CollectedCount, Converter={StaticResource OrganicSampleBrushConverter}, ConverterParameter=3}"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <TextBlock Classes="ed-text s14 muted" Text="Value:"/>
+                                <TextBlock Classes="ed-text s14 bold bio-value" Text="{Binding BaseValue, StringFormat='{}{0} Cr'}"/>
+                            </StackPanel>
+
+                            <Border Grid.Column="4" Background="{StaticResource DividerBrush}" Width="1" Height="18"/>
+
+                            <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <TextBlock Classes="ed-text s14 muted" Text="Sample distance:"/>
+                                <TextBlock Classes="ed-text s14 bold" Text="{Binding Distance}"/>
+                            </StackPanel>
+
+                            <Panel Grid.Column="6" VerticalAlignment="Center">
+                                <materialIcons:MaterialIcon Kind="ChevronDown" Width="22" Height="22" IsVisible="{Binding !IsExpanded}"/>
+                                <materialIcons:MaterialIcon Kind="ChevronUp" Width="22" Height="22" IsVisible="{Binding IsExpanded}"/>
+                            </Panel>
+                        </Grid>
+                    </ToggleButton>
+
+                    <!-- Details: only built into the tree while open -->
+                    <Panel IsVisible="{Binding IsExpanded}" Margin="16,4,16,16">
+                        <Grid IsVisible="{Binding HasDetails}" ColumnDefinitions="300,*" ColumnSpacing="24">
+                            <Border Width="300" Height="170"
+                                    CornerRadius="8"
+                                    ClipToBounds="True"
+                                    VerticalAlignment="Top"
+                                    BorderBrush="{StaticResource CardBorderBrush}"
+                                    BorderThickness="1"
+                                    Background="{StaticResource EventIconBackgroundBrush}">
+                                <Panel>
+                                    <TextBlock Classes="ed-text s14 muted"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"
+                                               Text="No image available"/>
+                                    <Image Stretch="UniformToFill"
+                                           Source="{Binding ImageId, Converter={StaticResource BiologyImageConverter}}"/>
+                                </Panel>
+                            </Border>
+
+                            <StackPanel Grid.Column="1" Spacing="12">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                    <materialIcons:MaterialIcon Kind="Crosshairs" Width="22" Height="22"
+                                                                VerticalAlignment="Top"
+                                                                Foreground="{StaticResource PrimaryAccentBrush}"/>
+                                    <StackPanel Grid.Column="1" Spacing="2">
+                                        <TextBlock Classes="ed-text s15 bold" Text="Estimated value"/>
+                                        <TextBlock Classes="ed-text s14" Text="{Binding BaseValue, StringFormat='Value: {0} Cr'}"/>
+                                        <TextBlock Classes="ed-text s14" Text="{Binding Distance, StringFormat='Sample distance: {0}'}"/>
+                                        <TextBlock Classes="ed-text s14" Text="{Binding SamplesText, StringFormat='Samples: {0}'}"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                    <materialIcons:MaterialIcon Kind="Sprout" Width="22" Height="22"
+                                                                VerticalAlignment="Top"
+                                                                Foreground="{StaticResource PrimaryAccentBrush}"/>
+                                    <ItemsControl Grid.Column="1" ItemsSource="{Binding SpawnRules}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Spacing="8"/>
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="systemVm:OrganicSpawnRuleViewModel">
+                                                <StackPanel Spacing="2">
+                                                    <TextBlock Classes="ed-text s15 bold" Text="{Binding Title}"/>
+                                                    <TextBlock Classes="ed-text s14 muted"
+                                                               TextWrapping="Wrap"
+                                                               TextTrimming="None"
+                                                               LineHeight="20"
+                                                               Text="{Binding Description}"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Grid>
+                            </StackPanel>
+                        </Grid>
+
+                        <Border IsVisible="{Binding !HasDetails}" Classes="bio-note">
+                            <StackPanel Spacing="4">
+                                <TextBlock Classes="ed-text s15 bold" Text="{Binding Type}"/>
+                                <TextBlock Classes="ed-text s14 muted"
+                                           TextWrapping="Wrap"
+                                           TextTrimming="None"
+                                           Text="The genus has been detected, but the exact species has not been identified yet."/>
+                            </StackPanel>
+                        </Border>
+                    </Panel>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
     <UserControl.Styles>
-        <!-- 5M - 10M -->
-        <Style Selector="Grid.medium-value TextBlock">
-            <Setter Property="Foreground"
-                    Value="#FFD54F" />
+        <!-- Species rows -->
+        <Style Selector="Border.bio-row">
+            <Setter Property="Background" Value="{StaticResource RowBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
+            <Setter Property="Margin" Value="0,6,0,0"/>
+        </Style>
+        <Style Selector="Border.bio-row.open">
+            <Setter Property="BorderBrush" Value="{StaticResource PrimaryAccentBrush}"/>
         </Style>
 
-        <!-- More than 10M -->
-        <Style Selector="Grid.high-value TextBlock">
-            <Setter Property="Foreground"
-                    Value="#66BB6A" />
+        <Style Selector="ToggleButton.bio-row-header">
+            <Setter Property="Height" Value="46"/>
+            <Setter Property="Padding" Value="14,0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+        </Style>
+        <Style Selector="ToggleButton.bio-row-header:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource RowHoverBackgroundBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+        </Style>
+        <Style Selector="ToggleButton.bio-row-header:pressed /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.bio-row-header:checked /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
         </Style>
 
-        <!-- Excluded signal -->
+        <Style Selector="materialIcons|MaterialIcon.bio-leaf">
+            <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
+        </Style>
+        <Style Selector="materialIcons|MaterialIcon.bio-leaf.collected">
+            <Setter Property="Foreground" Value="#6BE3A0"/>
+        </Style>
+
+        <!-- Value colours: 5 – 10 M, over 10 M; excluded species are struck through -->
+        <Style Selector="Grid.medium-value TextBlock.bio-value">
+            <Setter Property="Foreground" Value="#FFD54F"/>
+        </Style>
+        <Style Selector="Grid.high-value TextBlock.bio-value">
+            <Setter Property="Foreground" Value="#6BE3A0"/>
+        </Style>
         <Style Selector="Grid.excluded TextBlock">
-            <Setter Property="Foreground"
-                    Value="Gray" />
-            <Setter Property="TextDecorations"
-                    Value="Strikethrough" />
+            <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
+        </Style>
+        <Style Selector="Grid.excluded TextBlock.bio-name">
+            <Setter Property="TextDecorations" Value="Strikethrough"/>
+        </Style>
+
+        <!-- Status pills -->
+        <Style Selector="Border.bio-status">
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="CornerRadius" Value="13"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+            <Setter Property="Background" Value="{StaticResource BadgeBackgroundBrush}"/>
+            <Setter Property="TextElement.Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.bio-status TextBlock">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.bio-status[Tag=complete]">
+            <Setter Property="Background" Value="#2645D483"/>
+            <Setter Property="BorderBrush" Value="#45D483"/>
+            <Setter Property="TextElement.Foreground" Value="#6BE3A0"/>
+        </Style>
+        <Style Selector="Border.bio-status[Tag=progress]">
+            <Setter Property="Background" Value="{StaticResource WarningBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource WarningBorderBrush}"/>
+            <Setter Property="TextElement.Foreground" Value="#F2B860"/>
+        </Style>
+        <Style Selector="Border.bio-status[Tag=predicted]">
+            <Setter Property="Background" Value="#33C9C23A"/>
+            <Setter Property="BorderBrush" Value="#C9C23A"/>
+            <Setter Property="TextElement.Foreground" Value="#E8E27A"/>
+        </Style>
+        <Style Selector="Border.bio-status[Tag=excluded]">
+            <Setter Property="TextElement.Foreground" Value="{StaticResource SecondaryTextBrush}"/>
+        </Style>
+
+        <!-- Section bars: "Collected (1)" in green, "Not Collected (2)" neutral -->
+        <Style Selector="Border.bio-section">
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="Padding" Value="14,0"/>
+            <Setter Property="Margin" Value="0,10,0,0"/>
+            <Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+            <Setter Property="Background" Value="{StaticResource BadgeBackgroundBrush}"/>
+        </Style>
+        <Style Selector="Border.bio-section.collected">
+            <Setter Property="Background" Value="#1F45D483"/>
+            <Setter Property="BorderBrush" Value="#3D9B62"/>
+        </Style>
+
+        <Style Selector="Border.bio-note">
+            <Setter Property="Background" Value="{StaticResource EventIconBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource EventIconBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="12"/>
+        </Style>
+
+        <!-- Planet card header: open / close -->
+        <Style Selector="ToggleButton.planet-toggle">
+            <Setter Property="Width" Value="40"/>
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="ToggleButton.planet-toggle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource NavHoverBackgroundBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+        </Style>
+        <Style Selector="ToggleButton.planet-toggle:checked /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.planet-toggle:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
         </Style>
     </UserControl.Styles>
-    <Grid>
-        <!-- Empty state -->
-        <TextBlock
-            Text="No biological signals found"
-            IsVisible="{Binding !HasBiologicalSignals}"
-            HorizontalAlignment="Center"
-            VerticalAlignment="Center"
-            FontSize="18"
-            Foreground="{DynamicResource SecondaryTextBrush}" />
 
-        <ScrollViewer IsVisible="{Binding HasBiologicalSignals}">
-            <ItemsControl ItemsSource="{Binding Planets}">
+    <!-- Exobiology page of the design: header, stat tiles, filters, one card per planet -->
+    <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="16">
+
+        <!-- Header -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+            <Image Source="/Assets/UI/Icons/nav-exobiology.png" Width="48" Height="50" VerticalAlignment="Center"/>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Classes="ed-page-title" Text="Exobiology"/>
+                <TextBlock Classes="ed-page-subtitle" Text="Biological signals, species, samples and predictions for the current system."/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Stat tiles -->
+        <Grid Grid.Row="1" ColumnDefinitions="*,*,*,*,1.2*" ColumnSpacing="12">
+            <Border Grid.Column="0" Classes="ed-stat">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <materialIcons:MaterialIcon Kind="Leaf" Width="36" Height="36" Foreground="{StaticResource PrimaryAccentBrush}"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Classes="ed-text s14 muted" Text="Planets"/>
+                        <TextBlock Classes="ed-stat-value" Text="{Binding PlanetCount}"/>
+                        <TextBlock Classes="ed-text s13 muted" Text="with bio signals"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Border Grid.Column="1" Classes="ed-stat">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <materialIcons:MaterialIcon Kind="Sprout" Width="36" Height="36" Foreground="{StaticResource PrimaryAccentBrush}"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Classes="ed-text s14 muted" Text="Signals"/>
+                        <TextBlock Classes="ed-stat-value" Text="{Binding SignalCount}"/>
+                        <TextBlock Classes="ed-text s13 muted" Text="total"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Border Grid.Column="2" Classes="ed-stat">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <materialIcons:MaterialIcon Kind="Bacteria" Width="36" Height="36" Foreground="{StaticResource PrimaryAccentBrush}"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Classes="ed-text s14 muted" Text="Species"/>
+                        <TextBlock Classes="ed-stat-value" Text="{Binding SpeciesCount}"/>
+                        <TextBlock Classes="ed-text s13 muted" Text="sampled or predicted"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Border Grid.Column="3" Classes="ed-stat">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <materialIcons:MaterialIcon Kind="FlaskOutline" Width="36" Height="36" Foreground="{StaticResource PrimaryAccentBrush}"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Classes="ed-text s14 muted" Text="Collected"/>
+                        <TextBlock Classes="ed-stat-value" Text="{Binding SamplesText}"/>
+                        <TextBlock Classes="ed-text s13 muted" Text="species / signals"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Border Grid.Column="4" Classes="ed-stat">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <Panel Width="58" Height="58">
+                        <Ellipse Stroke="{StaticResource MeterTrackBrush}" StrokeThickness="5"/>
+                        <Arc Stroke="{StaticResource PrimaryAccentBrush}" StrokeThickness="5"
+                             StrokeLineCap="Round"
+                             StartAngle="-90"
+                             SweepAngle="{Binding CompletionAngle}"/>
+                        <TextBlock Classes="ed-text s14 bold"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   Text="{Binding CompletionText}"/>
+                    </Panel>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Classes="ed-text s16 bold" Text="Completion"/>
+                        <TextBlock Classes="ed-text s14 muted" Text="{Binding CompletionCaption}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Search and filters -->
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="10">
+            <TextBox Classes="ed-search" PlaceholderText="Search species or planet..." Text="{Binding SearchText}">
+                <TextBox.InnerLeftContent>
+                    <materialIcons:MaterialIcon Kind="Magnify" Width="20" Height="20" Margin="10,0,4,0"
+                                                Foreground="{StaticResource SecondaryTextBrush}"/>
+                </TextBox.InnerLeftContent>
+            </TextBox>
+            <TextBlock Grid.Column="1" Classes="ed-label" Text="Status:" Margin="8,0,0,0"/>
+            <ComboBox Grid.Column="2" Classes="ed-combo" ItemsSource="{Binding Statuses}" SelectedItem="{Binding SelectedStatus}"/>
+            <TextBlock Grid.Column="3" Classes="ed-label" Text="Type:" Margin="8,0,0,0"/>
+            <ComboBox Grid.Column="4" Classes="ed-combo" ItemsSource="{Binding Genera}" SelectedItem="{Binding SelectedGenus}"/>
+            <TextBlock Grid.Column="5" Classes="ed-label" Text="Sort:" Margin="8,0,0,0"/>
+            <ComboBox Grid.Column="6" Classes="ed-combo" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSort}"/>
+        </Grid>
+
+        <!-- Empty states -->
+        <StackPanel Grid.Row="3"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Spacing="8"
+                    IsVisible="{Binding !HasBiologicalSignals}">
+            <Image Source="/Assets/UI/Art/radar.png" Width="106" Height="101" HorizontalAlignment="Center"/>
+            <TextBlock Classes="ed-text s20 bold" HorizontalAlignment="Center" Text="No biological signals found"/>
+            <TextBlock Classes="ed-text s14 muted" HorizontalAlignment="Center"
+                       Text="Scan the system with the FSS to find planets with biological signals."/>
+        </StackPanel>
+        <TextBlock Grid.Row="3"
+                   Classes="ed-text s15 muted"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   IsVisible="{Binding HasNoResults}"
+                   Text="No species match the filters."/>
+
+        <!-- Planets -->
+        <ScrollViewer Grid.Row="3"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      IsVisible="{Binding HasBiologicalSignals}">
+            <ItemsControl ItemsSource="{Binding Planets}" Margin="0,0,6,0">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Spacing="14"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="systemVm:OrganicPlanetViewModel">
-                        <Border Classes="dashboard-card"
-                                Margin="0,0,0,12">
-                            <StackPanel Spacing="8">
-                                <!-- Planet -->
-                                <TextBlock Text="{Binding BodyName}"
-                                           Classes="dashboard-commander-name" />
+                    <DataTemplate x:DataType="vm:ExobiologyPlanetCardViewModel">
+                        <Border Classes="ed-panel" Padding="0">
+                            <StackPanel>
+                                <!-- Planet header -->
+                                <Panel Height="82">
+                                    <Image Classes="ed-art"
+                                           Source="/Assets/UI/Art/signals-terrain.png"
+                                           Width="717" Height="85"
+                                           Stretch="UniformToFill"
+                                           HorizontalAlignment="Right"
+                                           Opacity="0.55"/>
+                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="18" Margin="18,0,14,0">
+                                        <Ellipse Classes="ed-planet" Tag="{Binding PlanetKind}" Width="58" Height="58"/>
 
-                                <!-- Signals -->
-                                <ItemsControl ItemsSource="{Binding Signals}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="systemVm:OrganicSignalViewModel">
-                                            <!-- Visibility lives on the wrapper so the separator
-                                                 hides together with its row. Rows are sorted
-                                                 collected → possible → excluded, so if the first
-                                                 uncollected row is hidden, every row below it is too. -->
-                                            <StackPanel>
-                                                <StackPanel.IsVisible>
-                                                    <MultiBinding Converter="{x:Static BoolConverters.Or}">
-                                                        <Binding Path="!IsExcluded" />
-                                                        <Binding Path="!$parent[UserControl].((vm:ExobiologyViewModel)DataContext).HideExcludedSignals" />
-                                                    </MultiBinding>
-                                                </StackPanel.IsVisible>
-
-                                                <!-- ============================= -->
-                                                <!-- Collected ↑ / uncollected ↓    -->
-                                                <!-- ============================= -->
-                                                <Grid IsVisible="{Binding IsFirstUncollected}"
-                                                      ColumnDefinitions="Auto,*"
-                                                      ColumnSpacing="8"
-                                                      Margin="0,4,0,12">
-                                                    <TextBlock Text="NOT COLLECTED"
-                                                               Classes="dashboard-label"
-                                                               VerticalAlignment="Center" />
-                                                    <Border Grid.Column="1"
-                                                            Height="1"
-                                                            Background="#33FFFFFF"
-                                                            VerticalAlignment="Center" />
-                                                </Grid>
-
-                                                <Border BorderBrush="#22FFFFFF"
-                                                        Margin="0,0,0,8">
-                                                    <Expander
-                                                        HorizontalAlignment="Stretch"
-                                                        HorizontalContentAlignment="Stretch">
-
-                                                        <!-- ============================= -->
-                                                        <!-- Signal row                    -->
-                                                        <!-- ============================= -->
-                                                        <Expander.Header>
-                                                            <Border Padding="0,6">
-                                                                <Grid ColumnDefinitions="180,*,100,100,120"
-                                                                      ColumnSpacing="12"
-                                                                      Cursor="Hand"
-                                                                      Classes.medium-value="{Binding IsMediumValue}"
-                                                                      Classes.high-value="{Binding IsHighValue}"
-                                                                      Classes.excluded="{Binding IsExcluded}">
-
-                                                                    <TextBlock
-                                                                        Grid.Column="0"
-                                                                        Text="{Binding Type}"
-                                                                        VerticalAlignment="Center" />
-                                                                    <TextBlock
-                                                                        Grid.Column="1"
-                                                                        Text="{Binding Name}"
-                                                                        VerticalAlignment="Center" />
-                                                                    <StackPanel
-                                                                        Grid.Column="2"
-                                                                        Orientation="Horizontal"
-                                                                        VerticalAlignment="Center"
-                                                                        Spacing="4">
-                                                                        <Ellipse
-                                                                            Width="10"
-                                                                            Height="10"
-                                                                            Fill="{Binding CollectedCount,
-                                                                                Converter={StaticResource OrganicSampleBrushConverter},
-                                                                                ConverterParameter=1}" />
-                                                                        <Ellipse
-                                                                            Width="10"
-                                                                            Height="10"
-                                                                            Fill="{Binding CollectedCount,
-                                                                                Converter={StaticResource OrganicSampleBrushConverter},
-                                                                                ConverterParameter=2}" />
-                                                                        <Ellipse
-                                                                            Width="10"
-                                                                            Height="10"
-                                                                            Fill="{Binding CollectedCount,
-                                                                                Converter={StaticResource OrganicSampleBrushConverter},
-                                                                                ConverterParameter=3}" />
-                                                                    </StackPanel>
-
-                                                                    <TextBlock
-                                                                        Grid.Column="3"
-                                                                        Text="{Binding BaseValue}"
-                                                                        VerticalAlignment="Center" />
-                                                                    <TextBlock
-                                                                        Grid.Column="4"
-                                                                        Text="{Binding Distance}"
-                                                                        VerticalAlignment="Center" />
-                                                                </Grid>
-                                                            </Border>
-                                                        </Expander.Header>
-
-                                                        <!-- ============================= -->
-                                                        <!-- Expanded content              -->
-                                                        <!-- ============================= -->
-                                                        <Grid Margin="24,12,12,16">
-                                                            <!-- Exact species is known -->
-                                                            <Grid
-                                                                IsVisible="{Binding HasDetails}"
-                                                                ColumnDefinitions="240,*"
-                                                                ColumnSpacing="20">
-
-                                                                <!-- ===================== -->
-                                                                <!-- Image                 -->
-                                                                <!-- ===================== -->
-                                                                <Border
-                                                                    Grid.Column="0"
-                                                                    Width="240"
-                                                                    Height="180"
-                                                                    HorizontalAlignment="Left"
-                                                                    VerticalAlignment="Center"
-                                                                    CornerRadius="8"
-                                                                    ClipToBounds="True"
-                                                                    BorderBrush="#22FFFFFF"
-                                                                    BorderThickness="1">
-                                                                    <Grid>
-                                                                        <!-- Fallback -->
-                                                                        <StackPanel
-                                                                            HorizontalAlignment="Center"
-                                                                            VerticalAlignment="Center"
-                                                                            Spacing="6">
-                                                                            <TextBlock
-                                                                                Text="No image available"
-                                                                                HorizontalAlignment="Center"
-                                                                                Foreground="{DynamicResource SecondaryTextBrush}" />
-                                                                        </StackPanel>
-
-                                                                        <!-- Bio image -->
-                                                                        <Image VerticalAlignment="Center"
-                                                                               Source="{Binding BiologyId,
-                                                                                   Converter={StaticResource BiologyImageConverter}}"
-                                                                               Stretch="UniformToFill" />
-                                                                    </Grid>
-                                                                </Border>
-
-                                                                <!-- ===================== -->
-                                                                <!-- Spawn rules           -->
-                                                                <!-- ===================== -->
-                                                                <StackPanel
-                                                                    Grid.Column="1"
-                                                                    Spacing="10">
-                                                                    <TextBlock
-                                                                        Text="{Binding Name}"
-                                                                        FontSize="18"
-                                                                        FontWeight="SemiBold" />
-                                                                    <StackPanel
-                                                                        Orientation="Horizontal"
-                                                                        Spacing="20">
-                                                                        <StackPanel
-                                                                            Orientation="Horizontal"
-                                                                            Spacing="5">
-                                                                            <TextBlock
-                                                                                Text="Value:"
-                                                                                Foreground="{DynamicResource SecondaryTextBrush}" />
-                                                                            <TextBlock
-                                                                                Text="{Binding BaseValue}"
-                                                                                FontWeight="SemiBold" />
-                                                                        </StackPanel>
-
-                                                                        <StackPanel
-                                                                            Orientation="Horizontal"
-                                                                            Spacing="5">
-                                                                            <TextBlock
-                                                                                Text="Sample distance:"
-                                                                                Foreground="{DynamicResource SecondaryTextBrush}" />
-                                                                            <TextBlock
-                                                                                Text="{Binding Distance}"
-                                                                                FontWeight="SemiBold" />
-                                                                        </StackPanel>
-                                                                    </StackPanel>
-
-                                                                    <TextBlock
-                                                                        Text="Spawn rules"
-                                                                        Margin="0,6,0,0"
-                                                                        FontSize="16"
-                                                                        FontWeight="SemiBold" />
-
-                                                                    <ItemsControl ItemsSource="{Binding SpawnRules}">
-                                                                        <ItemsControl.ItemTemplate>
-                                                                            <DataTemplate
-                                                                                x:DataType="systemVm:OrganicSpawnRuleViewModel">
-                                                                                <Border
-                                                                                    Background="#0DFFFFFF"
-                                                                                    BorderBrush="#18FFFFFF"
-                                                                                    BorderThickness="1"
-                                                                                    CornerRadius="6"
-                                                                                    Padding="10"
-                                                                                    Margin="0,0,0,6">
-                                                                                    <StackPanel Spacing="6">
-                                                                                        <TextBlock
-                                                                                            Text="{Binding Title}"
-                                                                                            FontWeight="SemiBold" />
-                                                                                        <TextBlock
-                                                                                            Text="{Binding Description}"
-                                                                                            TextWrapping="Wrap"
-                                                                                            LineHeight="20"
-                                                                                            Foreground="{DynamicResource SecondaryTextBrush}" />
-                                                                                    </StackPanel>
-                                                                                </Border>
-                                                                            </DataTemplate>
-                                                                        </ItemsControl.ItemTemplate>
-                                                                    </ItemsControl>
-                                                                </StackPanel>
-                                                            </Grid>
-
-                                                            <!-- ============================= -->
-                                                            <!-- Genus detected, species unknown -->
-                                                            <!-- ============================= -->
-                                                            <Border
-                                                                IsVisible="{Binding !HasDetails}"
-                                                                Background="#0DFFFFFF"
-                                                                BorderBrush="#18FFFFFF"
-                                                                BorderThickness="1"
-                                                                CornerRadius="6"
-                                                                Padding="12">
-                                                                <StackPanel Spacing="4">
-                                                                    <TextBlock
-                                                                        Text="{Binding Type}"
-                                                                        FontWeight="SemiBold" />
-
-                                                                    <TextBlock
-                                                                        Text="The biological genus has been detected, but the exact species has not been identified yet."
-                                                                        TextWrapping="Wrap"
-                                                                        Foreground="{DynamicResource SecondaryTextBrush}" />
-                                                                </StackPanel>
-                                                            </Border>
-                                                        </Grid>
-                                                    </Expander>
-                                                </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
+                                            <TextBlock Classes="ed-text s22 bold" Text="{Binding Name}"/>
+                                            <StackPanel Orientation="Horizontal" Spacing="22">
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <materialIcons:MaterialIcon Kind="Leaf" Width="18" Height="18" Foreground="{StaticResource PrimaryAccentBrush}"/>
+                                                    <TextBlock Classes="ed-text s14" VerticalAlignment="Center"
+                                                               Text="{Binding SignalCount, StringFormat='Biological signals: {0}'}"/>
+                                                </StackPanel>
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <materialIcons:MaterialIcon Kind="Bacteria" Width="18" Height="18" Foreground="{StaticResource PrimaryAccentBrush}"/>
+                                                    <TextBlock Classes="ed-text s14" VerticalAlignment="Center"
+                                                               Text="{Binding SpeciesCount, StringFormat='Species: {0}'}"/>
+                                                </StackPanel>
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <materialIcons:MaterialIcon Kind="FlaskOutline" Width="18" Height="18" Foreground="{StaticResource PrimaryAccentBrush}"/>
+                                                    <TextBlock Classes="ed-text s14" VerticalAlignment="Center"
+                                                               Text="{Binding SamplesText, StringFormat='Collected: {0}'}"/>
+                                                </StackPanel>
                                             </StackPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                        </StackPanel>
+
+                                        <Border Grid.Column="2" Classes="ed-badge" Height="34" Padding="16,0"
+                                                BorderBrush="{StaticResource PrimaryTextBrush}">
+                                            <TextBlock Classes="ed-text s14 bold" VerticalAlignment="Center" Text="{Binding ValueText}"/>
+                                        </Border>
+
+                                        <ToggleButton Grid.Column="3" Classes="planet-toggle"
+                                                      ToolTip.Tip="Show or hide the species"
+                                                      IsChecked="{Binding IsExpanded}">
+                                            <Panel>
+                                                <materialIcons:MaterialIcon Kind="ChevronUp" Width="26" Height="26" IsVisible="{Binding IsExpanded}"/>
+                                                <materialIcons:MaterialIcon Kind="ChevronDown" Width="26" Height="26" IsVisible="{Binding !IsExpanded}"/>
+                                            </Panel>
+                                        </ToggleButton>
+                                    </Grid>
+                                </Panel>
+
+                                <!-- Species -->
+                                <StackPanel Margin="16,0,16,16" IsVisible="{Binding IsExpanded}">
+                                    <Border Classes="bio-section collected">
+                                        <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="10">
+                                            <materialIcons:MaterialIcon Kind="CheckCircleOutline" Width="22" Height="22" Foreground="#6BE3A0"/>
+                                            <TextBlock Grid.Column="1" Classes="ed-text s16 bold" VerticalAlignment="Center"
+                                                       Text="{Binding CollectedCount, StringFormat='Collected ({0})'}"/>
+                                            <TextBlock Grid.Column="2" Classes="ed-text s14 muted"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       IsVisible="{Binding !HasCollected}"
+                                                       Text="No collected species for this body."/>
+                                        </Grid>
+                                    </Border>
+                                    <ItemsControl ItemsSource="{Binding Collected}"
+                                                  ItemTemplate="{StaticResource SpeciesRowTemplate}"/>
+
+                                    <Border Classes="bio-section">
+                                        <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="10">
+                                            <materialIcons:MaterialIcon Kind="CircleOutline" Width="22" Height="22" Foreground="{StaticResource PrimaryTextBrush}"/>
+                                            <TextBlock Grid.Column="1" Classes="ed-text s16 bold" VerticalAlignment="Center"
+                                                       Text="{Binding NotCollectedCount, StringFormat='Not Collected ({0})'}"/>
+                                            <TextBlock Grid.Column="2" Classes="ed-text s14 muted"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       IsVisible="{Binding !HasNotCollected}"
+                                                       Text="No remaining species for this body."/>
+                                        </Grid>
+                                    </Border>
+                                    <ItemsControl ItemsSource="{Binding NotCollected}"
+                                                  ItemTemplate="{StaticResource SpeciesRowTemplate}"/>
+                                </StackPanel>
                             </StackPanel>
                         </Border>
                     </DataTemplate>

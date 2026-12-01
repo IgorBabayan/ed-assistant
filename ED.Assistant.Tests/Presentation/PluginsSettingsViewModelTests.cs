@@ -35,6 +35,30 @@ public sealed class PluginsSettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Summary_ListsTheInstalledPlugins()
+    {
+        PluginTestFiles.CreateInstalledPlugin(Root);
+        using var vm = CreateViewModel(out _);
+        var changed = new List<string?>();
+        vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        vm.Load(new AppSettings());
+
+        Assert.Equal($"1 installed · {vm.Installed[0].Name}", vm.Summary);
+        Assert.Contains(nameof(PluginsSettingsViewModel.Summary), changed);
+    }
+
+    [Fact]
+    public void Summary_WithoutPlugins()
+    {
+        using var vm = CreateViewModel(out _);
+
+        vm.Load(new AppSettings());
+
+        Assert.Equal("No plugins installed", vm.Summary);
+    }
+
+    [Fact]
     public void BuildStates_KeepsStatesOfOtherPluginsAndTheNewToggles()
     {
         PluginTestFiles.CreateInstalledPlugin(Root);
@@ -193,7 +217,7 @@ public sealed class PluginsSettingsViewModelTests : IDisposable
         Sha256 = new string('a', 64)
     };
 
-    private sealed class FakeShop : IPluginShop
+    internal sealed class FakeShop : IPluginShop
     {
         public bool IsConfigured { get; set; } = true;
         public List<PluginShopEntry> Entries { get; set; } = [];
@@ -214,7 +238,7 @@ public sealed class PluginsSettingsViewModelTests : IDisposable
             => Task.FromResult(Package ?? throw new InvalidOperationException("No package"));
     }
 
-    private sealed class FakeUninstaller : IPluginUninstaller
+    internal sealed class FakeUninstaller : IPluginUninstaller
     {
         public Task<PluginRemovalResult> RemoveAsync(InstalledPlugin plugin, CancellationToken cancellationToken = default)
             => Task.FromResult(PluginRemovalResult.PendingRestart);
@@ -224,20 +248,20 @@ public sealed class PluginsSettingsViewModelTests : IDisposable
         }
     }
 
-    private sealed class FakeRegistry : IPluginRegistry
+    internal sealed class FakeRegistry : IPluginRegistry
     {
         public IReadOnlyList<PluginPageHostViewModel> Pages => [];
         public bool HasSettings(string pluginDirectory) => false;
         public PluginSettingsSession CreateSettingsSession(string pluginDirectory) => PluginSettingsSession.Empty;
     }
 
-    private sealed class FakeDialogs : IDialogService
+    internal sealed class FakeDialogs : IDialogService
     {
         public Task<TResult?> ShowDialogAsync<TViewModel, TResult>(TViewModel viewModel) where TViewModel : BaseViewModel
             => Task.FromResult(default(TResult));
     }
 
-    private sealed class FakePicker(string? file) : IFolderPickerService
+    internal sealed class FakePicker(string? file) : IFolderPickerService
     {
         public Task<string?> PickFolderAsync(string title, Window? owner = null, string? startFolder = null)
             => Task.FromResult<string?>(null);

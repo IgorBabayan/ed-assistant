@@ -9,7 +9,7 @@
         <!-- Shown in Settings > Addons (read without loading the assembly) -->
         <AssemblyTitle>Explorer</AssemblyTitle>
         <Description>Tracks unsold exploration data (FSS / DSS scans) and estimates its value.</Description>
-        <Version>1.0.0</Version>
+        <Version>1.1.0</Version>
     </PropertyGroup>
 
     <ItemGroup>

@@ -42,6 +42,91 @@ public sealed class VoiceSettingsViewModelTests
     }
 
     [Fact]
+    public async Task Summary_ShowsTheStateEngineAndVolume()
+    {
+        using var vm = CreateViewModel();
+        vm.Load(new VoiceSettings { EngineId = "second", Volume = 60, Enabled = true });
+        await vm.VoicesLoading;
+
+        Assert.Equal("Announcements ON · Fake second · Vol 60", vm.Summary);
+
+        var changed = new List<string?>();
+        vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        vm.IsEnabled = false;
+        vm.Volume = 35;
+
+        Assert.Equal("Announcements OFF · Fake second · Vol 35", vm.Summary);
+        Assert.Equal(2, changed.Count(name => name == nameof(VoiceSettingsViewModel.Summary)));
+    }
+
+    [Fact]
+    public void Summary_WithoutEngines()
+    {
+        using var vm = new VoiceSettingsViewModel(new SpeechService([], () => new VoiceSettings()));
+
+        vm.Load(new VoiceSettings());
+
+        Assert.Equal("No text-to-speech engine installed", vm.Summary);
+    }
+
+    [Fact]
+    public void Options_ShowTheirNameInComboBoxes()
+    {
+        Assert.Equal("Freya", new SpeechVoiceOption("f1", "Freya").ToString());
+        Assert.Equal("Fake first", new SpeechEngineOption(_first).ToString());
+    }
+
+    [Fact]
+    public void Templates_LoadTheSavedWording_AndSaveOnlyChanges()
+    {
+        using var vm = CreateViewModel();
+
+        vm.Load(new VoiceSettings
+        {
+            Templates = new Dictionary<string, string> { [VoiceTemplates.FirstFootfall] = "Boots on {body}!" }
+        });
+
+        var footfall = vm.Templates.Single(t => t.Key == VoiceTemplates.FirstFootfall);
+        Assert.Equal("Boots on {body}!", footfall.Text);
+        Assert.False(footfall.IsDefault);
+        Assert.All(vm.Templates.Where(t => t.Key != VoiceTemplates.FirstFootfall), t => Assert.True(t.IsDefault));
+
+        vm.Templates.Single(t => t.Key == VoiceTemplates.UndiscoveredSystem).Text = "";
+
+        var saved = vm.Build().Templates!;
+        Assert.Equal(2, saved.Count);
+        Assert.Equal("Boots on {body}!", saved[VoiceTemplates.FirstFootfall]);
+        Assert.Equal("", saved[VoiceTemplates.UndiscoveredSystem]);
+    }
+
+    [Fact]
+    public void Templates_ResetToTheDefault()
+    {
+        using var vm = CreateViewModel();
+        vm.Load(new VoiceSettings());
+        var sample = vm.Templates.Single(t => t.Key == VoiceTemplates.FirstSample);
+
+        sample.Text = "changed";
+        sample.ResetCommand.Execute(null);
+
+        Assert.True(sample.IsDefault);
+        Assert.Null(vm.Build().Templates);
+        Assert.Equal("Stratum Tectonicas. First sample logged. Take the next one at least 500 metres away.", sample.Preview);
+    }
+
+    [Fact]
+    public async Task TestTemplate_SaysTheExample()
+    {
+        using var vm = CreateViewModel();
+        vm.Load(new VoiceSettings { EngineId = "first" });
+        await vm.VoicesLoading;
+
+        await vm.TestTemplateCommand.ExecuteAsync(vm.Templates.Single(t => t.Key == VoiceTemplates.UndiscoveredSystem));
+
+        Assert.Equal("Undiscovered system. Byeia Aod ZB-F c11-8 has never been visited.", Assert.Single(_first.Spoken).Text);
+    }
+
+    [Fact]
     public async Task Load_SelectsTheSavedEngineAndVoice()
     {
         using var vm = CreateViewModel();

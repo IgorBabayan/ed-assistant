@@ -1,14 +1,38 @@
 ﻿using Avalonia.Threading;
+using ED.Assistant.Presentation.Collections;
+using ED.Assistant.Presentation.Helpers.Journal;
+using Material.Icons;
 
 namespace ED.Assistant.Presentation.ViewModels.Journal;
 
+/// <summary>A group chip of the Journal page: "Organic 2".</summary>
+public sealed partial class JournalCategoryViewModel(string key, MaterialIconKind icon) : ObservableObject
+{
+	public string Key { get; } = key;
+	public MaterialIconKind Icon { get; } = icon;
+
+	[ObservableProperty]
+	public partial int Count { get; set; }
+
+	[ObservableProperty]
+	public partial bool IsSelected { get; set; }
+}
+
+/// <summary>
+/// The Journal page: the raw lines of the loaded journals (bounded by <see cref="JournalLog.Capacity"/>),
+/// filtered and searched, with the selected line's summary, values and JSON beside them.
+/// </summary>
 public sealed partial class JournalViewModel : LoadableViewModel
 {
 	private static readonly TimeSpan SearchDelay = TimeSpan.FromMilliseconds(250);
 
-	// UI thread only
+	// A small batch is inserted row by row; a big one (or a reset) replaces the list in one go
+	private const int IncrementalLimit = 64;
+
+	// UI thread only: every retained line, file order
 	private readonly List<JournalEntryViewModel> _allEntries = [];
-	private SearchFilter _filter = SearchFilter.Empty;
+	private readonly Dictionary<string, int> _eventCounts = new(StringComparer.OrdinalIgnoreCase);
+	private JournalFilter _filter = JournalFilter.Empty;
 	private CancellationTokenSource? _searchCts;
 
 	// Serialized by LoadableViewModel
@@ -16,33 +40,74 @@ public sealed partial class JournalViewModel : LoadableViewModel
 	private long _lastSequence;
 
 	public JournalViewModel(IJournalLoaderService journalLoader, IJournalStateStore stateStore,
-		IMemoryCache memoryCache) : base(journalLoader, stateStore, memoryCache) { }
+		IMemoryCache memoryCache) : base(journalLoader, stateStore, memoryCache)
+	{
+		Categories = [.. JournalCategories.Keys.Select(k => new JournalCategoryViewModel(k, JournalCategories.CategoryIcon(k)))];
+		UpdateCategorySelection();
+	}
 
-	/// <summary>Raised when the view should jump to the newest line.</summary>
-	public event EventHandler? ScrollToEndRequested;
+	/// <summary>Rows shown, after the filters, in the chosen order.</summary>
+	public BulkObservableCollection<JournalEntryViewModel> Entries { get; } = [];
 
-	/// <summary>Rows currently shown (after filtering). Replaced as a whole on reload / new search.</summary>
-	[ObservableProperty]
-	public partial ObservableCollection<JournalEntryViewModel> Entries { get; set; } = [];
+	public IReadOnlyList<JournalCategoryViewModel> Categories { get; }
+
+	/// <summary>"All events" and every event name seen.</summary>
+	public BulkObservableCollection<string> EventTypes { get; } = [JournalFilter.AllEvents];
+
+	public IReadOnlyList<string> TimeRanges => JournalFilter.TimeRanges;
+
+	public IReadOnlyList<string> SortOptions => JournalFilter.Sorts;
 
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(HasSearchText))]
 	public partial string? SearchText { get; set; }
 
 	[ObservableProperty]
-	public partial bool IsFollowing { get; set; } = true;
+	public partial string SelectedCategory { get; set; } = JournalCategories.All;
+
+	[ObservableProperty]
+	public partial string SelectedEventType { get; set; } = JournalFilter.AllEvents;
+
+	[ObservableProperty]
+	public partial string SelectedTimeRange { get; set; } = JournalFilter.AllTime;
+
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(IsNewestFirst))]
+	public partial string SelectedSort { get; set; } = JournalFilter.NewestFirst;
+
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(HasSelection), nameof(SelectedPosition))]
+	public partial JournalEntryViewModel? SelectedEntry { get; set; }
+
+	/// <summary>The JSON block of the details panel is open.</summary>
+	[ObservableProperty]
+	public partial bool IsJsonExpanded { get; set; } = true;
+
+	[ObservableProperty]
+	public partial string CurrentFile { get; private set; } = "—";
+
+	public bool IsNewestFirst => SelectedSort != JournalFilter.OldestFirst;
 
 	public bool HasSearchText => !string.IsNullOrEmpty(SearchText);
 
 	public bool HasEntries => Entries.Count > 0;
 
+	public bool HasSelection => SelectedEntry is not null;
+
+	public int TotalLines => _allEntries.Count;
+
+	public int EventTypeCount => _eventCounts.Count;
+
+	public string LatestEvent => _allEntries.Count > 0 ? _allEntries[^1].EventName : "—";
+
+	/// <summary>"#2 of 236": where the selected line is in the shown list.</summary>
+	public string SelectedPosition => SelectedEntry is { } entry && Entries.IndexOf(entry) is >= 0 and var index
+		? $"#{index + 1:N0} of {Entries.Count:N0}"
+		: string.Empty;
+
 	public string EmptyMessage => _allEntries.Count == 0
 		? "No journal lines loaded yet. Load journals or start the game with auto watch on."
-		: "No lines match your search.";
-
-	public string Summary => _filter.IsEmpty
-		? $"{_allEntries.Count:N0} lines"
-		: $"{Entries.Count:N0} of {_allEntries.Count:N0} lines";
+		: "No lines match the filters.";
 
 	protected override async Task UpdateFromStateAsync(JournalState state,
 		CancellationToken cancellationToken = default)
@@ -53,78 +118,201 @@ public sealed partial class JournalViewModel : LoadableViewModel
 		// A full reload creates a new JournalState (and a new log) — start over
 		var isReset = !ReferenceEquals(log, _currentLog);
 		var batch = log.GetSince(isReset ? 0 : _lastSequence);
+		var file = state.FileName;
 
 		if (!isReset && batch.Count == 0)
 			return;
 
-		// Header parsing happens here, off the UI thread
+		// JSON is read here, off the UI thread
 		var rows = batch.Select(entry => new JournalEntryViewModel(entry)).ToArray();
 
 		_currentLog = log;
 		if (batch.Count > 0)
 			_lastSequence = batch[^1].Sequence;
 
-		await Dispatcher.UIThread.InvokeAsync(() => Apply(rows, isReset, log.Capacity));
+		await Dispatcher.UIThread.InvokeAsync(() =>
+		{
+			if (!string.IsNullOrWhiteSpace(file))
+				CurrentFile = file;
+
+			Apply(rows, isReset, log.Capacity);
+		});
 	}
 
-	[RelayCommand]
-	private void ClearSearch() => SearchText = string.Empty;
-
-	partial void OnSearchTextChanged(string? value) => _ = ApplySearchDelayedAsync(value);
-
-	partial void OnIsFollowingChanged(bool value)
-	{
-		if (value)
-			ScrollToEndRequested?.Invoke(this, EventArgs.Empty);
-	}
-
-	partial void OnEntriesChanged(ObservableCollection<JournalEntryViewModel> value) => RaiseCounters();
-
-	private void Apply(IReadOnlyList<JournalEntryViewModel> rows, bool isReset, int capacity)
+	/// <summary>Adds the new lines (or replaces all of them). UI thread only.</summary>
+	internal void Apply(IReadOnlyList<JournalEntryViewModel> rows, bool isReset, int capacity = JournalLog.DefaultCapacity)
 	{
 		if (isReset)
 		{
 			_allEntries.Clear();
-			_allEntries.AddRange(rows);
-			TrimAll(capacity);
+			_eventCounts.Clear();
+		}
 
-			// one Reset notification instead of thousands of Add notifications
-			Entries = [.._allEntries.Where(_filter.IsMatch)];
+		_allEntries.AddRange(rows);
+		foreach (var row in rows)
+			_eventCounts[row.EventName] = _eventCounts.GetValueOrDefault(row.EventName) + 1;
+
+		var removed = Trim(capacity);
+		UpdateEventTypes();
+
+		// The time range counts back from the newest line, which just moved: a new filter
+		var timeWindowMoved = SelectedTimeRange != JournalFilter.AllTime;
+		if (isReset || timeWindowMoved || rows.Count > IncrementalLimit || removed.Count > IncrementalLimit)
+		{
+			Rebuild();
 		}
 		else
 		{
-			_allEntries.AddRange(rows);
+			foreach (var old in removed)
+				Entries.Remove(old);
 
-			foreach (var row in rows)
+			foreach (var row in rows.Where(_filter.IsMatch))
 			{
-				if (_filter.IsMatch(row))
+				if (IsNewestFirst)
+					Entries.Insert(0, row);
+				else
 					Entries.Add(row);
 			}
 
-			TrimAll(capacity);
+			UpdateCounts();
+			if (SelectedEntry is not null && !Entries.Contains(SelectedEntry))
+				SelectedEntry = null;
 		}
 
 		RaiseCounters();
-
-		if (IsFollowing)
-			ScrollToEndRequested?.Invoke(this, EventArgs.Empty);
 	}
 
-	private void TrimAll(int capacity)
+	/// <summary>The shown lines as the game wrote them, oldest first: the Export button saves this.</summary>
+	public string ExportText() => string.Join(Environment.NewLine,
+		(IsNewestFirst ? Entries.Reverse() : Entries).Select(e => e.RawLine));
+
+	partial void OnSearchTextChanged(string? value) => _ = ApplySearchDelayedAsync();
+
+	partial void OnSelectedCategoryChanged(string value)
+	{
+		UpdateCategorySelection();
+		Rebuild();
+	}
+
+	// Null while the combo box swaps its items
+	partial void OnSelectedEventTypeChanged(string value) => Rebuild();
+
+	partial void OnSelectedTimeRangeChanged(string value) => Rebuild();
+
+	partial void OnSelectedSortChanged(string value) => Rebuild();
+
+	partial void OnSelectedEntryChanged(JournalEntryViewModel? value) => OnPropertyChanged(nameof(SelectedPosition));
+
+	[RelayCommand]
+	private void ClearSearch() => SearchText = string.Empty;
+
+	[RelayCommand]
+	private void SelectCategory(string? category) =>
+		SelectedCategory = category is not null && JournalCategories.Keys.Contains(category) ? category : JournalCategories.All;
+
+	[RelayCommand]
+	private void SelectPrevious() => Step(-1);
+
+	[RelayCommand]
+	private void SelectNext() => Step(1);
+
+	[RelayCommand]
+	private void ToggleJson() => IsJsonExpanded = !IsJsonExpanded;
+
+	private void Step(int delta)
+	{
+		if (Entries.Count == 0)
+			return;
+
+		var index = SelectedEntry is null ? -1 : Entries.IndexOf(SelectedEntry);
+		SelectedEntry = Entries[Math.Clamp(index + delta, 0, Entries.Count - 1)];
+	}
+
+	private List<JournalEntryViewModel> Trim(int capacity)
 	{
 		var overflow = _allEntries.Count - capacity;
 		if (overflow <= 0)
-			return;
+			return [];
 
-		var lastRemoved = _allEntries[overflow - 1].Sequence;
+		var removed = _allEntries.GetRange(0, overflow);
 		_allEntries.RemoveRange(0, overflow);
 
-		// Entries keep file order, so dropped rows are always at the front
-		while (Entries.Count > 0 && Entries[0].Sequence <= lastRemoved)
-			Entries.RemoveAt(0);
+		foreach (var row in removed)
+		{
+			if (_eventCounts.TryGetValue(row.EventName, out var count) && count <= 1)
+				_eventCounts.Remove(row.EventName);
+			else if (count > 1)
+				_eventCounts[row.EventName] = count - 1;
+		}
+
+		return removed;
 	}
 
-	private async Task ApplySearchDelayedAsync(string? text)
+	private void Rebuild()
+	{
+		_filter = new JournalFilter(SearchText, SelectedCategory, SelectedEventType ?? JournalFilter.AllEvents,
+			SelectedTimeRange, NewestTimestamp());
+
+		var shown = _allEntries.Where(_filter.IsMatch);
+		var selected = SelectedEntry;
+
+		// One Reset notification instead of thousands of Add notifications
+		Entries.ReplaceAll(IsNewestFirst ? shown.Reverse() : shown);
+		SelectedEntry = selected is not null && Entries.Contains(selected) ? selected : null;
+
+		UpdateCounts();
+		RaiseCounters();
+	}
+
+	private DateTime? NewestTimestamp()
+	{
+		for (var i = _allEntries.Count - 1; i >= 0; i--)
+		{
+			if (_allEntries[i].Timestamp is { } time)
+				return time;
+		}
+
+		return null;
+	}
+
+	// Chips count what the other filters leave, whatever chip is selected
+	private void UpdateCounts()
+	{
+		var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+		var all = 0;
+		foreach (var entry in _allEntries)
+		{
+			if (!_filter.IsMatchIgnoringCategory(entry))
+				continue;
+
+			all++;
+			counts[entry.Category] = counts.GetValueOrDefault(entry.Category) + 1;
+		}
+
+		foreach (var category in Categories)
+			category.Count = category.Key == JournalCategories.All ? all : counts.GetValueOrDefault(category.Key);
+	}
+
+	private void UpdateEventTypes()
+	{
+		var names = _eventCounts.Keys.Order(StringComparer.OrdinalIgnoreCase).ToArray();
+		if (EventTypes.Count == names.Length + 1 && EventTypes.Skip(1).SequenceEqual(names))
+			return;
+
+		var selected = SelectedEventType;
+		EventTypes.ReplaceAll([JournalFilter.AllEvents, .. names]);
+		SelectedEventType = selected is not null && (selected == JournalFilter.AllEvents || names.Contains(selected))
+			? selected
+			: JournalFilter.AllEvents;
+	}
+
+	private void UpdateCategorySelection()
+	{
+		foreach (var category in Categories)
+			category.IsSelected = category.Key == SelectedCategory;
+	}
+
+	private async Task ApplySearchDelayedAsync()
 	{
 		// Swap first so a keystroke arriving while we await the cancel sees the new source
 		var previous = _searchCts;
@@ -145,18 +333,17 @@ public sealed partial class JournalViewModel : LoadableViewModel
 			return;
 		}
 
-		_filter = SearchFilter.Parse(text);
-		Entries = [.._allEntries.Where(_filter.IsMatch)];
-
-		if (IsFollowing)
-			ScrollToEndRequested?.Invoke(this, EventArgs.Empty);
+		Rebuild();
 	}
 
 	private void RaiseCounters()
 	{
 		OnPropertyChanged(nameof(HasEntries));
-		OnPropertyChanged(nameof(Summary));
 		OnPropertyChanged(nameof(EmptyMessage));
+		OnPropertyChanged(nameof(TotalLines));
+		OnPropertyChanged(nameof(EventTypeCount));
+		OnPropertyChanged(nameof(LatestEvent));
+		OnPropertyChanged(nameof(SelectedPosition));
 	}
 
 	protected override void OnDispose()
@@ -165,29 +352,5 @@ public sealed partial class JournalViewModel : LoadableViewModel
 		_searchCts?.Dispose();
 
 		base.OnDispose();
-	}
-
-	/// <summary>
-	/// Space-separated terms, all must appear in the raw line (case-insensitive).
-	/// "Scan Earthlike" → lines containing both "Scan" and "Earthlike".
-	/// </summary>
-	private sealed class SearchFilter
-	{
-		public static readonly SearchFilter Empty = new([]);
-
-		private readonly string[] _terms;
-
-		private SearchFilter(string[] terms) => _terms = terms;
-
-		public bool IsEmpty => _terms.Length == 0;
-
-		public static SearchFilter Parse(string? text) => string.IsNullOrWhiteSpace(text)
-			? Empty
-			: new SearchFilter(text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
-
-		public bool IsMatch(JournalEntryViewModel entry)
-		{
-			return _terms.All(term => entry.RawLine.Contains(term, StringComparison.OrdinalIgnoreCase));
-		}
 	}
 }
