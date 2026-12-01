@@ -306,6 +306,11 @@ public sealed partial class DesignLayoutTests
             "#", "EVENT", "TIMESTAMP", "SUMMARY", "Summary", "Metadata", "JSON (event)", "Copy JSON");
         AssertVirtualizedTable(view, "{Binding Entries}");
 
+        // Journal rows have their own style on top of the shared table
+        var table = view.Descendants(Avalonia + "ListBox").Single(e => (string?)e.Attribute("ItemsSource") == "{Binding Entries}");
+        Assert.Equal("ed-table journal", (string?)table.Attribute("Classes"));
+        Assert.Contains(view.Descendants(Avalonia + "Style"), e => (string?)e.Attribute("Selector") == "ListBox.ed-table.journal ListBoxItem");
+
         var bindings = view.Descendants().SelectMany(e => e.Attributes()).Select(a => a.Value).ToArray();
         Assert.Contains("{Binding SelectedEventType}", bindings);
         Assert.Contains("{Binding SelectedTimeRange}", bindings);
@@ -392,7 +397,9 @@ public sealed partial class DesignLayoutTests
     private static void AssertVirtualizedTable(XElement view, string itemsSource)
     {
         var table = Assert.Single(view.Descendants(Avalonia + "ListBox"), e => (string?)e.Attribute("ItemsSource") == itemsSource);
-        Assert.Equal("ed-table", (string?)table.Attribute("Classes"));
+        // Shared table look; a view may add its own class on top (Journal: "ed-table journal")
+        var classes = ((string?)table.Attribute("Classes"))?.Split(' ', StringSplitOptions.RemoveEmptyEntries) ?? [];
+        Assert.Contains("ed-table", classes);
         Assert.Null(table.Element(Avalonia + "ListBox.ItemsPanel"));
         Assert.DoesNotContain(table.Ancestors(), e => e.Name == Avalonia + "ScrollViewer");
     }
