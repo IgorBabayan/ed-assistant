@@ -4,12 +4,18 @@ using ED.Assistant.Domain.Enums;
 using ED.Assistant.Extensions;
 using ED.Assistant.Presentation.Collections;
 using ED.Assistant.Presentation.Helpers.Dashboard;
+using ED.Assistant.Presentation.ViewModels.Shell;
+using ThreadingTimer = System.Threading.Timer;
 
 namespace ED.Assistant.Presentation.ViewModels.Dashboard;
 
 public partial class DashboardViewModel : LoadableViewModel
 {
 	private const int RecentEventsDisplayLimit = 8;
+
+	// "2 min ago" texts go stale: rebuild once a minute (only the visible dashboard does the work)
+	private static readonly TimeSpan RelativeTimeRefresh = TimeSpan.FromMinutes(1);
+	private readonly ThreadingTimer _relativeTimeTimer;
 
 	// Enum ranges never change: compute once instead of on every update
 	private static readonly ushort MaxCombat = GetMaxRank<CombatRankEnum>();
@@ -25,16 +31,17 @@ public partial class DashboardViewModel : LoadableViewModel
 	private RankEvent? _lastRanks;
 
 	[ObservableProperty]
-	public partial CommanderEvent? Commander { get; private set; }
+	public partial DashboardSummary Summary { get; private set; } = DashboardSummary.Empty;
 
+	/// <summary>The commander's best rank, e.g. "Elite"; all ranks are in <see cref="Ranks"/>.</summary>
 	[ObservableProperty]
-	public partial LoadGameEvent? LoadGame { get; private set; }
+	public partial string TopRank { get; private set; } = DashboardSummary.Missing;
 
 	[ObservableProperty]
 	public partial ObservableCollection<RankDTO>? Ranks { get; set; } = [];
 
-	[ObservableProperty]
-	public partial FSDJumpEvent? CurrentSystem { get; private set; }
+	/// <summary>Journal folder and auto watch state, shared with the shell.</summary>
+	public JournalSessionViewModel Session { get; }
 
 	public BulkObservableCollection<DashboardSignalViewModel> Signals { get; } = [];
 
@@ -44,8 +51,20 @@ public partial class DashboardViewModel : LoadableViewModel
 
 	public bool HasRecentEvents => RecentEvents.Count > 0;
 
+	public int SignalCount => Signals.Count;
+
 	public DashboardViewModel(IJournalLoaderService journalLoader, IJournalStateStore stateStore,
-		IMemoryCache memoryCache) : base(journalLoader, stateStore, memoryCache) { }
+		IMemoryCache memoryCache, JournalSessionViewModel session) : base(journalLoader, stateStore, memoryCache)
+	{
+		Session = session;
+		_relativeTimeTimer = new ThreadingTimer(_ => Invalidate(), null, RelativeTimeRefresh, RelativeTimeRefresh);
+	}
+
+	protected override void OnDispose()
+	{
+		_relativeTimeTimer.Dispose();
+		base.OnDispose();
+	}
 
 	protected override void UpdateFromState(JournalState state)
 	{
@@ -54,33 +73,36 @@ public partial class DashboardViewModel : LoadableViewModel
 		var signals = DashboardSignalsBuilder.Build(state, DateTime.UtcNow).ToList();
 		var recentEvents = RecentEventsBuilder.Build(state.RecentEvents, RecentEventsDisplayLimit, DateTime.Now).ToList();
 
-		var commander = state.Commander;
-		var loadGame = state.LoadGame;
-		var currentSystem = state.FSDJump;
+		var summary = DashboardSummaryBuilder.Build(state);
 
 		var ranks = state.Ranks;
 		List<RankDTO>? rankRows = null;
 
+		string? topRank = null;
+
 		if (!ReferenceEquals(ranks, _lastRanks))
 		{
 			rankRows = ranks is null ? [] : BuildRanks(ranks);
+			topRank = DashboardSummaryBuilder.TopRank(rankRows);
 			_lastRanks = ranks;
 		}
 
 		// StateChanged is raised on the watcher thread; bound collections must change on the UI thread.
 		RunOnUIThread(() =>
 		{
-			Commander = commander;
-			LoadGame = loadGame;
-			CurrentSystem = currentSystem;
+			Summary = summary;
 
 			if (rankRows is not null)
+			{
 				Ranks = new ObservableCollection<RankDTO>(rankRows);
+				TopRank = topRank!;
+			}
 
 			Signals.ReplaceAll(signals);
 			RecentEvents.ReplaceAll(recentEvents);
 
 			OnPropertyChanged(nameof(HasSignals));
+			OnPropertyChanged(nameof(SignalCount));
 			OnPropertyChanged(nameof(HasRecentEvents));
 		});
 	}

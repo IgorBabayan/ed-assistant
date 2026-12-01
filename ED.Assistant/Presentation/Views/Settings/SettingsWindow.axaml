@@ -88,14 +88,6 @@
 									</Button>
 								</Grid>
 
-								<Grid ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Spacing5}">
-									<TextBlock Text="Dock position:" VerticalAlignment="Center"/>
-									<ComboBox Grid.Column="1"
-									          MinWidth="160"
-									          ItemsSource="{Binding DockPositions}"
-									          SelectedItem="{Binding DockPosition, Mode=TwoWay}"/>
-								</Grid>
-
 								<Grid ColumnDefinitions="Auto,Auto,*"
 								      ColumnSpacing="{DynamicResource Spacing5}">
 									<TextBlock Grid.Column="0"

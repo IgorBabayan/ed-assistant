@@ -3,251 +3,491 @@
 			 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Dashboard"
-			 mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+			 mc:Ignorable="d" d:DesignWidth="1402" d:DesignHeight="763"
 			 x:Class="ED.Assistant.Presentation.Views.Dashboard.DashboardView"
 			 x:DataType="vm:DashboardViewModel">
-	<Grid ColumnDefinitions="2*,*" RowDefinitions="Auto,*,Auto" RowSpacing="16"
-		  ColumnSpacing="16">
+	<!--
+		Dashboard of the ED Assistant design (ED-Assistant.figcraft). Offsets inside the cards are the
+		design's, measured from the inside of each card's 1 px border. At the design's window size
+		(1648 x 928) the cards are: warning 1402 x 74, system 726 x 253, profile 659 x 253,
+		signals 721 x 297, recent events 660 x 297, quick actions 1402 x 90. Rows and columns
+		stretch with the window.
+	-->
+	<Grid RowDefinitions="Auto,253,*,90">
 
-
-		<!-- Current System -->
+		<!-- Journal folder warning: only while the folder is missing -->
 		<Border Grid.Row="0"
-				Grid.Column="0"
-				Classes="dashboard-card">
-			<Grid RowDefinitions="Auto,Auto,*" RowSpacing="14">
+		        Classes="ed-warning"
+		        Height="74"
+		        Margin="0,0,0,18"
+		        IsVisible="{Binding Session.IsJournalFolderMissing}">
+			<Grid ColumnDefinitions="*,Auto">
+				<Image Classes="ed-icon"
+				       Source="/Assets/UI/Icons/warning.png"
+				       Width="40" Height="40"
+				       Margin="23,17,0,0"/>
+				<TextBlock Classes="ed-text s21 bold"
+				           Text="Journal folder not configured"
+				           Margin="80,10,16,0"/>
+				<TextBlock Classes="ed-text s15 muted"
+				           Text="ED Assistant needs access to your Elite Dangerous journal files to read your game data, track your progress, and detect signals."
+				           Margin="80,38,16,0"/>
 
-				<DockPanel>
-					<TextBlock Text="CURRENT SYSTEM"
-							   Classes="dashboard-card-header"
-							   DockPanel.Dock="Left"/>
+				<StackPanel Grid.Column="1"
+				            Orientation="Horizontal"
+				            VerticalAlignment="Top"
+				            Spacing="19"
+				            Margin="0,15,22,0">
+					<Button Classes="ed-button primary"
+					        Width="177"
+					        Command="{Binding Session.OpenSettingsCommand}">
+						<StackPanel Orientation="Horizontal" Spacing="12">
+							<Image Source="/Assets/UI/Icons/button-settings.png" Width="24" Height="24"/>
+							<TextBlock Text="Open Settings" VerticalAlignment="Center"/>
+						</StackPanel>
+					</Button>
 
-					<TextBlock Text="{Binding CurrentSystem.Security, FallbackValue=''}"
-							   Classes="dashboard-rank"
-							   HorizontalAlignment="Right"/>
-				</DockPanel>
-
-				<StackPanel Grid.Row="1"
-							Spacing="4">
-					<TextBlock Text="{Binding CurrentSystem.StarSystem, FallbackValue=''}"
-							   Classes="dashboard-system-name"/>
-
-					<TextBlock Text="{Binding CurrentSystem.Body, FallbackValue=''}"
-							   Classes="dashboard-label"/>
+					<Button Classes="ed-button"
+					        Width="171"
+					        Command="{Binding Session.ChooseJournalFolderCommand}">
+						<StackPanel Orientation="Horizontal" Spacing="12">
+							<Image Source="/Assets/UI/Icons/button-folder.png" Width="24" Height="24"/>
+							<TextBlock Text="Choose Folder" VerticalAlignment="Center"/>
+						</StackPanel>
+					</Button>
 				</StackPanel>
-
-				<UniformGrid Grid.Row="2"
-							 Columns="3"
-							 Rows="2"
-							 Margin="0,8,0,0">
-					<StackPanel>
-						<TextBlock Text="Economy"
-								   Classes="dashboard-label"/>
-						<TextBlock Text="{Binding CurrentSystem.Economy, FallbackValue=''}"
-								   Classes="dashboard-value"/>
-					</StackPanel>
-
-					<StackPanel>
-						<TextBlock Text="Allegiance"
-								   Classes="dashboard-label"/>
-						<TextBlock Text="{Binding CurrentSystem.Allegiance, FallbackValue=''}"
-								   Classes="dashboard-value"/>
-					</StackPanel>
-
-					<StackPanel>
-						<TextBlock Text="Population"
-								   Classes="dashboard-label"/>
-						<TextBlock Text="{Binding CurrentSystem.Population, FallbackValue=''}"
-								   Classes="dashboard-value"/>
-					</StackPanel>
-
-					<StackPanel>
-						<TextBlock Text="Jump Dist"
-								   Classes="dashboard-label"/>
-						<TextBlock Text="{Binding CurrentSystem.JumpDist, StringFormat='{}{0:0.00} ly', FallbackValue=''}"
-								   Classes="dashboard-value"/>
-					</StackPanel>
-
-					<StackPanel>
-						<TextBlock Text="Fuel Used"
-								   Classes="dashboard-label"/>
-						<TextBlock Text="{Binding CurrentSystem.FuelUsed, StringFormat='{}{0:0.00} t', FallbackValue=''}"
-								   Classes="dashboard-value"/>
-					</StackPanel>
-
-					<StackPanel>
-						<TextBlock Text="Fuel Level"
-								   Classes="dashboard-label"/>
-						<TextBlock Text="{Binding CurrentSystem.FuelLevel, StringFormat='{}{0:0.00} t', FallbackValue=''}"
-								   Classes="dashboard-value"/>
-					</StackPanel>
-
-				</UniformGrid>
 			</Grid>
 		</Border>
 
-		<!-- CMDR Profile -->
-		<Border Grid.Row="0"
-				Grid.Column="1"
-				Classes="dashboard-card">
-			<StackPanel Spacing="9">
-				<TextBlock Text="CMDR PROFILE"
-						   Classes="dashboard-card-header"/>
+		<!-- Current system | CMDR profile -->
+		<Grid Grid.Row="1" ColumnDefinitions="726*,659*" ColumnSpacing="17">
 
-				<TextBlock Text="{Binding Commander.Name, FallbackValue=''}"
-						   Classes="dashboard-commander-name"/>
+			<Border Grid.Column="0" Classes="ed-card">
+				<Grid>
+					<Image Classes="ed-art"
+					       Source="/Assets/UI/Art/system-planet.png"
+					       Width="406" Height="123"
+					       HorizontalAlignment="Right"
+					       VerticalAlignment="Top"
+					       Margin="0,0,1,0"/>
 
-				<TextBlock Text="{Binding LoadGame.ShipFullTitle, FallbackValue=''}"
-						   Classes="dashboard-value"/>
+					<Image Classes="ed-icon"
+					       Source="/Assets/UI/Icons/card-system.png"
+					       Width="30" Height="28"
+					       Margin="27,14,0,0"/>
+					<TextBlock Classes="ed-heading"
+					           Text="CURRENT SYSTEM"
+					           Margin="72,15,0,0"/>
 
-				<Separator Margin="0,2"/>
+					<TextBlock Classes="ed-text s43 bold"
+					           Text="{Binding Summary.SystemName}"
+					           Margin="34,47,24,0"/>
+					<TextBlock Classes="ed-text s17 subtitle"
+					           Text="{Binding Summary.SystemDetails}"
+					           Margin="35,94,24,0"/>
 
-				<ItemsControl ItemsSource="{Binding Ranks}">
-					<ItemsControl.ItemTemplate>
-						<DataTemplate>
-							<Grid Margin="0,3"
-							      RowDefinitions="Auto,Auto"
-							      RowSpacing="4">
+					<Border Classes="ed-divider" Margin="29,125,26,0"/>
+					<Border Classes="ed-divider" Margin="29,183,26,0"/>
 
-								<!-- Rank name + current level -->
-								<Grid ColumnDefinitions="*,Auto">
-									<TextBlock Grid.Column="0"
-									           Text="{Binding Name}"
-									           Classes="dashboard-label"/>
+					<Grid ColumnDefinitions="243*,214*,204*"
+					      RowDefinitions="58,Auto"
+					      VerticalAlignment="Top"
+					      Margin="37,136,26,0">
 
-									<TextBlock Grid.Column="1"
-									           Text="{Binding Level}"
-									           Classes="dashboard-rank"
-									           HorizontalAlignment="Right"/>
-								</Grid>
+						<Panel Grid.Row="0" Grid.Column="0">
+							<Image Classes="ed-icon" Source="/Assets/UI/Icons/stat-economy.png" Width="32" Height="32" Margin="0,2,0,0"/>
+							<TextBlock Classes="ed-text s13 muted" Text="Economy" Margin="49,0,8,0"/>
+							<TextBlock Classes="ed-text s17 bold" Text="{Binding Summary.Economy}" Margin="49,17,8,0"/>
+						</Panel>
 
-								<!-- Full-width progress -->
-								<ProgressBar Grid.Row="1"
-								             Minimum="0"
-								             Maximum="{Binding Maximum}"
-								             Value="{Binding Value}"
-								             Foreground="{DynamicResource SecondaryAccentBrush}"
-								             Height="5"/>
-							</Grid>
-						</DataTemplate>
-					</ItemsControl.ItemTemplate>
-				</ItemsControl>
-			</StackPanel>
-		</Border>
+						<Panel Grid.Row="0" Grid.Column="1">
+							<Image Classes="ed-icon" Source="/Assets/UI/Icons/stat-allegiance.png" Width="32" Height="32" Margin="0,2,0,0"/>
+							<TextBlock Classes="ed-text s13 muted" Text="Allegiance" Margin="49,0,8,0"/>
+							<TextBlock Classes="ed-text s17 bold" Text="{Binding Summary.Allegiance}" Margin="49,17,8,0"/>
+						</Panel>
 
-		<!-- Signals -->
-		<Border Grid.Row="1"
-				Grid.Column="0"
-				Grid.ColumnSpan="2"
-				Classes="dashboard-card">
-			<Grid RowDefinitions="Auto,*"
-				  RowSpacing="12">
+						<Panel Grid.Row="0" Grid.Column="2">
+							<Image Classes="ed-icon" Source="/Assets/UI/Icons/stat-population.png" Width="32" Height="32" Margin="0,2,0,0"/>
+							<TextBlock Classes="ed-text s13 muted" Text="Population" Margin="49,0,0,0"/>
+							<TextBlock Classes="ed-text s17 bold" Text="{Binding Summary.Population}" Margin="49,17,0,0"/>
+						</Panel>
 
-				<DockPanel>
-					<TextBlock Text="SIGNALS"
-							   Classes="dashboard-card-header"
-							   DockPanel.Dock="Left"/>
+						<Panel Grid.Row="1" Grid.Column="0">
+							<Image Classes="ed-icon" Source="/Assets/UI/Icons/stat-jump.png" Width="32" Height="32" Margin="0,2,0,0"/>
+							<TextBlock Classes="ed-text s13 muted" Text="Jump Distance" Margin="49,0,8,0"/>
+							<TextBlock Classes="ed-text s17 bold" Text="{Binding Summary.JumpDistance}" Margin="49,17,8,0"/>
+						</Panel>
 
-					<TextBlock Text="{Binding Signals.Count, StringFormat='{}{0} detected'}"
-							   Classes="dashboard-label"
-							   HorizontalAlignment="Right"/>
-				</DockPanel>
+						<Panel Grid.Row="1" Grid.Column="1">
+							<Image Classes="ed-icon" Source="/Assets/UI/Icons/stat-fuel-used.png" Width="32" Height="32" Margin="0,2,0,0"/>
+							<TextBlock Classes="ed-text s13 muted" Text="Fuel Used" Margin="49,0,8,0"/>
+							<TextBlock Classes="ed-text s17 bold" Text="{Binding Summary.FuelUsed}" Margin="49,17,8,0"/>
+						</Panel>
 
-				<TextBlock Grid.Row="1"
-						   Text="No signals in this system yet. Use the Discovery Scanner or FSS to detect them."
-						   Classes="dashboard-label"
-						   TextWrapping="Wrap"
-						   HorizontalAlignment="Center"
-						   VerticalAlignment="Center"
-						   IsVisible="{Binding !HasSignals}"/>
+						<Panel Grid.Row="1" Grid.Column="2">
+							<Image Classes="ed-icon" Source="/Assets/UI/Icons/stat-fuel-level.png" Width="32" Height="32" Margin="0,2,0,0"/>
+							<TextBlock Classes="ed-text s13 muted" Text="Fuel Level" Margin="49,0,0,0"/>
+							<StackPanel Orientation="Horizontal"
+							            HorizontalAlignment="Left"
+							            VerticalAlignment="Top"
+							            Margin="49,17,0,0">
+								<TextBlock Classes="ed-text s17 bold" Text="{Binding Summary.FuelLevel}"/>
+								<StackPanel Orientation="Horizontal"
+								            Spacing="2"
+								            VerticalAlignment="Center"
+								            Margin="16,1,0,0">
+									<Border Classes="ed-fuel-segment" Classes.lit="{Binding Summary.IsFuelSegment1Lit}"/>
+									<Border Classes="ed-fuel-segment" Classes.lit="{Binding Summary.IsFuelSegment2Lit}"/>
+									<Border Classes="ed-fuel-segment" Classes.lit="{Binding Summary.IsFuelSegment3Lit}"/>
+									<Border Classes="ed-fuel-segment" Classes.lit="{Binding Summary.IsFuelSegment4Lit}"/>
+								</StackPanel>
+							</StackPanel>
+						</Panel>
+					</Grid>
+				</Grid>
+			</Border>
 
-				<ScrollViewer Grid.Row="1"
-							  IsVisible="{Binding HasSignals}">
-					<ItemsControl ItemsSource="{Binding Signals}">
-						<ItemsControl.ItemTemplate>
-							<DataTemplate x:DataType="vm:DashboardSignalViewModel">
-								<Border Classes="signal-row">
-									<Grid ColumnDefinitions="120,*,120,100"
-										  ColumnSpacing="12">
+			<Border Grid.Column="1" Classes="ed-card alt">
+				<Grid>
+					<Image Classes="ed-art"
+					       Source="/Assets/UI/Art/commander-emblem.png"
+					       Width="111" Height="82"
+					       HorizontalAlignment="Right"
+					       VerticalAlignment="Top"
+					       Margin="0,21,21,0"/>
 
-										<Border Grid.Column="0"
-												Classes="signal-badge"
-												Tag="{Binding Tag}"
-												VerticalAlignment="Center">
-											<TextBlock Text="{Binding Type}"
-													   HorizontalAlignment="Center"
-													   TextTrimming="CharacterEllipsis"/>
-										</Border>
+					<Image Classes="ed-icon"
+					       Source="/Assets/UI/Icons/card-commander.png"
+					       Width="32" Height="32"
+					       Margin="27,14,0,0"/>
+					<TextBlock Classes="ed-heading large"
+					           Text="CMDR PROFILE"
+					           Margin="82,16,0,0"/>
 
-										<StackPanel Grid.Column="1"
+					<Image Classes="ed-icon"
+					       Source="/Assets/UI/Art/commander-portrait.png"
+					       Width="151" Height="147"
+					       Margin="30,68,0,0"/>
+
+					<TextBlock Classes="ed-text s26 bold"
+					           Text="{Binding Summary.CommanderName, StringFormat='CMDR {0}'}"
+					           Margin="209,61,140,0"/>
+
+					<!-- Rows: 32 px apart, label at +45, value at +163, divider under each -->
+					<StackPanel VerticalAlignment="Top" Margin="217,103,22,0">
+						<Panel Height="32" Background="Transparent">
+							<ToolTip.Tip>
+								<ItemsControl ItemsSource="{Binding Ranks}" Width="260">
+									<ItemsControl.ItemTemplate>
+										<DataTemplate>
+											<Grid Margin="0,3" RowDefinitions="Auto,Auto" RowSpacing="4">
+												<Grid ColumnDefinitions="*,Auto">
+													<TextBlock Grid.Column="0" Text="{Binding Name}" Classes="dashboard-label"/>
+													<TextBlock Grid.Column="1" Text="{Binding Level}" Classes="dashboard-rank" HorizontalAlignment="Right"/>
+												</Grid>
+												<ProgressBar Grid.Row="1"
+												             Minimum="0"
+												             Maximum="{Binding Maximum}"
+												             Value="{Binding Value}"
+												             Foreground="{DynamicResource PrimaryAccentBrush}"
+												             Height="5"/>
+											</Grid>
+										</DataTemplate>
+									</ItemsControl.ItemTemplate>
+								</ItemsControl>
+							</ToolTip.Tip>
+							<Image Classes="ed-icon" Source="/Assets/UI/Icons/profile-rank.png" Width="26" Height="25" Margin="2,0,0,0"/>
+							<TextBlock Classes="ed-text s14 muted" Text="Rank" Margin="45,2,0,0"/>
+							<TextBlock Classes="ed-text s15 bold" Text="{Binding TopRank}" Margin="163,2,0,0"/>
+							<Border Classes="ed-divider" Margin="0,28,0,0"/>
+						</Panel>
+
+						<Panel Height="32">
+							<Image Classes="ed-icon" Source="/Assets/UI/Icons/profile-credits.png" Width="26" Height="25" Margin="2,0,0,0"/>
+							<TextBlock Classes="ed-text s14 muted" Text="Credits" Margin="45,2,0,0"/>
+							<TextBlock Classes="ed-text s15 bold" Text="{Binding Summary.Credits}" Margin="163,2,0,0"/>
+							<Border Classes="ed-divider" Margin="0,28,0,0"/>
+						</Panel>
+
+						<Panel Height="32">
+							<Image Classes="ed-icon" Source="/Assets/UI/Icons/profile-ship.png" Width="26" Height="25" Margin="2,0,0,0"/>
+							<TextBlock Classes="ed-text s14 muted" Text="Ship" Margin="45,2,0,0"/>
+							<TextBlock Classes="ed-text s15 bold" Text="{Binding Summary.Ship}" Margin="163,2,0,0"/>
+							<Border Classes="ed-divider" Margin="0,28,0,0"/>
+						</Panel>
+
+						<Panel Height="32">
+							<Image Classes="ed-icon" Source="/Assets/UI/Icons/profile-location.png" Width="26" Height="25" Margin="2,0,0,0"/>
+							<TextBlock Classes="ed-text s14 muted" Text="Location" Margin="45,2,0,0"/>
+							<TextBlock Classes="ed-text s15 bold" Text="{Binding Summary.SystemName}" Margin="163,2,0,0"/>
+							<Border Classes="ed-divider" Margin="0,28,0,0"/>
+						</Panel>
+					</StackPanel>
+				</Grid>
+			</Border>
+		</Grid>
+
+		<!-- Signals | Recent events -->
+		<Grid Grid.Row="2" ColumnDefinitions="721*,660*" ColumnSpacing="21" Margin="0,16,0,15">
+
+			<Border Grid.Column="0" Classes="ed-card">
+				<Grid>
+					<Image Classes="ed-art"
+					       Source="/Assets/UI/Art/signals-terrain.png"
+					       Height="85"
+					       Stretch="UniformToFill"
+					       ClipToBounds="True"
+					       VerticalAlignment="Bottom"
+					       Margin="1,0,1,1"/>
+
+					<Image Classes="ed-icon"
+					       Source="/Assets/UI/Icons/card-signals.png"
+					       Width="32" Height="28"
+					       Margin="27,16,0,0"/>
+					<TextBlock Classes="ed-heading"
+					           Text="SIGNALS"
+					           Margin="77,17,0,0"/>
+
+					<Border Classes="ed-badge"
+					        HorizontalAlignment="Right"
+					        VerticalAlignment="Top"
+					        Margin="0,15,16,0">
+						<TextBlock Classes="ed-text s14 muted"
+						           VerticalAlignment="Center"
+						           Text="{Binding SignalCount, StringFormat='{}{0} Detected'}"/>
+					</Border>
+
+					<Border Classes="ed-divider" Margin="29,54,21,0"/>
+
+					<!-- Empty state: 220 px tall, centred in the space under the divider -->
+					<StackPanel HorizontalAlignment="Center"
+					            VerticalAlignment="Center"
+					            Margin="24,55,24,20"
+					            IsVisible="{Binding !HasSignals}">
+						<Image Source="/Assets/UI/Art/radar.png"
+						       Width="106" Height="101"
+						       HorizontalAlignment="Center"/>
+						<TextBlock Classes="ed-text s22 bold"
+						           HorizontalAlignment="Center"
+						           Text="No signals detected yet"/>
+						<TextBlock Classes="ed-text s14 muted"
+						           HorizontalAlignment="Center"
+						           TextAlignment="Center"
+						           TextTrimming="None"
+						           Margin="0,3,0,0">
+							<Run Text="Scan a system with your ship’s Discovery Scanner or FSS to see"/>
+							<LineBreak/>
+							<Run Text="signals here, such as USS, biologicals, or resource sites."/>
+						</TextBlock>
+						<Button Classes="ed-button"
+						        Width="199" Height="39"
+						        HorizontalAlignment="Center"
+						        Margin="0,12,0,0">
+							<StackPanel Orientation="Horizontal" Spacing="12">
+								<Image Source="/Assets/UI/Icons/button-guide.png" Width="24" Height="24"/>
+								<TextBlock Text="How to find signals" VerticalAlignment="Center"/>
+							</StackPanel>
+							<Button.Flyout>
+								<Flyout Placement="Top">
+									<StackPanel MaxWidth="340" Spacing="6">
+										<TextBlock FontWeight="Bold" Text="Finding signals"/>
+										<TextBlock TextWrapping="Wrap"
+										           Text="1. Honk the Discovery Scanner after you jump in: the system's bodies and signal sources are logged."/>
+										<TextBlock TextWrapping="Wrap"
+										           Text="2. Open the Full Spectrum System scanner (FSS) to resolve USS, carriers, megaships and resource sites."/>
+										<TextBlock TextWrapping="Wrap"
+										           Text="3. Map bodies with the Detailed Surface Scanner to see their biological and geological signals."/>
+									</StackPanel>
+								</Flyout>
+							</Button.Flyout>
+						</Button>
+					</StackPanel>
+
+					<ScrollViewer Margin="29,64,21,12"
+					              IsVisible="{Binding HasSignals}">
+						<ItemsControl ItemsSource="{Binding Signals}">
+							<ItemsControl.ItemTemplate>
+								<DataTemplate x:DataType="vm:DashboardSignalViewModel">
+									<Border Classes="signal-row">
+										<Grid ColumnDefinitions="120,*,120,100"
+											  ColumnSpacing="12">
+
+											<Border Grid.Column="0"
+													Classes="signal-badge"
+													Tag="{Binding Tag}"
 													VerticalAlignment="Center">
-											<TextBlock Text="{Binding Name}"
-													   Classes="signal-title"
-													   TextTrimming="CharacterEllipsis"/>
-											<TextBlock Text="{Binding Detail}"
-													   Classes="dashboard-label"
-													   TextTrimming="CharacterEllipsis"
-													   IsVisible="{Binding HasDetail}"/>
-										</StackPanel>
+												<TextBlock Text="{Binding Type}"
+														   HorizontalAlignment="Center"
+														   TextTrimming="CharacterEllipsis"/>
+											</Border>
 
-										<TextBlock Grid.Column="2"
-												   Text="{Binding Distance}"
-												   Classes="dashboard-value"
-												   HorizontalAlignment="Right"
-												   VerticalAlignment="Center"/>
+											<StackPanel Grid.Column="1"
+														VerticalAlignment="Center">
+												<TextBlock Text="{Binding Name}"
+														   Classes="signal-title"
+														   TextTrimming="CharacterEllipsis"/>
+												<TextBlock Text="{Binding Detail}"
+														   Classes="dashboard-label"
+														   TextTrimming="CharacterEllipsis"
+														   IsVisible="{Binding HasDetail}"/>
+											</StackPanel>
 
-										<TextBlock Grid.Column="3"
-												   Text="{Binding ThreatLevel, StringFormat='Threat {0}'}"
-												   Classes="dashboard-rank"
-												   Classes.danger="{Binding IsHighThreat}"
-												   IsVisible="{Binding HasThreat}"
-												   HorizontalAlignment="Right"
-												   VerticalAlignment="Center"/>
-									</Grid>
-								</Border>
+											<TextBlock Grid.Column="2"
+													   Text="{Binding Distance}"
+													   Classes="dashboard-value"
+													   HorizontalAlignment="Right"
+													   VerticalAlignment="Center"/>
+
+											<TextBlock Grid.Column="3"
+													   Text="{Binding ThreatLevel, StringFormat='Threat {0}'}"
+													   Classes="dashboard-rank"
+													   Classes.danger="{Binding IsHighThreat}"
+													   IsVisible="{Binding HasThreat}"
+													   HorizontalAlignment="Right"
+													   VerticalAlignment="Center"/>
+										</Grid>
+									</Border>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+					</ScrollViewer>
+				</Grid>
+			</Border>
+
+			<Border Grid.Column="1" Classes="ed-card alt">
+				<Grid>
+					<Image Classes="ed-icon"
+					       Source="/Assets/UI/Icons/card-events.png"
+					       Width="32" Height="28"
+					       Margin="26,16,0,0"/>
+					<TextBlock Classes="ed-heading"
+					           Text="RECENT EVENTS"
+					           Margin="72,17,0,0"/>
+
+					<Border Classes="ed-divider" Margin="28,54,25,0"/>
+
+					<TextBlock Classes="ed-text s14 muted"
+					           Text="No events yet. Load a journal or enable auto watch."
+					           Margin="31,72,25,0"
+					           IsVisible="{Binding !HasRecentEvents}"/>
+
+					<!-- Timeline rows, 68 px each; as many as fit are shown -->
+					<ItemsControl Margin="0,63,0,0"
+					              ClipToBounds="True"
+					              ItemsSource="{Binding RecentEvents}"
+					              IsVisible="{Binding HasRecentEvents}">
+						<ItemsControl.ItemTemplate>
+							<DataTemplate x:DataType="vm:RecentEventViewModel">
+								<Panel Height="68"
+								       Background="Transparent"
+								       ToolTip.Tip="{Binding FullTime}">
+									<Border Width="2" Height="49"
+									        HorizontalAlignment="Left"
+									        VerticalAlignment="Top"
+									        Margin="37,19,0,0"
+									        Background="{StaticResource TimelineConnectorBrush}"/>
+									<Image Classes="ed-icon"
+									       Source="/Assets/UI/Icons/timeline-dot.png"
+									       Width="14" Height="14"
+									       Margin="31,14,0,0"/>
+
+									<Border Classes="ed-event-icon"
+									        HorizontalAlignment="Left"
+									        VerticalAlignment="Top"
+									        Margin="71,1,0,0">
+										<Image Width="28" Height="28"
+										       Source="{Binding IconPath, Converter={StaticResource AssetImageConverter}}"/>
+									</Border>
+
+									<TextBlock Classes="ed-text s16 bold"
+									           Text="{Binding Title}"
+									           Margin="138,3,110,0"/>
+									<TextBlock Classes="ed-text s14 muted"
+									           Text="{Binding Message}"
+									           Margin="138,25,28,0"/>
+									<TextBlock Classes="ed-text s14 muted"
+									           Text="{Binding Ago}"
+									           HorizontalAlignment="Right"
+									           Margin="0,5,28,0"/>
+
+									<Border Classes="ed-divider" Margin="70,55,21,0"/>
+								</Panel>
 							</DataTemplate>
 						</ItemsControl.ItemTemplate>
 					</ItemsControl>
-				</ScrollViewer>
+				</Grid>
+			</Border>
+		</Grid>
+
+		<!-- Quick actions -->
+		<Border Grid.Row="3" Classes="ed-card actions">
+			<Grid ColumnDefinitions="Auto,*">
+				<Image Classes="ed-icon"
+				       Source="/Assets/UI/Icons/card-actions.png"
+				       Width="37" Height="41"
+				       Margin="30,23,0,0"/>
+				<TextBlock Classes="ed-heading large"
+				           Text="QUICK ACTIONS"
+				           Margin="80,33,0,0"/>
+
+				<!-- 224 / 253 / 220 / 197 wide at the design size, shrinking together on narrow windows -->
+				<Grid Grid.Column="1"
+				      ColumnDefinitions="224*,253*,220*,197*"
+				      ColumnSpacing="25"
+				      MaxWidth="969"
+				      HorizontalAlignment="Right"
+				      VerticalAlignment="Top"
+				      Margin="40,20,25,0">
+
+					<Button Grid.Column="0"
+					        Classes="ed-button primary tall"
+					        HorizontalAlignment="Stretch"
+					        ToolTip.Tip="Choose a journal folder and load it"
+					        Command="{Binding Session.ChooseJournalFolderCommand}">
+						<StackPanel Orientation="Horizontal" Spacing="12">
+							<Image Source="/Assets/UI/Icons/button-journal.png" Width="24" Height="24"/>
+							<TextBlock Text="Load Journal" VerticalAlignment="Center"/>
+						</StackPanel>
+					</Button>
+
+					<Button Grid.Column="1"
+					        Classes="ed-button tall"
+					        HorizontalAlignment="Stretch"
+					        Command="{Binding Session.ToggleAutoWatchCommand}">
+						<StackPanel Orientation="Horizontal" Spacing="12">
+							<Panel Width="24" Height="24">
+								<Image Source="/Assets/UI/Icons/button-play.png"
+								       IsVisible="{Binding !Session.IsAutoWatchEnabled}"/>
+								<Image Source="/Assets/UI/Icons/button-pause.png"
+								       IsVisible="{Binding Session.IsAutoWatchEnabled}"/>
+							</Panel>
+							<TextBlock Text="{Binding Session.AutoWatchActionText}" VerticalAlignment="Center"/>
+						</StackPanel>
+					</Button>
+
+					<Button Grid.Column="2"
+					        Classes="ed-button tall"
+					        HorizontalAlignment="Stretch"
+					        ToolTip.Tip="Import bio-samples from a journal folder"
+					        Command="{Binding Session.ImportCommand}">
+						<StackPanel Orientation="Horizontal" Spacing="12">
+							<Image Source="/Assets/UI/Icons/button-import.png" Width="24" Height="24"/>
+							<TextBlock Text="Import Samples" VerticalAlignment="Center"/>
+						</StackPanel>
+					</Button>
+
+					<Button Grid.Column="3"
+					        Classes="ed-button tall"
+					        HorizontalAlignment="Stretch"
+					        ToolTip.Tip="Read the latest journal files again"
+					        Command="{Binding Session.RefreshJournalCommand}">
+						<StackPanel Orientation="Horizontal" Spacing="12">
+							<Image Source="/Assets/UI/Icons/button-refresh.png" Width="24" Height="24"/>
+							<TextBlock Text="Refresh" VerticalAlignment="Center"/>
+						</StackPanel>
+					</Button>
+				</Grid>
 			</Grid>
 		</Border>
-
-		<!-- Recent Events -->
-		<Border Grid.Row="2"
-				Grid.Column="0"
-				Grid.ColumnSpan="2"
-				Classes="dashboard-card">
-			<Grid RowDefinitions="Auto,*"
-				  RowSpacing="8">
-
-				<TextBlock Text="RECENT EVENTS"
-						   Classes="dashboard-card-header"/>
-
-				<TextBlock Grid.Row="1"
-						   Text="No events yet. Load a journal or enable auto watch."
-						   Classes="dashboard-label"
-						   IsVisible="{Binding !HasRecentEvents}"/>
-
-				<ItemsControl Grid.Row="1"
-							  ItemsSource="{Binding RecentEvents}"
-							  IsVisible="{Binding HasRecentEvents}">
-					<ItemsControl.ItemTemplate>
-						<DataTemplate x:DataType="vm:RecentEventViewModel">
-							<Grid ColumnDefinitions="80,*"
-								  Margin="0,3"
-								  ToolTip.Tip="{Binding FullTime}">
-								<TextBlock Grid.Column="0"
-										   Text="{Binding Time}"
-										   Classes="dashboard-label"/>
-								<TextBlock Grid.Column="1"
-										   Text="{Binding Message}"
-										   Classes="dashboard-value"
-										   TextTrimming="CharacterEllipsis"/>
-							</Grid>
-						</DataTemplate>
-					</ItemsControl.ItemTemplate>
-				</ItemsControl>
-			</Grid>
-		</Border>
-
 	</Grid>
 </UserControl>

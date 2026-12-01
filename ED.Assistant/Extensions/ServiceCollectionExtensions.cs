@@ -48,6 +48,7 @@ internal static class ServiceCollectionExtensions
 		public IServiceCollection RegisterViewModels()
 		{
 			services.AddSingleton<MainWindowViewModel>()
+				.AddSingleton<JournalSessionViewModel>()
 				.AddSingleton<ConfirmDialogViewModel>()
 				.AddSingleton<SettingsViewModel>()
 				.AddSingleton<PluginsSettingsViewModel>()

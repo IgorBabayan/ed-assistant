@@ -30,9 +30,6 @@ public partial class SettingsViewModel : BaseViewModel
 	public partial decimal? ReadLogsForDays { get; set; } = AppSettings.DefaultReadLogsForDays;
 
 	[ObservableProperty]
-	public partial DockPosition DockPosition { get; set; }
-	
-	[ObservableProperty]
 	public partial bool AutoUpdate { get; set; }
 
 	/// <summary>Bound to the tabs; the plugin catalog is fetched the first time Plugins is shown.</summary>
@@ -44,8 +41,6 @@ public partial class SettingsViewModel : BaseViewModel
 	public string VersionInfo => _updateService.IsSupported
 		? $"Current version: v{_updateService.CurrentVersion}"
 		: "Auto-update is only available in release builds";
-
-	public IReadOnlyList<DockPosition> DockPositions { get; } = Enum.GetValues<DockPosition>();
 
 	public PluginsSettingsViewModel Plugins { get; }
 
@@ -72,7 +67,6 @@ public partial class SettingsViewModel : BaseViewModel
 		EnableAutoWatch = settings.IsAutoWatchEnable;
 		HideExcludedSignals = settings.HideExcludedSignals;
 		ReadLogsForDays = settings.ReadLogsForDays;
-		DockPosition = settings.DockPosition;
 		AutoUpdate = settings.AutoUpdate;
 
 		Plugins.Load(settings);
@@ -101,7 +95,6 @@ public partial class SettingsViewModel : BaseViewModel
 			ReadLogsForDays = ReadLogsForDays is { } days
 				? (int)Math.Clamp(days, 0, int.MaxValue)
 				: AppSettings.DefaultReadLogsForDays,
-			DockPosition = DockPosition,
 			AutoUpdate = AutoUpdate,
 			Addons = Plugins.BuildStates(),
 			Voice = Voice.Build()

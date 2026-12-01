@@ -16,10 +16,6 @@ public class AppSettings
 	[JsonPropertyName(nameof(ReadLogsForDays))]
 	public int ReadLogsForDays { get; set; } = DefaultReadLogsForDays;
 	
-	[JsonPropertyName("DockPosition")]
-	[JsonConverter(typeof(JsonStringEnumConverter<DockPosition>))]
-	public DockPosition DockPosition { get; set; } = DockPosition.Bottom;
-	
 	[JsonPropertyName(nameof(Addons))]
 	public Dictionary<string, bool> Addons { get; set; } = new();
 	

@@ -4,15 +4,17 @@
 		xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 		xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Shell"
-		xmlns:conv="using:ED.Assistant.Presentation.Converters"
 		xmlns:notifVm="clr-namespace:ED.Assistant.Presentation.ViewModels.Notifications"
-		mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+		mc:Ignorable="d" d:DesignWidth="1648" d:DesignHeight="928"
 		x:Class="ED.Assistant.Presentation.Views.Shell.MainWindow"
 		x:DataType="vm:MainWindowViewModel"
 		Icon="/Assets/logo.ico"
 		Title="ED Assistant"
+		Width="1648" Height="928"
+		MinWidth="1280" MinHeight="760"
+		Background="{StaticResource BackgroundBrush}"
 		ExtendClientAreaToDecorationsHint="True"
-		ExtendClientAreaTitleBarHeightHint="36"
+		ExtendClientAreaTitleBarHeightHint="62"
 		WindowDecorationsTheme="{DynamicResource MainWindowDecorations}"
 		WindowStartupLocation="CenterScreen">
 	<Window.Resources>
@@ -31,124 +33,210 @@
 		</ControlTheme>
 	</Window.Resources>
 
-	<Border Background="{StaticResource BackgroundBrush}">
-		<Grid RowDefinitions="36,*,36">
+	<!-- Layout and sizes of the ED Assistant design (1648 x 928): header 73, sidebar 207, status bar 52 -->
+	<Grid RowDefinitions="73,1,*,52">
 
-			<!-- Custom title bar: the whole bar is a native drag / double-click / snap region,
-			     minimize / maximize / close are the OS caption buttons drawn on top of it.
-			     The margin keeps our content clear of them: right on Windows, left on macOS;
-			     on Linux the window manager draws its own title bar above this row. -->
-			<Border Grid.Row="0"
-					Background="Transparent"
-					WindowDecorationProperties.ElementRole="TitleBar">
-				<Grid ColumnDefinitions="Auto,*,Auto"
-				      Margin="{OnPlatform '0,0,140,0', macOS='72,0,0,0', Linux='0'}">
+		<!-- Header: the whole bar is a native drag / double-click / snap region, minimize / maximize /
+		     close are the OS caption buttons drawn on top of it. The margin keeps our content clear of
+		     them: right on Windows, left on macOS; on Linux the window manager draws its own title bar. -->
+		<Border Grid.Row="0"
+		        Background="{StaticResource HeaderBackgroundBrush}"
+		        WindowDecorationProperties.ElementRole="TitleBar">
+			<Grid ColumnDefinitions="267,1,256,1,202,1,*,Auto,Auto"
+			      Margin="{OnPlatform '0,0,140,0', macOS='72,0,16,0', Linux='0,0,16,0'}">
 
-					<TextBlock Grid.Column="0"
-							   Classes="primary"
-							   Text="ED Assistant"
-							   Margin="{StaticResource MarginLeft15}"
-							   FontWeight="Bold"
-							   HorizontalAlignment="Center"
-							   VerticalAlignment="Center" />
+				<!-- Station artwork sits behind the system block, right before the toolbar -->
+				<Image Grid.Column="6"
+				       Classes="ed-art"
+				       Source="/Assets/UI/Art/header-station.png"
+				       Width="350" Height="72"
+				       HorizontalAlignment="Right"
+				       VerticalAlignment="Top"
+				       Margin="0,0,9,0"/>
 
-					<StackPanel Grid.Column="1"
-								Orientation="Horizontal"
-								VerticalAlignment="Center"
-								HorizontalAlignment="Center"
-								Spacing="{DynamicResource Spacing5}">
-						<TextBlock Text="{Binding Cmdr}" />
-						<TextBlock Text="/" />
-						<TextBlock Text="{Binding Ship}" />
-						<TextBlock Text="/" />
-						<TextBlock Text="{Binding Status}" />
-					</StackPanel>
+				<!-- App title -->
+				<Image Grid.Column="0"
+				       Classes="ed-icon"
+				       Source="/Assets/UI/Art/logo.png"
+				       Width="55" Height="51"
+				       Margin="18,13,0,0"/>
+				<TextBlock Grid.Column="0"
+				           Classes="ed-text s24 bold"
+				           Text="ED Assistant"
+				           Margin="84,12,0,0"/>
+				<TextBlock Grid.Column="0"
+				           Classes="ed-text s12 muted"
+				           Text="Elite Dangerous Companion"
+				           Margin="84,42,0,0"/>
 
-					<!-- Role "User": clicks reach the buttons instead of starting a window drag -->
-					<StackPanel Grid.Column="2"
-								Orientation="Horizontal"
-								VerticalAlignment="Center"
-								WindowDecorationProperties.ElementRole="User">
-						<Button Classes="window-button"
-						        ToolTip.Tip="Create desktop file"
-						        IsVisible="{Binding IsLinux}"
-						        Command="{Binding CreateDesktopCommand}">
-							<materialIcons:MaterialIcon Kind="Computer"/>
-						</Button>
-						
-						<Button Classes="window-button"
-						        ToolTip.Tip="Load data"
-						        Command="{Binding LoadCommand}">
-							<materialIcons:MaterialIcon Kind="Reload"/>
-						</Button>
-						
-						<Button Classes="window-button"
-						        ToolTip.Tip="Import bio-samples"
-						        Command="{Binding ImportCommand}">
-							<Panel>
-								<materialIcons:MaterialIcon Kind="DatabaseImport"
-								                            IsVisible="{Binding !ImportCommand.IsRunning}"/>
-								<materialIcons:MaterialIcon Kind="ProgressClock"
-								                            IsVisible="{Binding ImportCommand.IsRunning}"/>
-							</Panel>
-						</Button>
+				<Border Grid.Column="1" Classes="ed-divider vertical" Margin="0,14,0,0"/>
 
-						<Button Classes="window-button"
-						        ToolTip.Tip="Settings"
-								Command="{Binding SettingsCommand}"
-								Margin="{StaticResource MarginRight15}">
-							<materialIcons:MaterialIcon Kind="Settings"/>
-						</Button>
-					</StackPanel>
-				</Grid>
-			</Border>
+				<!-- Commander -->
+				<Image Grid.Column="2"
+				       Classes="ed-icon"
+				       Source="/Assets/UI/Icons/header-commander.png"
+				       Width="40" Height="40"
+				       Margin="32,18,0,0"/>
+				<TextBlock Grid.Column="2"
+				           Classes="ed-text s20 bold"
+				           Text="{Binding Summary.CommanderName, StringFormat='CMDR {0}'}"
+				           Margin="84,23,8,0"/>
 
-			<!-- Content -->
-			<DockPanel Grid.Row="1" LastChildFill="True">
+				<Border Grid.Column="3" Classes="ed-divider vertical" Margin="0,14,0,0"/>
 
-				<!-- Dock -->
-				<Panel Classes="dock"
-				       Classes.bottom="{Binding IsDockBottom}"
-				       Classes.left="{Binding IsDockLeft}"
-				       Classes.right="{Binding IsDockRight}">
+				<!-- Ship -->
+				<Image Grid.Column="4"
+				       Classes="ed-icon"
+				       Source="/Assets/UI/Icons/header-ship.png"
+				       Width="42" Height="36"
+				       Margin="30,19,0,0"/>
+				<TextBlock Grid.Column="4"
+				           Classes="ed-text s17 bold"
+				           Text="{Binding Summary.Ship}"
+				           Margin="90,16,8,0"/>
+				<TextBlock Grid.Column="4"
+				           Classes="ed-text s14 muted"
+				           Text="{Binding Summary.ShipName}"
+				           Margin="90,40,8,0"/>
 
-					<Border Classes="dock-background"/>
+				<Border Grid.Column="5" Classes="ed-divider vertical" Margin="0,14,0,0"/>
 
-					<ItemsControl Classes="dock-items" ItemsSource="{Binding DockItems}">
-						<ItemsControl.ItemsPanel>
-							<ItemsPanelTemplate>
-								<StackPanel x:DataType="vm:MainWindowViewModel"
-								            Spacing="6"
-								            Orientation="{Binding DockPosition, Converter={x:Static conv:DockPositionConverters.ToOrientation}}"/>
-							</ItemsPanelTemplate>
-						</ItemsControl.ItemsPanel>
+				<!-- Current system -->
+				<Image Grid.Column="6"
+				       Classes="ed-icon"
+				       Source="/Assets/UI/Icons/header-system.png"
+				       Width="31" Height="32"
+				       Margin="32,19,0,0"/>
+				<TextBlock Grid.Column="6"
+				           Classes="ed-text s17 bold"
+				           Text="{Binding Summary.SystemName}"
+				           Margin="81,16,8,0"/>
+				<TextBlock Grid.Column="6"
+				           Classes="ed-text s14 muted"
+				           Text="{Binding Summary.PopulationLine}"
+				           Margin="81,40,8,0"/>
 
-						<ItemsControl.DataTemplates>
-							<DataTemplate DataType="vm:DockItemViewModel">
-								<Panel>
-									<Button Classes="dock-button"
+				<!-- Role "User": clicks reach the buttons instead of starting a window drag -->
+				<StackPanel Grid.Column="7"
+				            Orientation="Horizontal"
+				            VerticalAlignment="Top"
+				            Margin="0,13,0,0"
+				            Spacing="2"
+				            WindowDecorationProperties.ElementRole="User">
+					<Button Classes="ed-toolbar-button"
+					        ToolTip.Tip="Create desktop file"
+					        IsVisible="{Binding IsLinux}"
+					        Command="{Binding CreateDesktopCommand}">
+						<Image Source="/Assets/UI/Icons/toolbar-desktop.png" Width="30" Height="30"/>
+					</Button>
+
+					<Button Classes="ed-toolbar-button"
+					        ToolTip.Tip="Import bio-samples"
+					        Command="{Binding ImportCommand}">
+						<Panel>
+							<Image Source="/Assets/UI/Icons/toolbar-import.png"
+							       Width="30" Height="30"
+							       IsVisible="{Binding !ImportCommand.IsRunning}"/>
+							<materialIcons:MaterialIcon Kind="ProgressClock"
+							                            Width="22" Height="22"
+							                            Foreground="{StaticResource PrimaryTextBrush}"
+							                            IsVisible="{Binding ImportCommand.IsRunning}"/>
+						</Panel>
+					</Button>
+
+					<Button Classes="ed-toolbar-button"
+					        ToolTip.Tip="Reload journal"
+					        Command="{Binding LoadCommand}">
+						<Image Source="/Assets/UI/Icons/toolbar-refresh.png" Width="30" Height="30"/>
+					</Button>
+
+					<Button Classes="ed-toolbar-button"
+					        ToolTip.Tip="Settings"
+					        Command="{Binding SettingsCommand}">
+						<Image Source="/Assets/UI/Icons/toolbar-settings.png" Width="30" Height="30"/>
+					</Button>
+				</StackPanel>
+
+				<!-- Separates our toolbar from the OS caption buttons, which only Windows draws in the bar -->
+				<Border Grid.Column="8"
+				        Classes="ed-divider vertical"
+				        Margin="12,14,0,0"
+				        IsVisible="{OnPlatform False, Windows=True}"/>
+			</Grid>
+		</Border>
+
+		<Border Grid.Row="1" Background="{StaticResource DividerBrush}"/>
+
+		<Grid Grid.Row="2" ColumnDefinitions="207,1,*">
+
+			<!-- Navigation sidebar -->
+			<Panel Grid.Column="0" Background="{StaticResource SidebarBackgroundBrush}">
+				<Image Classes="ed-art"
+				       Source="/Assets/UI/Art/sidebar-planet.png"
+				       Width="207" Height="296"
+				       HorizontalAlignment="Left"
+				       VerticalAlignment="Bottom"/>
+
+				<ScrollViewer VerticalScrollBarVisibility="Auto"
+				              HorizontalScrollBarVisibility="Disabled">
+					<StackPanel Margin="10,25,9,16">
+						<ItemsControl ItemsSource="{Binding NavigationItems}">
+							<ItemsControl.ItemsPanel>
+								<ItemsPanelTemplate>
+									<StackPanel Spacing="8"/>
+								</ItemsPanelTemplate>
+							</ItemsControl.ItemsPanel>
+
+							<ItemsControl.ItemTemplate>
+								<DataTemplate x:DataType="vm:NavigationItemViewModel">
+									<Button Classes="ed-nav"
 									        Classes.active="{Binding IsActive}"
-									        Command="{Binding Command}"
-									        ToolTip.Tip="{Binding Title}">
-										<materialIcons:MaterialIcon Kind="{Binding Icon}"/>
+									        Command="{Binding Command}">
+										<Grid ColumnDefinitions="30,*" ColumnSpacing="20">
+											<Image Grid.Column="0"
+											       Width="30" Height="32"
+											       Source="{Binding IconPath, Converter={StaticResource AssetImageConverter}}"
+											       IsVisible="{Binding HasIconPath}"/>
+											<materialIcons:MaterialIcon Grid.Column="0"
+											                            Kind="{Binding MaterialIcon}"
+											                            Width="26" Height="26"
+											                            Foreground="{StaticResource PrimaryTextBrush}"
+											                            IsVisible="{Binding !HasIconPath}"/>
+											<TextBlock Grid.Column="1"
+											           Classes="ed-nav-title"
+											           Text="{Binding Title}"/>
+										</Grid>
 									</Button>
-									<Ellipse Classes="dock-indicator" IsVisible="{Binding IsActive}"/>
-								</Panel>
-							</DataTemplate>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
 
-							<DataTemplate DataType="vm:DockSeparatorViewModel">
-								<Border Classes="dock-separator"/>
-							</DataTemplate>
-						</ItemsControl.DataTemplates>
-					</ItemsControl>
-				</Panel>
+						<Border Classes="ed-divider" Margin="7,13,7,13"/>
 
-				<ContentControl Padding="{DynamicResource Margin15}"
-				                Content="{Binding NavigationStore.CurrentViewModel}"/>
-			</DockPanel>
+						<Button Classes="ed-nav"
+						        Command="{Binding SettingsCommand}">
+							<Grid ColumnDefinitions="30,*" ColumnSpacing="20">
+								<Image Grid.Column="0"
+								       Width="30" Height="32"
+								       Source="/Assets/UI/Icons/nav-settings.png"/>
+								<TextBlock Grid.Column="1"
+								           Classes="ed-nav-title"
+								           Text="Settings"/>
+							</Grid>
+						</Button>
+					</StackPanel>
+				</ScrollViewer>
+			</Panel>
+
+			<Border Grid.Column="1" Background="{StaticResource DividerBrush}"/>
+
+			<!-- Page -->
+			<ContentControl Grid.Column="2"
+			                Padding="{StaticResource ShellContentPadding}"
+			                Content="{Binding NavigationStore.CurrentViewModel}"/>
 
 			<!-- Notifications -->
-			<ItemsControl Grid.Row="1"
+			<ItemsControl Grid.Column="2"
 			              ItemsSource="{Binding Notifications.Toasts}"
 			              HorizontalAlignment="Right"
 			              VerticalAlignment="Bottom"
@@ -177,7 +265,7 @@
 									<TextBlock Text="{Binding Message}"
 									           FontSize="12"
 									           TextWrapping="Wrap"
-									           Foreground="#7D8DA6"/>
+									           Foreground="{StaticResource SecondaryTextBrush}"/>
 								</StackPanel>
 
 								<Button Grid.Column="2"
@@ -191,36 +279,96 @@
 					</DataTemplate>
 				</ItemsControl.ItemTemplate>
 			</ItemsControl>
-			
-			<!-- Status bar -->
-			<Border Grid.Row="2">
-				<Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{DynamicResource Spacing15}">
-
-					<StackPanel Grid.Column="0"
-								Orientation="Horizontal"
-								VerticalAlignment="Center"
-								HorizontalAlignment="Left"
-								Margin="{StaticResource MarginLeft15}"
-								Spacing="{StaticResource Spacing5}">
-						<Ellipse Width="10"
-								 Height="10"
-								 Fill="{Binding IsAutoWatchEnabled, Converter={StaticResource AutoWatchForegroundConverter}}"/>
-
-						<TextBlock Text="{Binding WatchStatus}"/>
-					</StackPanel>
-
-					<TextBlock Grid.Column="1"
-							   HorizontalAlignment="Center"
-							   VerticalAlignment="Center"
-							   Text="{Binding LogFile}" />
-
-					<TextBlock Grid.Column="2"
-							   HorizontalAlignment="Center"
-							   VerticalAlignment="Center"
-							   Text="{Binding LastEvent}"
-							   Margin="{StaticResource MarginRight15}" />
-				</Grid>
-			</Border>
 		</Grid>
-	</Border>
+
+		<!-- Status bar -->
+		<Border Grid.Row="3"
+		        Background="{StaticResource StatusBarBackgroundBrush}"
+		        BorderBrush="{StaticResource DividerBrush}"
+		        BorderThickness="0,1,0,0">
+			<Grid ColumnDefinitions="*,Auto,Auto,Auto">
+
+				<StackPanel Grid.Column="0"
+				            Orientation="Horizontal"
+				            VerticalAlignment="Top"
+				            Height="24"
+				            Margin="31,12,0,0">
+
+					<!-- Auto watch -->
+					<Ellipse Width="10" Height="10"
+					         VerticalAlignment="Center"
+					         Fill="{Binding Session.IsAutoWatchEnabled, Converter={StaticResource AutoWatchForegroundConverter}}"/>
+					<TextBlock Classes="ed-text s14"
+					           VerticalAlignment="Center"
+					           Margin="18,0,0,0"
+					           Text="{Binding Session.WatchStatus}"/>
+					<Image Width="20" Height="20"
+					       VerticalAlignment="Center"
+					       Margin="10,0,0,0"
+					       Source="/Assets/UI/Icons/status-info.png"
+					       ToolTip.Tip="Auto watch reads new journal lines while you play. Turn it on in Quick Actions or Settings."/>
+
+					<Border Classes="ed-divider vertical" Height="20" VerticalAlignment="Center" Margin="36,0,28,0"/>
+
+					<!-- Journal folder -->
+					<Panel Width="24" Height="24" VerticalAlignment="Center">
+						<Image Source="/Assets/UI/Icons/status-warning.png"
+						       IsVisible="{Binding Session.IsJournalFolderMissing}"/>
+						<Image Source="/Assets/UI/Icons/button-folder.png"
+						       IsVisible="{Binding Session.IsJournalFolderConfigured}"/>
+					</Panel>
+					<TextBlock Classes="ed-text s14"
+					           VerticalAlignment="Center"
+					           Margin="11,0,0,0"
+					           Text="{Binding Session.JournalFolderStatus}"/>
+					<Image Width="20" Height="20"
+					       VerticalAlignment="Center"
+					       Margin="10,0,0,0"
+					       Source="/Assets/UI/Icons/status-info.png"
+					       ToolTip.Tip="{Binding Session.JournalFolder}"/>
+
+					<Border Classes="ed-divider vertical" Height="20" VerticalAlignment="Center" Margin="36,0,28,0"/>
+
+					<!-- Journal file -->
+					<Panel Width="19" Height="19" VerticalAlignment="Center">
+						<Image Source="/Assets/UI/Icons/status-file.png"
+						       IsVisible="{Binding !IsLogFileLoaded}"/>
+						<Image Source="/Assets/UI/Icons/timeline-dot.png"
+						       Width="14" Height="14"
+						       IsVisible="{Binding IsLogFileLoaded}"/>
+					</Panel>
+					<TextBlock Classes="ed-text s14"
+					           VerticalAlignment="Center"
+					           Margin="11,0,0,0"
+					           MaxWidth="360"
+					           Text="{Binding LogFile}"/>
+					<Image Width="20" Height="20"
+					       VerticalAlignment="Center"
+					       Margin="10,0,0,0"
+					       Source="/Assets/UI/Icons/status-info.png"
+					       ToolTip.Tip="{Binding LastEvent}"/>
+				</StackPanel>
+
+				<!-- Import progress / failures -->
+				<TextBlock Grid.Column="1"
+				           Classes="ed-text s14 muted"
+				           Margin="0,16,24,0"
+				           MaxWidth="420"
+				           IsVisible="{Binding HasStatus}"
+				           Text="{Binding Status}"/>
+
+				<Image Grid.Column="2"
+				       Classes="ed-art"
+				       Source="/Assets/UI/Art/footer-accent.png"
+				       Width="132" Height="36"
+				       VerticalAlignment="Top"
+				       Margin="0,5,24,0"/>
+
+				<TextBlock Grid.Column="3"
+				           Classes="ed-text s14 muted"
+				           Margin="0,15,14,0"
+				           Text="{Binding VersionText}"/>
+			</Grid>
+		</Border>
+	</Grid>
 </Window>

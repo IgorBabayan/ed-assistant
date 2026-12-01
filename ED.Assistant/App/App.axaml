@@ -31,6 +31,7 @@
 			<converters:AutoWatchForegroundConverter x:Key="AutoWatchForegroundConverter"/>
 			<converters:OrganicSampleBrushConverter x:Key="OrganicSampleBrushConverter"/>
 			<converters:BiologyImageConverter x:Key="BiologyImageConverter" />
+			<converters:AssetImageConverter x:Key="AssetImageConverter" />
 		</ResourceDictionary>
 	</Application.Resources>
 
@@ -42,7 +43,7 @@
 		<StyleInclude Source="avares://ED.Assistant/Presentation/Styles/Border.axaml" />
 		<StyleInclude Source="avares://ED.Assistant/Presentation/Styles/TreeView.axaml" />
 		<StyleInclude Source="avares://ED.Assistant/Presentation/Styles/ComboBox.axaml" />
-		<StyleInclude Source="avares://ED.Assistant/Presentation/Styles/Dock.axaml"/>
+		<StyleInclude Source="avares://ED.Assistant/Presentation/Styles/Shell.axaml"/>
 		<StyleInclude Source="avares://ED.Assistant/Presentation/Styles/Toast.axaml"/>
 	</Application.Styles>
 

@@ -11,7 +11,7 @@
 	</Style>
 
 	<Style Selector="TextBlock.dashboard-card-header">
-		<Setter Property="Foreground" Value="#7EA7FF"/>
+		<Setter Property="Foreground" Value="{StaticResource HeadingTextBrush}"/>
 		<Setter Property="FontSize" Value="12"/>
 		<Setter Property="FontWeight" Value="SemiBold"/>
 	</Style>
@@ -29,13 +29,13 @@
 	</Style>
 
 	<Style Selector="TextBlock.dashboard-label">
-		<Setter Property="Foreground" Value="#7D8DA6"/>
+		<Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
 		<Setter Property="FontSize" Value="12"/>
 		<Setter Property="VerticalAlignment" Value="Center"/>
 	</Style>
 
 	<Style Selector="TextBlock.dashboard-value">
-		<Setter Property="Foreground" Value="#E6EDF3"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
 		<Setter Property="FontSize" Value="14"/>
 		<Setter Property="VerticalAlignment" Value="Center"/>
 	</Style>

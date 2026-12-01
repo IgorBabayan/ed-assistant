@@ -8,16 +8,16 @@
 
 	<!-- Add Styles Here -->
 	<Style Selector="Border.dashboard-card">
-		<Setter Property="Background" Value="#111927"/>
-		<Setter Property="BorderBrush" Value="#233044"/>
+		<Setter Property="Background" Value="{StaticResource CardBackgroundBrush}"/>
+		<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
 		<Setter Property="BorderThickness" Value="1"/>
 		<Setter Property="CornerRadius" Value="8"/>
 		<Setter Property="Padding" Value="16"/>
 	</Style>
 
 	<Style Selector="Border.signal-row">
-		<Setter Property="Background" Value="#0B0F14"/>
-		<Setter Property="BorderBrush" Value="#233044"/>
+		<Setter Property="Background" Value="{StaticResource EventIconBackgroundBrush}"/>
+		<Setter Property="BorderBrush" Value="{StaticResource EventIconBorderBrush}"/>
 		<Setter Property="BorderThickness" Value="1"/>
 		<Setter Property="CornerRadius" Value="6"/>
 		<Setter Property="Padding" Value="10"/>
