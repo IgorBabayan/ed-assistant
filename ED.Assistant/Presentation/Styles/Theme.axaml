@@ -86,6 +86,54 @@
 
 	<!-- Glyphs of the OS caption buttons over the dark custom title bar, whatever the system theme -->
 	<SolidColorBrush x:Key="CaptionButtonForeground" Color="{StaticResource PrimaryText}" />
+	<!-- Minimize / maximize hover and pressed fills: Fluent's own are brown (#1D170F) and light grey
+	     in the dark theme. Same cyan-tinted fills as the toolbar buttons. Close keeps its red. -->
+	<Color x:Key="CaptionButtonHover">#173C4F</Color>
+	<Color x:Key="CaptionButtonPressed">#064358</Color>
+	<SolidColorBrush x:Key="CaptionButtonBackground" Color="{StaticResource CaptionButtonHover}" />
+	<SolidColorBrush x:Key="CaptionButtonBorderBrush" Color="{StaticResource CaptionButtonPressed}" />
+
+	<!-- Accent of the Fluent controls (toggles, sliders, check boxes, progress): the design's cyan
+	     instead of the OS accent colour -->
+	<SolidColorBrush x:Key="ToggleSwitchFillOn" Color="{StaticResource PrimaryButtonBackground}" />
+	<SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="{StaticResource PrimaryButtonHoverBackground}" />
+	<SolidColorBrush x:Key="ToggleSwitchFillOnPressed" Color="{StaticResource PrimaryButtonBackground}" />
+	<SolidColorBrush x:Key="ToggleSwitchStrokeOn" Color="{StaticResource PrimaryButtonBackground}" />
+	<SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="{StaticResource PrimaryText}" />
+	<SolidColorBrush x:Key="SliderTrackValueFill" Color="{StaticResource PrimaryAccent}" />
+	<SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="{StaticResource PrimaryButtonHoverBackground}" />
+	<SolidColorBrush x:Key="SliderTrackValueFillPressed" Color="{StaticResource PrimaryAccent}" />
+	<SolidColorBrush x:Key="SliderThumbBackground" Color="{StaticResource PrimaryAccent}" />
+	<SolidColorBrush x:Key="SliderThumbBackgroundPointerOver" Color="{StaticResource PrimaryButtonHoverBackground}" />
+	<SolidColorBrush x:Key="SliderThumbBackgroundPressed" Color="{StaticResource PrimaryAccent}" />
+	<SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="{StaticResource PrimaryButtonBackground}" />
+	<SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="{StaticResource PrimaryButtonHoverBackground}" />
+	<SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="{StaticResource PrimaryButtonBackground}" />
+	<SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="{StaticResource PrimaryButtonHoverBackground}" />
+	<SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="{StaticResource PrimaryButtonText}" />
+
+	<!-- Inputs: search boxes, numeric fields -->
+	<Color x:Key="InputBackground">#0A1C29</Color>
+	<SolidColorBrush x:Key="InputBackgroundBrush" Color="{StaticResource InputBackground}" />
+	<SolidColorBrush x:Key="TextControlBackground" Color="{StaticResource InputBackground}" />
+	<SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="{StaticResource InputBackground}" />
+	<SolidColorBrush x:Key="TextControlBackgroundFocused" Color="{StaticResource InputBackground}" />
+	<SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="{StaticResource SecondaryText}" />
+	<!-- Light text on the dark inputs whatever the OS theme (Fluent's light theme would draw black) -->
+	<SolidColorBrush x:Key="TextControlForeground" Color="{StaticResource PrimaryText}" />
+	<SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="{StaticResource PrimaryText}" />
+	<SolidColorBrush x:Key="TextControlForegroundFocused" Color="{StaticResource PrimaryText}" />
+
+	<!-- Inventory pages: rows, meters, type and grade pills -->
+	<Color x:Key="RowBackground">#0B1D2A</Color>
+	<Color x:Key="RowHoverBackground">#0E2736</Color>
+	<Color x:Key="RowSelectedBackground">#0C3040</Color>
+	<Color x:Key="MeterTrack">#1B3445</Color>
+	<SolidColorBrush x:Key="RowBackgroundBrush" Color="{StaticResource RowBackground}" />
+	<SolidColorBrush x:Key="RowHoverBackgroundBrush" Color="{StaticResource RowHoverBackground}" />
+	<SolidColorBrush x:Key="RowSelectedBackgroundBrush" Color="{StaticResource RowSelectedBackground}" />
+	<SolidColorBrush x:Key="MeterTrackBrush" Color="{StaticResource MeterTrack}" />
+	<SolidColorBrush x:Key="FavoriteBrush" Color="#F5C542" />
 
 	<SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#3A4B66"/>
 	<SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#3A4B66"/>
@@ -94,11 +142,11 @@
 	<CornerRadius x:Key="ControlCornerRadius">6</CornerRadius>
 
 	<SolidColorBrush x:Key="TreeViewItemBackgroundPointerOver"
-					 Color="{StaticResource SecondaryAccent}" />
+					 Color="{StaticResource NavHoverBackground}" />
 
 	<SolidColorBrush x:Key="TreeViewItemBackgroundSelected"
-					 Color="{StaticResource PrimaryAccent}" />
+					 Color="{StaticResource NavSelectedBackground}" />
 
 	<SolidColorBrush x:Key="TreeViewItemBackgroundSelectedPointerOver"
-					 Color="{StaticResource PrimaryAccent}" />
+					 Color="{StaticResource NavSelectedBackground}" />
 </ResourceDictionary>

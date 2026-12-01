@@ -1,94 +1,264 @@
 <UserControl xmlns="https://github.com/avaloniaui"
 			 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 			 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-             xmlns:material="using:ED.Assistant.Presentation.ViewModels.Material"
 			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-			 mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+			 xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+			 xmlns:material="using:ED.Assistant.Presentation.ViewModels.Material"
+			 xmlns:inventory="using:ED.Assistant.Presentation.ViewModels.Inventory"
+			 mc:Ignorable="d" d:DesignWidth="1402" d:DesignHeight="780"
 			 x:Class="ED.Assistant.Presentation.Views.Material.MaterialView"
 			 x:DataType="material:MaterialViewModel">
+	<!-- Materials page of the design: header with search / type / sort, stat tiles,
+	     filter column and the materials table (virtualized rows of a fixed height) -->
 	<Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
 
-		<ItemsControl Grid.Row="0"
-					  ItemsSource="{Binding MaterialSummaries}">
-			<ItemsControl.ItemsPanel>
-				<ItemsPanelTemplate>
-					<UniformGrid Columns="4"
-								 ColumnSpacing="8"/>
-				</ItemsPanelTemplate>
-			</ItemsControl.ItemsPanel>
+		<!-- Header -->
+		<Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+			<Image Grid.Column="0"
+			       Source="/Assets/UI/Icons/nav-materials.png"
+			       Width="48" Height="50"
+			       VerticalAlignment="Center"/>
 
-			<ItemsControl.ItemTemplate>
-				<DataTemplate>
-					<Border Classes="dashboard-card">
-						<StackPanel Spacing="4">
-							<TextBlock Text="{Binding Title}"
-									   Classes="dashboard-label"/>
+			<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+				<TextBlock Classes="ed-page-title" Text="Materials"/>
+				<TextBlock Classes="ed-page-subtitle" Text="Collected engineering materials and their amounts."/>
+			</StackPanel>
 
-							<TextBlock Text="{Binding Value}"
-									   Classes="dashboard-value"/>
-						</StackPanel>
-					</Border>
-				</DataTemplate>
-			</ItemsControl.ItemTemplate>
-		</ItemsControl>
+			<StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+				<TextBox Classes="ed-search"
+				         Width="280"
+				         PlaceholderText="Search materials..."
+				         Text="{Binding SearchText}">
+					<TextBox.InnerLeftContent>
+						<materialIcons:MaterialIcon Kind="Magnify"
+						                            Width="20" Height="20"
+						                            Margin="10,0,4,0"
+						                            Foreground="{StaticResource SecondaryTextBrush}"/>
+					</TextBox.InnerLeftContent>
+				</TextBox>
 
-		<Border Grid.Row="1"
-				Classes="dashboard-card">
-			<Grid ColumnDefinitions="*,180,160" ColumnSpacing="12">
+				<TextBlock Classes="ed-label" Text="Type:" Margin="8,0,0,0"/>
+				<ComboBox Classes="ed-combo"
+				          ItemsSource="{Binding Categories}"
+				          SelectedItem="{Binding SelectedCategory}"/>
 
-				<TextBox PlaceholderText="Search material..."
-						 Text="{Binding SearchText}"/>
+				<TextBlock Classes="ed-label" Text="Sort:" Margin="8,0,0,0"/>
+				<ComboBox Classes="ed-combo"
+				          ItemsSource="{Binding SortOptions}"
+				          SelectedItem="{Binding SelectedSort}"/>
+			</StackPanel>
+		</Grid>
 
-				<ComboBox Grid.Column="1"
-						  ItemsSource="{Binding Categories}"
-						  SelectedItem="{Binding SelectedCategory}"/>
+		<!-- Stat tiles -->
+		<Grid Grid.Row="1" ColumnDefinitions="*,*,*,*,1.5*" ColumnSpacing="12">
+			<Border Grid.Column="0" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="CubeOutline" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Total"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding TotalCount, StringFormat='{}{0:N0}'}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
 
-				<ComboBox Grid.Column="2"
-						  ItemsSource="{Binding SortOptions}"
-						  SelectedItem="{Binding SelectedSort}"/>
-			</Grid>
-		</Border>
+			<Border Grid.Column="1" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="TriangleOutline" Width="36" Height="36" Foreground="#6BE3A0"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Raw"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding RawCount, StringFormat='{}{0:N0}'}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
 
-		<ScrollViewer Grid.Row="2">
-			<ItemsControl ItemsSource="{Binding FilteredMaterials}">
-				<ItemsControl.ItemsPanel>
-					<ItemsPanelTemplate>
-						<WrapPanel ItemWidth="260"/>
-					</ItemsPanelTemplate>
-				</ItemsControl.ItemsPanel>
+			<Border Grid.Column="2" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="CogOutline" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Manufactured"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding ManufacturedCount, StringFormat='{}{0:N0}'}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
 
-				<ItemsControl.ItemTemplate>
-					<DataTemplate>
-						<Border Classes="material-card">
-							<Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+			<Border Grid.Column="3" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="Chip" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Encoded"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding EncodedCount, StringFormat='{}{0:N0}'}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
 
-								<Grid ColumnDefinitions="*,Auto">
+			<Border Grid.Column="4" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Grid.RowSpan="3" Kind="DatabaseOutline" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<TextBlock Grid.Column="1" Classes="ed-text s14 muted" Text="Inventory Capacity"/>
+					<TextBlock Grid.Column="1" Grid.Row="1" Classes="ed-text s20 bold" Text="{Binding CapacityText}"/>
+					<TextBlock Grid.Column="2" Grid.Row="1" Classes="ed-text s14"
+					           VerticalAlignment="Bottom"
+					           Text="{Binding CapacityPercentText}"/>
+					<ProgressBar Grid.Column="1" Grid.ColumnSpan="2" Grid.Row="2"
+					             Classes="ed-meter"
+					             Margin="0,6,0,0"
+					             Value="{Binding CapacityPercent}"/>
+				</Grid>
+			</Border>
+		</Grid>
 
-									<TextBlock Text="{Binding Name}"
-											   Classes="dashboard-value"
-											   TextTrimming="CharacterEllipsis"
-											   TextWrapping="NoWrap"
-											   ClipToBounds="True"/>
+		<Grid Grid.Row="2" ColumnDefinitions="250,*" ColumnSpacing="16">
 
-									<Border Grid.Column="1"
-											Classes="material-category-pill">
-										<TextBlock Text="{Binding Category}"/>
+			<!-- Filter column -->
+			<Border Grid.Column="0" Classes="ed-panel" Padding="10,12">
+				<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+					<StackPanel Spacing="4">
+						<ItemsControl ItemsSource="{Binding CategoryFilters}">
+							<ItemsControl.ItemsPanel>
+								<ItemsPanelTemplate>
+									<StackPanel Spacing="4"/>
+								</ItemsPanelTemplate>
+							</ItemsControl.ItemsPanel>
+							<ItemsControl.ItemTemplate>
+								<DataTemplate x:DataType="inventory:InventoryCategoryViewModel">
+									<Button Classes="ed-filter"
+									        Classes.active="{Binding IsSelected}"
+									        Command="{Binding $parent[UserControl].((material:MaterialViewModel)DataContext).SelectCategoryCommand}"
+									        CommandParameter="{Binding Key}">
+										<Grid ColumnDefinitions="24,*,Auto" ColumnSpacing="12">
+											<materialIcons:MaterialIcon Kind="{Binding IconKind}" Width="20" Height="20"
+											                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+											<TextBlock Grid.Column="1" Classes="ed-text s15"
+											           VerticalAlignment="Center"
+											           Text="{Binding Title}"/>
+											<TextBlock Grid.Column="2" Classes="ed-text s14 muted"
+											           VerticalAlignment="Center"
+											           Text="{Binding Count, StringFormat='{}{0:N0}'}"/>
+										</Grid>
+									</Button>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+
+						<Border Classes="ed-divider" Margin="4,12"/>
+
+						<TextBlock Classes="ed-text s15 muted" Text="Grade (max)" Margin="6,0,0,4"/>
+
+						<ItemsControl ItemsSource="{Binding GradeFilters}">
+							<ItemsControl.ItemTemplate>
+								<DataTemplate x:DataType="inventory:InventoryFilterOptionViewModel">
+									<CheckBox Classes="ed-check" Margin="6,0" IsChecked="{Binding IsChecked}">
+										<Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+											<TextBlock Classes="ed-text s15" VerticalAlignment="Center" Text="{Binding Title}"/>
+											<TextBlock Grid.Column="1" Classes="ed-text s14 muted"
+											           VerticalAlignment="Center"
+											           Text="{Binding Count, StringFormat='{}{0:N0}'}"/>
+										</Grid>
+									</CheckBox>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+					</StackPanel>
+				</ScrollViewer>
+			</Border>
+
+			<!-- Materials table -->
+			<Border Grid.Column="1" Classes="ed-panel" Padding="12,8,12,12">
+				<Grid RowDefinitions="Auto,*" RowSpacing="6">
+					<Grid Grid.Row="0" ColumnDefinitions="2*,140,64,110,*,40" ColumnSpacing="10" Margin="13,0,7,0">
+						<Button Grid.Column="0" Classes="ed-column" Command="{Binding SortByCommand}" CommandParameter="Name">
+							<StackPanel Orientation="Horizontal" Spacing="6">
+								<TextBlock Classes="ed-column-title" Text="MATERIAL"/>
+								<materialIcons:MaterialIcon Kind="ArrowUp" Width="14" Height="14" IsVisible="{Binding IsSortedByName}"/>
+							</StackPanel>
+						</Button>
+						<Button Grid.Column="1" Classes="ed-column" Command="{Binding SortByCommand}" CommandParameter="Type">
+							<StackPanel Orientation="Horizontal" Spacing="6">
+								<TextBlock Classes="ed-column-title" Text="TYPE"/>
+								<materialIcons:MaterialIcon Kind="ArrowUp" Width="14" Height="14" IsVisible="{Binding IsSortedByType}"/>
+							</StackPanel>
+						</Button>
+						<Button Grid.Column="2" Classes="ed-column" Command="{Binding SortByCommand}" CommandParameter="Grade">
+							<StackPanel Orientation="Horizontal" Spacing="6">
+								<TextBlock Classes="ed-column-title" Text="GRADE"/>
+								<materialIcons:MaterialIcon Kind="ArrowDown" Width="14" Height="14" IsVisible="{Binding IsSortedByGrade}"/>
+							</StackPanel>
+						</Button>
+						<Button Grid.Column="3" Classes="ed-column" Command="{Binding SortByCommand}" CommandParameter="Amount">
+							<StackPanel Orientation="Horizontal" Spacing="6">
+								<TextBlock Classes="ed-column-title" Text="AMOUNT"/>
+								<materialIcons:MaterialIcon Kind="ArrowDown" Width="14" Height="14" IsVisible="{Binding IsSortedByAmount}"/>
+							</StackPanel>
+						</Button>
+						<TextBlock Grid.Column="4" Classes="ed-column-title" Text="CAPACITY"/>
+					</Grid>
+
+					<ListBox Grid.Row="1"
+					         Classes="ed-table"
+					         ItemsSource="{Binding FilteredMaterials}"
+					         SelectedItem="{Binding SelectedMaterial}">
+						<ListBox.ItemTemplate>
+							<DataTemplate x:DataType="inventory:InventoryItemViewModel">
+								<Grid ColumnDefinitions="2*,140,64,110,*,40" ColumnSpacing="10" Margin="12,0,6,0">
+									<Grid Grid.Column="0" ColumnDefinitions="Auto,*" ColumnSpacing="14">
+										<Border Classes="ed-thumb" Tag="{Binding Category}">
+											<materialIcons:MaterialIcon Kind="{Binding IconKind}" Width="24" Height="24"/>
+										</Border>
+										<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+											<TextBlock Classes="ed-text s16 bold" Text="{Binding Name}"/>
+											<TextBlock Classes="ed-text s13 muted" Text="{Binding Description}"/>
+										</StackPanel>
+									</Grid>
+
+									<Border Grid.Column="1" Classes="ed-pill" Tag="{Binding Category}">
+										<StackPanel Orientation="Horizontal" Spacing="6">
+											<materialIcons:MaterialIcon Kind="{Binding IconKind}" Width="14" Height="14"/>
+											<TextBlock Text="{Binding TypeText}"/>
+										</StackPanel>
 									</Border>
+
+									<Border Grid.Column="2" Classes="ed-grade" Tag="{Binding GradeText}">
+										<TextBlock Text="{Binding GradeText}"/>
+									</Border>
+
+									<TextBlock Grid.Column="3" Classes="ed-text s15 bold"
+									           VerticalAlignment="Center"
+									           Text="{Binding StockText}"/>
+
+									<Grid Grid.Column="4" ColumnDefinitions="*,48" ColumnSpacing="10">
+										<ProgressBar Classes="ed-meter" Value="{Binding Percent}"/>
+										<TextBlock Grid.Column="1" Classes="ed-text s14"
+										           HorizontalAlignment="Right"
+										           VerticalAlignment="Center"
+										           Text="{Binding PercentText}"/>
+									</Grid>
+
+									<ToggleButton Grid.Column="5"
+									              Classes="ed-star"
+									              ToolTip.Tip="Favourite"
+									              IsChecked="{Binding IsFavorite}">
+										<Panel>
+											<materialIcons:MaterialIcon Kind="StarOutline" Width="22" Height="22" IsVisible="{Binding !IsFavorite}"/>
+											<materialIcons:MaterialIcon Kind="Star" Width="22" Height="22" IsVisible="{Binding IsFavorite}"/>
+										</Panel>
+									</ToggleButton>
 								</Grid>
+							</DataTemplate>
+						</ListBox.ItemTemplate>
+					</ListBox>
 
-								<TextBlock Grid.Row="1"
-										   Text="{Binding StockText}"
-										   Classes="dashboard-label"/>
-
-								<ProgressBar Grid.Row="2"
-											 Minimum="0"
-											 Maximum="{Binding MaxCapacity}"
-											 Value="{Binding Count}"/>
-							</Grid>
-						</Border>
-					</DataTemplate>
-				</ItemsControl.ItemTemplate>
-			</ItemsControl>
-		</ScrollViewer>
+					<TextBlock Grid.Row="1"
+					           Classes="ed-text s15 muted"
+					           HorizontalAlignment="Center"
+					           VerticalAlignment="Center"
+					           IsVisible="{Binding HasNoResults}"
+					           Text="No materials to show. Log in to the game or change the filters."/>
+				</Grid>
+			</Border>
+		</Grid>
 	</Grid>
 </UserControl>

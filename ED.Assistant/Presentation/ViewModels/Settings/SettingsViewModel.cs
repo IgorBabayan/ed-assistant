@@ -32,9 +32,32 @@ public partial class SettingsViewModel : BaseViewModel
 	[ObservableProperty]
 	public partial bool AutoUpdate { get; set; }
 
-	/// <summary>Bound to the tabs; the plugin catalog is fetched the first time Plugins is shown.</summary>
+	/// <summary>Page shown (General, Voice, Plugins); the plugin catalog is fetched the first time Plugins is shown.</summary>
 	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(IsGeneralPage), nameof(IsVoicePage), nameof(IsPluginsPage),
+		nameof(PageTitle), nameof(PageSubtitle))]
 	public partial int SelectedTabIndex { get; set; }
+
+	public bool IsVoicePage => SelectedTabIndex == VoiceTab;
+
+	public bool IsPluginsPage => SelectedTabIndex == PluginsTab;
+
+	/// <summary>Any other index shows General, so a page is always visible.</summary>
+	public bool IsGeneralPage => !IsVoicePage && !IsPluginsPage;
+
+	public string PageTitle => SelectedTabIndex switch
+	{
+		VoiceTab => "Voice Settings",
+		PluginsTab => "Plugin Settings",
+		_ => "General Settings"
+	};
+
+	public string PageSubtitle => SelectedTabIndex switch
+	{
+		VoiceTab => "Choose how ED Assistant speaks its announcements.",
+		PluginsTab => "Install, update, enable and remove plugins.",
+		_ => "Configure journal access, automation, voice, and plugins."
+	};
 
 	public bool IsUpdateSupported => _updateService.IsSupported;
 
@@ -105,6 +128,15 @@ public partial class SettingsViewModel : BaseViewModel
 
 	[RelayCommand]
 	private void Cancel() => CloseRequested?.Invoke(false);
+
+	[RelayCommand]
+	private void ShowGeneral() => SelectedTabIndex = GeneralTab;
+
+	[RelayCommand]
+	private void ShowVoice() => SelectedTabIndex = VoiceTab;
+
+	[RelayCommand]
+	private void ShowPlugins() => SelectedTabIndex = PluginsTab;
 
 	[RelayCommand]
 	private async Task OpenFolder(Window? owner)

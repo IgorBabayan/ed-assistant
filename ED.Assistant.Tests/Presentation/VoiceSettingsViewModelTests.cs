@@ -42,6 +42,41 @@ public sealed class VoiceSettingsViewModelTests
     }
 
     [Fact]
+    public async Task Summary_ShowsTheStateEngineAndVolume()
+    {
+        using var vm = CreateViewModel();
+        vm.Load(new VoiceSettings { EngineId = "second", Volume = 60, Enabled = true });
+        await vm.VoicesLoading;
+
+        Assert.Equal("Announcements ON · Fake second · Vol 60", vm.Summary);
+
+        var changed = new List<string?>();
+        vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        vm.IsEnabled = false;
+        vm.Volume = 35;
+
+        Assert.Equal("Announcements OFF · Fake second · Vol 35", vm.Summary);
+        Assert.Equal(2, changed.Count(name => name == nameof(VoiceSettingsViewModel.Summary)));
+    }
+
+    [Fact]
+    public void Summary_WithoutEngines()
+    {
+        using var vm = new VoiceSettingsViewModel(new SpeechService([], () => new VoiceSettings()));
+
+        vm.Load(new VoiceSettings());
+
+        Assert.Equal("No text-to-speech engine installed", vm.Summary);
+    }
+
+    [Fact]
+    public void Options_ShowTheirNameInComboBoxes()
+    {
+        Assert.Equal("Freya", new SpeechVoiceOption("f1", "Freya").ToString());
+        Assert.Equal("Fake first", new SpeechEngineOption(_first).ToString());
+    }
+
+    [Fact]
     public async Task Load_SelectsTheSavedEngineAndVoice()
     {
         using var vm = CreateViewModel();

@@ -2,6 +2,7 @@
 using ED.Assistant.Application.Catalog;
 using ED.Assistant.Application.Dialog;
 using ED.Assistant.Application.Evaluation;
+using ED.Assistant.Application.Favorites;
 using ED.Assistant.Application.Linux;
 using ED.Assistant.Application.Navigation;
 using ED.Assistant.Application.Notifications;
@@ -67,6 +68,7 @@ internal static class ServiceCollectionExtensions
 		{
 			services.AddSingleton<IPathFinder, PathFinder>()
 				.AddSingleton<ISettingsStorage, SettingsStorage>()
+				.AddSingleton<IFavoritesStore, FavoritesStore>()
 				.AddSingleton<ILogStorage, LogStorage>()
 				.AddSingleton<IDialogService, DialogService>()
 				.AddSingleton<IFolderPickerService, FolderPickerService>()

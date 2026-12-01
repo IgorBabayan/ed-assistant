@@ -1,64 +1,110 @@
 ﻿using Avalonia.Threading;
+using ED.Assistant.Application.Favorites;
 using ED.Assistant.Presentation.Collections;
-using ED.Assistant.Presentation.ViewModels.Material;
+using ED.Assistant.Presentation.Helpers.Inventory;
+using ED.Assistant.Presentation.ViewModels.Inventory;
 
 namespace ED.Assistant.Presentation.ViewModels.ShipLocker;
 
 public partial class ShipLockerViewModel : LoadableViewModel
 {
+	internal const string FavoritePrefix = "ship-locker:";
+
+	private readonly IFavoritesStore _favorites;
+
 	// Replaced only when a new ShipLocker line arrives; skip rebuilds for every other line
 	private volatile ShipLockerEvent? _lastShipLocker;
 
-	private BulkObservableCollection<MaterialItemViewModel> Materials { get; } = [];
-	public BulkObservableCollection<MaterialItemViewModel> FilteredMaterials { get; } = [];
-	public BulkObservableCollection<MaterialSummaryViewModel> MaterialSummaries { get; } = [];
+	private InventoryItemViewModel[] _items = [];
+
+	public BulkObservableCollection<InventoryItemViewModel> FilteredItems { get; } = [];
+
+	/// <summary>Left column: "All Items", "Components", "Consumables", "Data", "Items".</summary>
+	public IReadOnlyList<InventoryCategoryViewModel> CategoryFilters { get; }
+
+	/// <summary>Left column: low / medium / high stock check boxes.</summary>
+	public IReadOnlyList<InventoryFilterOptionViewModel> StockFilters { get; }
 
 	public IReadOnlyList<string> Categories { get; } =
 	[
-		Options.Categories.All,
-		Options.Categories.Items,
-		Options.Categories.Components,
-		Options.Categories.Consumables,
-		Options.Categories.Data
+		InventoryCategories.All,
+		InventoryCategories.Components,
+		InventoryCategories.Consumables,
+		InventoryCategories.Data,
+		InventoryCategories.Items
 	];
 
 	public IReadOnlyList<string> SortOptions { get; } =
 	[
-		Options.Sort.Name,
-		Options.Sort.Category,
-		Options.Sort.Count
+		InventorySort.Name,
+		InventorySort.Type,
+		InventorySort.Amount,
+		InventorySort.Favorites
 	];
 
 	[ObservableProperty]
 	public partial string SearchText { get; set; } = string.Empty;
 
 	[ObservableProperty]
-	public partial string SelectedCategory { get; set; } = Options.Categories.All;
+	public partial string SelectedCategory { get; set; } = InventoryCategories.All;
 
 	[ObservableProperty]
-	public partial string SelectedSort { get; set; } = Options.Sort.Name;
+	[NotifyPropertyChangedFor(nameof(IsSortedByName), nameof(IsSortedByType), nameof(IsSortedByAmount))]
+	public partial string SelectedSort { get; set; } = InventorySort.Name;
 
-	private static class Options
-	{
-		internal static class Categories
-		{
-			internal const string All = "All";
-			internal const string Items = "Items";
-			internal const string Components = "Components";
-			internal const string Consumables = "Consumables";
-			internal const string Data = "Data";
-		}
+	[ObservableProperty]
+	public partial InventoryItemViewModel? SelectedItem { get; set; }
 
-		internal static class Sort
-		{
-			internal const string Name = "Name";
-			internal const string Category = "Category";
-			internal const string Count = "Count";
-		}
-	}
+	// Stat tiles
+	[ObservableProperty]
+	public partial int TotalCount { get; private set; }
+
+	[ObservableProperty]
+	public partial int ComponentsCount { get; private set; }
+
+	[ObservableProperty]
+	public partial int ConsumablesCount { get; private set; }
+
+	[ObservableProperty]
+	public partial int DataCount { get; private set; }
+
+	[ObservableProperty]
+	public partial int ItemsCount { get; private set; }
+
+	/// <summary>Number of different items below a quarter of their cap.</summary>
+	[ObservableProperty]
+	public partial int LowStockCount { get; private set; }
+
+	[ObservableProperty]
+	public partial bool HasNoResults { get; private set; } = true;
+
+	public bool IsSortedByName => SelectedSort == InventorySort.Name;
+	public bool IsSortedByType => SelectedSort == InventorySort.Type;
+	public bool IsSortedByAmount => SelectedSort == InventorySort.Amount;
 
 	public ShipLockerViewModel(IJournalLoaderService journalLoader, IJournalStateStore stateStore,
-		IMemoryCache memoryCache) : base(journalLoader, stateStore, memoryCache) { }
+		IMemoryCache memoryCache, IFavoritesStore favorites) : base(journalLoader, stateStore, memoryCache)
+	{
+		_favorites = favorites;
+
+		CategoryFilters =
+		[
+			CreateCategory(InventoryCategories.All, "All Items"),
+			CreateCategory(InventoryCategories.Components, "Components"),
+			CreateCategory(InventoryCategories.Consumables, "Consumables"),
+			CreateCategory(InventoryCategories.Data, "Data"),
+			CreateCategory(InventoryCategories.Items, "Goods")
+		];
+
+		StockFilters =
+		[
+			new InventoryFilterOptionViewModel(nameof(StockLevel.Low), "Low stock (< 25%)", ApplyFilters),
+			new InventoryFilterOptionViewModel(nameof(StockLevel.Medium), "Medium (25 – 75%)", ApplyFilters),
+			new InventoryFilterOptionViewModel(nameof(StockLevel.High), "High (> 75%)", ApplyFilters)
+		];
+
+		UpdateCategorySelection();
+	}
 
 	protected override async Task UpdateFromStateAsync(JournalState state,
 		CancellationToken cancellationToken = default)
@@ -71,100 +117,141 @@ public partial class ShipLockerViewModel : LoadableViewModel
 
 		// Cached item view models are bound and raise PropertyChanged when updated,
 		// so they are created/updated on the UI thread
-		await Dispatcher.UIThread.InvokeAsync(() =>
-		{
-			var materials = new List<MaterialItemViewModel>();
+		await Dispatcher.UIThread.InvokeAsync(() => Apply(shipLocker));
+	}
 
-			AddMaterials(materials, shipLocker?.Items, Options.Categories.Items);
-			AddMaterials(materials, shipLocker?.Components, Options.Categories.Components);
-			AddMaterials(materials, shipLocker?.Consumables, Options.Categories.Consumables);
-			AddMaterials(materials, shipLocker?.Data, Options.Categories.Data);
+	/// <summary>Rebuilds the rows, counters and filters from a ShipLocker event. UI thread only.</summary>
+	internal void Apply(ShipLockerEvent? shipLocker)
+	{
+		var items = new List<InventoryItemViewModel>();
 
-			Materials.ReplaceAll(materials.OrderBy(x => x.Name));
+		AddItems(items, shipLocker?.Items, InventoryCategories.Items);
+		AddItems(items, shipLocker?.Components, InventoryCategories.Components);
+		AddItems(items, shipLocker?.Consumables, InventoryCategories.Consumables);
+		AddItems(items, shipLocker?.Data, InventoryCategories.Data);
 
-			BuildSummaries();
-			ApplyFilters();
+		_items = items.ToArray();
 
-			_lastShipLocker = shipLocker;
-		});
+		BuildSummaries();
+		ApplyFilters();
+
+		_lastShipLocker = shipLocker;
 	}
 
 	partial void OnSearchTextChanged(string value) => ApplyFilters();
 
-	partial void OnSelectedCategoryChanged(string value) => ApplyFilters();
+	partial void OnSelectedCategoryChanged(string value)
+	{
+		UpdateCategorySelection();
+		ApplyFilters();
+	}
 
 	partial void OnSelectedSortChanged(string value) => ApplyFilters();
 
-	private void AddMaterials(List<MaterialItemViewModel> target, IEnumerable<MaterialItem>? source,
-		string category)
+	[RelayCommand]
+	private void SelectCategory(string? category) =>
+		SelectedCategory = category is not null && Categories.Contains(category) ? category : InventoryCategories.All;
+
+	[RelayCommand]
+	private void SortBy(string? sort)
+	{
+		if (sort is not null && SortOptions.Contains(sort))
+			SelectedSort = sort;
+	}
+
+	[RelayCommand]
+	private void ShowLowStock()
+	{
+		foreach (var filter in StockFilters)
+			filter.IsChecked = filter.Key == nameof(StockLevel.Low);
+	}
+
+	private InventoryCategoryViewModel CreateCategory(string key, string title) => new()
+	{
+		Key = key,
+		Title = title,
+		IconKind = InventoryCategories.GetIcon(key)
+	};
+
+	private void UpdateCategorySelection()
+	{
+		foreach (var category in CategoryFilters)
+			category.IsSelected = category.Key == SelectedCategory;
+	}
+
+	private void AddItems(List<InventoryItemViewModel> target, IEnumerable<MaterialItem>? source, string category)
 	{
 		if (source is null)
 			return;
 
-		target.AddRange(source.Select(material => GetOrCreateCachedViewModel(
-			cacheKey: $"ship-locker:{category}:{material.Name}",
-			model: material,
-			create: x => new MaterialItemViewModel
-			{
-				Name = x.FullName,
-				Category = category,
-				Count = x.Count
-			},
-			update: (vm, x) =>
-			{
-				vm.Name = x.FullName;
-				vm.Category = category;
-				vm.Count = x.Count;
-			})));
+		// The same item is listed once per owner / mission: one row with the total amount
+		foreach (var group in source.GroupBy(x => x.Name, StringComparer.OrdinalIgnoreCase))
+		{
+			var first = group.First();
+			var stock = (Name: first.Name, FullName: first.FullName, Count: group.Sum(x => (int)x.Count));
+
+			target.Add(GetOrCreateCachedViewModel(
+				cacheKey: $"ship-locker:{category}:{stock.Name.ToLowerInvariant()}",
+				model: stock,
+				create: x =>
+				{
+					var vm = new InventoryItemViewModel
+					{
+						Key = FavoritePrefix + x.Name.ToLowerInvariant(),
+						Name = x.FullName,
+						Category = category,
+						Count = x.Count
+					};
+					vm.IsFavorite = _favorites.Contains(vm.Key);
+					vm.FavoriteChanged += OnFavoriteChanged;
+					return vm;
+				},
+				update: (vm, x) =>
+				{
+					vm.Name = x.FullName;
+					vm.Category = category;
+					vm.Count = x.Count;
+				}));
+		}
+	}
+
+	private void OnFavoriteChanged(InventoryItemViewModel item)
+	{
+		_favorites.Set(item.Key, item.IsFavorite);
+
+		if (SelectedSort == InventorySort.Favorites)
+			ApplyFilters();
 	}
 
 	private void ApplyFilters()
 	{
-		var query = Materials.AsEnumerable();
+		var shown = StockFilters.Where(x => x.IsChecked).Select(x => Enum.Parse<StockLevel>(x.Key)).ToHashSet();
+		Func<InventoryItemViewModel, bool>? include = shown.Count == StockFilters.Count
+			? null
+			: x => shown.Contains(x.StockLevel);
 
-		if (!string.IsNullOrWhiteSpace(SearchText))
-		{
-			query = query.Where(x =>
-				x.Name.Contains(SearchText, StringComparison.OrdinalIgnoreCase));
-		}
-
-		if (SelectedCategory != Options.Categories.All)
-			query = query.Where(x => x.Category == SelectedCategory);
-
-		query = SelectedSort switch
-		{
-			Options.Sort.Category => query.OrderBy(x => x.Category).ThenBy(x => x.Name),
-			Options.Sort.Count => query.OrderByDescending(x => x.Count),
-			_ => query.OrderBy(x => x.Name)
-		};
-
-		FilteredMaterials.ReplaceAll(query);
+		var selected = SelectedItem;
+		FilteredItems.ReplaceAll(InventoryQuery.Apply(_items, SearchText, SelectedCategory, SelectedSort, include));
+		SelectedItem = selected is not null && FilteredItems.Contains(selected) ? selected : null;
+		HasNoResults = FilteredItems.Count == 0;
 	}
 
 	private void BuildSummaries()
 	{
-		var summaries = new List<MaterialSummaryViewModel>
+		ComponentsCount = InventoryQuery.Total(_items, InventoryCategories.Components);
+		ConsumablesCount = InventoryQuery.Total(_items, InventoryCategories.Consumables);
+		DataCount = InventoryQuery.Total(_items, InventoryCategories.Data);
+		ItemsCount = InventoryQuery.Total(_items, InventoryCategories.Items);
+		TotalCount = ComponentsCount + ConsumablesCount + DataCount + ItemsCount;
+		LowStockCount = _items.Count(x => x.StockLevel == StockLevel.Low);
+
+		foreach (var category in CategoryFilters)
+			category.Count = InventoryQuery.Total(_items, category.Key);
+
+		foreach (var filter in StockFilters)
 		{
-			CreateSummary(Options.Categories.Items),
-			CreateSummary(Options.Categories.Components),
-			CreateSummary(Options.Categories.Consumables),
-			CreateSummary(Options.Categories.Data),
-			new()
-			{
-				Title = "Low stock",
-				Value = Materials.Count(x => x.MaxCapacity > 0 && x.Count < x.MaxCapacity * 0.25),
-				Subtitle = "< 25%"
-			}
-		};
-
-		MaterialSummaries.ReplaceAll(summaries);
+			var level = Enum.Parse<StockLevel>(filter.Key);
+			filter.Count = _items.Count(x => x.StockLevel == level);
+		}
 	}
-
-	private MaterialSummaryViewModel CreateSummary(string category) => new()
-	{
-		Title = category,
-		Value = Materials
-				.Where(x => x.Category == category)
-				.Sum(x => x.Count)
-	};
 }

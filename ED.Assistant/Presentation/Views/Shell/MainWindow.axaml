@@ -286,13 +286,17 @@
 		        Background="{StaticResource StatusBarBackgroundBrush}"
 		        BorderBrush="{StaticResource DividerBrush}"
 		        BorderThickness="0,1,0,0">
-			<Grid ColumnDefinitions="*,Auto,Auto,Auto">
+			<!-- The session block takes what is left after the right-hand items and clips there, and its
+			     texts are trimmed: long journal paths can't run under the status message any more. -->
+			<Grid ColumnDefinitions="*,Auto,Auto,Auto" ClipToBounds="True">
 
 				<StackPanel Grid.Column="0"
 				            Orientation="Horizontal"
 				            VerticalAlignment="Top"
+				            HorizontalAlignment="Left"
 				            Height="24"
-				            Margin="31,12,0,0">
+				            ClipToBounds="True"
+				            Margin="31,12,16,0">
 
 					<!-- Auto watch -->
 					<Ellipse Width="10" Height="10"
@@ -301,6 +305,8 @@
 					<TextBlock Classes="ed-text s14"
 					           VerticalAlignment="Center"
 					           Margin="18,0,0,0"
+					           MaxWidth="300"
+					           ToolTip.Tip="{Binding Session.WatchStatus}"
 					           Text="{Binding Session.WatchStatus}"/>
 					<Image Width="20" Height="20"
 					       VerticalAlignment="Center"
@@ -308,7 +314,7 @@
 					       Source="/Assets/UI/Icons/status-info.png"
 					       ToolTip.Tip="Auto watch reads new journal lines while you play. Turn it on in Quick Actions or Settings."/>
 
-					<Border Classes="ed-divider vertical" Height="20" VerticalAlignment="Center" Margin="36,0,28,0"/>
+					<Border Classes="ed-divider vertical" Height="20" VerticalAlignment="Center" Margin="28,0,24,0"/>
 
 					<!-- Journal folder -->
 					<Panel Width="24" Height="24" VerticalAlignment="Center">
@@ -320,6 +326,7 @@
 					<TextBlock Classes="ed-text s14"
 					           VerticalAlignment="Center"
 					           Margin="11,0,0,0"
+					           MaxWidth="220"
 					           Text="{Binding Session.JournalFolderStatus}"/>
 					<Image Width="20" Height="20"
 					       VerticalAlignment="Center"
@@ -327,7 +334,7 @@
 					       Source="/Assets/UI/Icons/status-info.png"
 					       ToolTip.Tip="{Binding Session.JournalFolder}"/>
 
-					<Border Classes="ed-divider vertical" Height="20" VerticalAlignment="Center" Margin="36,0,28,0"/>
+					<Border Classes="ed-divider vertical" Height="20" VerticalAlignment="Center" Margin="28,0,24,0"/>
 
 					<!-- Journal file -->
 					<Panel Width="19" Height="19" VerticalAlignment="Center">
@@ -340,7 +347,8 @@
 					<TextBlock Classes="ed-text s14"
 					           VerticalAlignment="Center"
 					           Margin="11,0,0,0"
-					           MaxWidth="360"
+					           MaxWidth="300"
+					           ToolTip.Tip="{Binding LogFile}"
 					           Text="{Binding LogFile}"/>
 					<Image Width="20" Height="20"
 					       VerticalAlignment="Center"
@@ -352,17 +360,20 @@
 				<!-- Import progress / failures -->
 				<TextBlock Grid.Column="1"
 				           Classes="ed-text s14 muted"
-				           Margin="0,16,24,0"
-				           MaxWidth="420"
+				           Margin="0,15,24,0"
+				           MaxWidth="360"
 				           IsVisible="{Binding HasStatus}"
+				           ToolTip.Tip="{Binding Status}"
 				           Text="{Binding Status}"/>
 
+				<!-- Decoration only: gives its room to the status message -->
 				<Image Grid.Column="2"
 				       Classes="ed-art"
 				       Source="/Assets/UI/Art/footer-accent.png"
 				       Width="132" Height="36"
 				       VerticalAlignment="Top"
-				       Margin="0,5,24,0"/>
+				       Margin="0,5,24,0"
+				       IsVisible="{Binding !HasStatus}"/>
 
 				<TextBlock Grid.Column="3"
 				           Classes="ed-text s14 muted"

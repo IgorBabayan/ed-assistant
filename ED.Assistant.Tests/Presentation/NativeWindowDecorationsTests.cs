@@ -4,7 +4,7 @@ namespace ED.Assistant.Tests.Presentation;
 
 /// <summary>
 /// Every window uses the OS minimize / maximize / close buttons instead of hand-drawn ones.
-/// The main window keeps its custom title bar content, the dialogs use the plain OS title bar.
+/// The main window and Settings keep their custom title bar content, the other dialogs use the plain OS title bar.
 /// Checked on the XAML sources, so no UI thread is needed.
 /// </summary>
 public sealed class NativeWindowDecorationsTests
@@ -13,11 +13,11 @@ public sealed class NativeWindowDecorationsTests
     private static readonly XNamespace Xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
 
     private const string MainWindow = "Shell/MainWindow.axaml";
+    private const string SettingsWindow = "Settings/SettingsWindow.axaml";
     private const string ElementRole = "WindowDecorationProperties.ElementRole";
 
     private static readonly string[] DialogWindows =
     [
-        "Settings/SettingsWindow.axaml",
         "Import/ImportFolderWindow.axaml",
         "Plugin/PluginSettingsDialogWindow.axaml",
     ];
@@ -55,6 +55,7 @@ public sealed class NativeWindowDecorationsTests
         var windows = FindWindows().ToArray();
 
         Assert.Contains(MainWindow, windows);
+        Assert.Contains(SettingsWindow, windows);
         Assert.All(DialogWindows, dialog => Assert.Contains(dialog, windows));
     }
 
@@ -113,6 +114,42 @@ public sealed class NativeWindowDecorationsTests
 
         var titleBar = Assert.Single(window.Descendants(), element => (string?)element.Attribute(ElementRole) == "TitleBar");
         Assert.Contains(titleBar.Descendants(), element => (string?)element.Attribute("Text") == "ED Assistant");
+    }
+
+    [Fact]
+    public void SettingsWindow_IsModalWithCustomTitleBarUnderNativeCaptionButtons()
+    {
+        var window = LoadWindow(SettingsWindow);
+
+        Assert.Equal("CenterOwner", (string?)window.Attribute("WindowStartupLocation"));
+        Assert.Equal("Settings", (string?)window.Attribute("Title"));
+        Assert.Equal("True", (string?)window.Attribute("ExtendClientAreaToDecorationsHint"));
+        Assert.Equal("False", (string?)window.Attribute("ShowInTaskbar"));
+        // Modal and not in the taskbar: a minimized dialog could not be brought back
+        Assert.Equal("False", (string?)window.Attribute("CanMinimize"));
+        Assert.Null(window.Attribute("SizeToContent"));
+        Assert.NotEqual("Transparent", (string?)window.Attribute("Background"));
+
+        Assert.Equal("{DynamicResource SettingsWindowDecorations}", (string?)window.Attribute("WindowDecorationsTheme"));
+        var theme = Assert.Single(window.Descendants(Avalonia + "ControlTheme"), element => (string?)element.Attribute(Xaml + "Key") == "SettingsWindowDecorations");
+        Assert.Equal("{StaticResource {x:Type WindowDrawnDecorations}}", (string?)theme.Attribute("BasedOn"));
+
+        var hidden = theme.Elements(Avalonia + "Style")
+            .Where(style => style.Elements(Avalonia + "Setter").Any(setter =>
+                (string?)setter.Attribute("Property") == "IsVisible" && (string?)setter.Attribute("Value") == "False"))
+            .Select(style => (string?)style.Attribute("Selector"))
+            .Order()
+            .ToArray();
+
+        Assert.Equal(new[]
+        {
+            "^ /template/ Button#PART_FullScreenButton",
+            "^ /template/ Panel#PART_TitleTextPanel > TextBlock",
+        }, hidden);
+
+        var titleBar = Assert.Single(window.Descendants(), element => (string?)element.Attribute(ElementRole) == "TitleBar");
+        Assert.Contains(titleBar.Descendants(), element => (string?)element.Attribute("Text") == "Settings");
+        Assert.Empty(titleBar.Descendants(Avalonia + "Button"));
     }
 
     [Fact]

@@ -1,8 +1,9 @@
 ﻿using ED.Assistant.Domain.System;
+using Material.Icons;
 
 namespace ED.Assistant.Presentation.ViewModels.System;
 
-public class SystemBodyNodeViewModel : BaseViewModel
+public partial class SystemBodyNodeViewModel : BaseViewModel
 {
 	public string Name { get; }
 
@@ -14,9 +15,21 @@ public class SystemBodyNodeViewModel : BaseViewModel
 
 	public ObservableCollection<SystemBodyNodeViewModel> Children { get; } = [];
 
+	/// <summary>Bodies start expanded: the whole system is visible at a glance.</summary>
+	[ObservableProperty]
+	public partial bool IsExpanded { get; set; } = true;
+
 	public bool IsStar => !string.IsNullOrWhiteSpace(Scan?.StarType);
 
 	public bool IsPlanet => !string.IsNullOrWhiteSpace(Scan?.PlanetClass);
+
+	public MaterialIconKind TypeIcon => Type switch
+	{
+		"Star" => MaterialIconKind.WhiteBalanceSunny,
+		"Planet" => MaterialIconKind.Earth,
+		"Belt Cluster" => MaterialIconKind.ScatterPlot,
+		_ => MaterialIconKind.HelpCircleOutline
+	};
 
 	public string DistanceLs =>
 		Scan is null ? "-" : $"{Scan.DistanceFromArrivalLS:N0} ls";
@@ -35,6 +48,17 @@ public class SystemBodyNodeViewModel : BaseViewModel
 		IsStar ? $"{Scan.StellarMass:N2} SM"
 			   : $"{Scan.MassEM:N2} EM";
 
+	/// <summary>Star age in millions of years.</summary>
+	public string Age => Scan is null ? "-" : $"{Scan.Age:N0} My";
+
+	public string ScanType => Scan is null || string.IsNullOrWhiteSpace(Scan.ScanType) ? "-" : Scan.ScanType;
+
+	public string Atmosphere => Scan is null || string.IsNullOrWhiteSpace(Scan.Atmosphere) ? "None" : Scan.Atmosphere;
+
+	public string TerraformState => Scan is null || string.IsNullOrWhiteSpace(Scan.TerraformState)
+		? "Not terraformable"
+		: Scan.TerraformState;
+
 	public ObservableCollection<SignalItemViewModel> Signals { get; } = [];
 
 	public bool HasSignals => Signals.Count > 0;
@@ -42,17 +66,71 @@ public class SystemBodyNodeViewModel : BaseViewModel
 	public int SignalsTotalCount => Signals.Sum(x => x.Count);
 
 	public SystemBodyNodeViewModel(SystemBodyNode node)
+		: this(node, node.Children.Select(child => new SystemBodyNodeViewModel(child))) { }
+
+	/// <summary>A node with already built (filtered, sorted) children.</summary>
+	private SystemBodyNodeViewModel(SystemBodyNode node, IEnumerable<SystemBodyNodeViewModel> children)
 	{
 		Name = node.Name;
 		Type = node.Type;
 		BodyId = node.BodyId;
 		Scan = node.Scan;
 
-		foreach (var child in node.Children)
-			Children.Add(new SystemBodyNodeViewModel(child));
+		foreach (var child in children)
+			Children.Add(child);
 
 		foreach (var signal in node.Signals?.Signals ?? [])
 			Signals.Add(new SignalItemViewModel(signal));
+	}
+
+	/// <summary>
+	/// The body tree of the System page. Bodies whose name contains <paramref name="search"/>
+	/// (and that have signals, with <paramref name="onlyWithSignals"/>) are kept with their parents,
+	/// so a match is always shown where it orbits. Siblings are listed by distance from the arrival
+	/// star with <paramref name="sortByDistance"/>, otherwise in the journal's order.
+	/// </summary>
+	public static IReadOnlyList<SystemBodyNodeViewModel> BuildTree(IEnumerable<SystemBodyNode> roots,
+		string? search = null, bool onlyWithSignals = false, bool sortByDistance = false)
+	{
+		var text = search?.Trim();
+		var filtering = !string.IsNullOrEmpty(text) || onlyWithSignals;
+
+		bool Matches(SystemBodyNode node) =>
+			(string.IsNullOrEmpty(text) || node.Name.Contains(text, StringComparison.OrdinalIgnoreCase)) &&
+			(!onlyWithSignals || node.Signals?.Signals?.Any(s => s.Count > 0) == true);
+
+		IEnumerable<SystemBodyNode> Order(IEnumerable<SystemBodyNode> nodes) => sortByDistance
+			? nodes.OrderBy(n => n.Scan?.DistanceFromArrivalLS ?? double.MaxValue)
+				.ThenBy(n => n.Name, StringComparer.CurrentCultureIgnoreCase)
+			: nodes;
+
+		SystemBodyNodeViewModel? Build(SystemBodyNode node)
+		{
+			var children = Order(node.Children).Select(Build).OfType<SystemBodyNodeViewModel>().ToList();
+
+			return filtering && children.Count == 0 && !Matches(node)
+				? null
+				: new SystemBodyNodeViewModel(node, children);
+		}
+
+		return Order(roots).Select(Build).OfType<SystemBodyNodeViewModel>().ToList();
+	}
+
+	/// <summary>The body with <paramref name="id"/> anywhere in <paramref name="bodies"/>, or null.</summary>
+	public static SystemBodyNodeViewModel? Find(IEnumerable<SystemBodyNodeViewModel> bodies, int? id)
+	{
+		if (id is null)
+			return null;
+
+		foreach (var body in bodies)
+		{
+			if (body.BodyId == id)
+				return body;
+			if (Find(body.Children, id) is { } child)
+				return child;
+		}
+
+		return null;
 	}
 }
 

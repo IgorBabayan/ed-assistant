@@ -8,10 +8,17 @@ namespace ED.Assistant.Presentation.ViewModels.Settings;
 public sealed record SpeechEngineOption(ITextToSpeechEngine Engine)
 {
 	public string Name => Engine.Name;
+
+	// Shown as is by the app's combo box items
+	public override string ToString() => Name;
 }
 
 /// <param name="Id">Null for the engine's default voice.</param>
-public sealed record SpeechVoiceOption(string? Id, string Name);
+public sealed record SpeechVoiceOption(string? Id, string Name)
+{
+	// Shown as is by the app's combo box items
+	public override string ToString() => Name;
+}
 
 /// <summary>
 /// Settings → Voice: which text-to-speech engine (from the installed plugins), voice, speed and volume
@@ -32,10 +39,12 @@ public sealed partial class VoiceSettingsViewModel : ObservableObject, IDisposab
 	private bool _applyingSettings;
 
 	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(Summary))]
 	public partial bool IsEnabled { get; set; } = true;
 
 	[ObservableProperty]
 	[NotifyCanExecuteChangedFor(nameof(TestCommand))]
+	[NotifyPropertyChangedFor(nameof(Summary))]
 	public partial SpeechEngineOption? SelectedEngine { get; set; }
 
 	[ObservableProperty]
@@ -47,7 +56,13 @@ public sealed partial class VoiceSettingsViewModel : ObservableObject, IDisposab
 
 	/// <summary>0…100.</summary>
 	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(Summary))]
 	public partial double Volume { get; set; } = SpeechOptions.MaxVolume;
+
+	/// <summary>One line for the Voice card of the General page: "Announcements ON · Windows Text-to-Speech · Vol 100".</summary>
+	public string Summary => !HasEngines
+		? "No text-to-speech engine installed"
+		: $"Announcements {(IsEnabled ? "ON" : "OFF")} · {SelectedEngine?.Name ?? "No engine"} · Vol {Math.Round(Volume):0}";
 
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(HasStatus))]

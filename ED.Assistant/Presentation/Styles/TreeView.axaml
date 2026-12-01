@@ -1,29 +1,52 @@
 <Styles xmlns="https://github.com/avaloniaui"
 		xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 	<Design.PreviewWith>
-		<Border Padding="20">
-			<!-- Add Controls for Previewer Here -->
+		<Border Padding="20" Background="#0B2232" Width="420">
+			<TreeView Classes="ed-tree">
+				<TreeViewItem Header="Star" IsExpanded="True" IsSelected="True">
+					<TreeViewItem Header="Planet 1"/>
+					<TreeViewItem Header="Planet 2"/>
+				</TreeViewItem>
+			</TreeView>
 		</Border>
 	</Design.PreviewWith>
 
-	<!-- Add Styles Here -->
+	<!-- Rows of the design's system tree: rounded, cyan hover, glowing cyan selection -->
+	<Style Selector="TreeViewItem">
+		<Setter Property="MinHeight" Value="44"/>
+		<Setter Property="Margin" Value="0,2"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+	</Style>
+
 	<Style Selector="TreeViewItem /template/ Border#PART_LayoutRoot">
 		<Setter Property="CornerRadius" Value="8"/>
-		<Setter Property="ClipToBounds" Value="True"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="BorderBrush" Value="Transparent"/>
+		<Setter Property="Background" Value="{StaticResource RowBackgroundBrush}"/>
 	</Style>
 
 	<Style Selector="TreeViewItem /template/ Border#PART_LayoutRoot:pointerover">
-		<Setter Property="Background" Value="{DynamicResource SecondaryAccentBrush}"/>
-		<Setter Property="CornerRadius" Value="8"/>
+		<Setter Property="Background" Value="{StaticResource RowHoverBackgroundBrush}"/>
+		<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
 	</Style>
 
 	<Style Selector="TreeViewItem:selected /template/ Border#PART_LayoutRoot">
-		<Setter Property="Background" Value="{DynamicResource PrimaryAccentBrush}"/>
-		<Setter Property="CornerRadius" Value="8"/>
+		<Setter Property="Background">
+			<LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+				<GradientStop Offset="0" Color="#14A8C0"/>
+				<GradientStop Offset="1" Color="#0A6377"/>
+			</LinearGradientBrush>
+		</Setter>
+		<Setter Property="BorderBrush" Value="{StaticResource PrimaryAccentBrush}"/>
+		<Setter Property="BoxShadow" Value="0 0 12 0 #5926D4EF"/>
 	</Style>
 
 	<Style Selector="TreeViewItem:selected /template/ Border#PART_LayoutRoot:pointerover">
-		<Setter Property="Background" Value="{DynamicResource PrimaryAccentBrush}"/>
-		<Setter Property="CornerRadius" Value="8"/>
+		<Setter Property="BorderBrush" Value="{StaticResource PrimaryAccentBrush}"/>
+	</Style>
+
+	<!-- The selection colours the text, whatever the state Fluent puts the header in -->
+	<Style Selector="TreeViewItem:selected /template/ Border#PART_LayoutRoot ContentPresenter#PART_HeaderPresenter">
+		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
 	</Style>
 </Styles>

@@ -101,6 +101,12 @@ public sealed partial class DesignLayoutTests
     [InlineData("BadgeBackground", "#173243")]
     [InlineData("TimelineConnector", "#278BA3")]
     [InlineData("FuelSegment", "#25DBEA")]
+    [InlineData("CaptionButtonHover", "#173C4F")]
+    [InlineData("CaptionButtonPressed", "#064358")]
+    [InlineData("InputBackground", "#0A1C29")]
+    [InlineData("RowBackground", "#0B1D2A")]
+    [InlineData("RowSelectedBackground", "#0C3040")]
+    [InlineData("MeterTrack", "#1B3445")]
     public void Theme_UsesTheDesignPalette(string key, string color)
     {
         var theme = Load("Presentation/Styles/Theme.axaml");
@@ -116,6 +122,7 @@ public sealed partial class DesignLayoutTests
         var styles = app.Descendants(Avalonia + "StyleInclude").Select(e => (string?)e.Attribute("Source")).ToArray();
 
         Assert.Contains("avares://ED.Assistant/Presentation/Styles/Shell.axaml", styles);
+        Assert.Contains("avares://ED.Assistant/Presentation/Styles/Pages.axaml", styles);
         Assert.DoesNotContain(styles, source => source!.EndsWith("Dock.axaml", StringComparison.Ordinal));
         Assert.False(File.Exists(Path.Combine(ProjectFolder, "Presentation", "Styles", "Dock.axaml")));
     }
@@ -158,6 +165,151 @@ public sealed partial class DesignLayoutTests
         Assert.Contains("{Binding Session.JournalFolderStatus}", texts);
         Assert.Contains("{Binding LogFile}", texts);
         Assert.Contains("{Binding VersionText}", texts);
+    }
+
+    [Theory]
+    [InlineData("CaptionButtonBackground", "{StaticResource CaptionButtonHover}")]
+    [InlineData("CaptionButtonBorderBrush", "{StaticResource CaptionButtonPressed}")]
+    public void Theme_CaptionButtonHoverAndPressed_UseTheDesignColours(string key, string color)
+    {
+        // Fluent's dark theme has a brown hover (#1D170F) and a light grey pressed fill for minimize / maximize
+        var theme = Load("Presentation/Styles/Theme.axaml");
+
+        var brush = Assert.Single(theme.Elements(Avalonia + "SolidColorBrush"), e => (string?)e.Attribute(Xaml + "Key") == key);
+        Assert.Equal(color, (string?)brush.Attribute("Color"));
+    }
+
+    [Theory]
+    [InlineData("TextControlBackground", "{StaticResource InputBackground}")]
+    [InlineData("TextControlBackgroundFocused", "{StaticResource InputBackground}")]
+    [InlineData("TextControlForeground", "{StaticResource PrimaryText}")]
+    [InlineData("TextControlForegroundFocused", "{StaticResource PrimaryText}")]
+    [InlineData("ToggleSwitchFillOn", "{StaticResource PrimaryButtonBackground}")]
+    [InlineData("SliderTrackValueFill", "{StaticResource PrimaryAccent}")]
+    [InlineData("CheckBoxCheckBackgroundFillChecked", "{StaticResource PrimaryButtonBackground}")]
+    public void Theme_FluentControlsUseTheDesignColours(string key, string color)
+    {
+        // Same look whatever the OS theme and accent colour
+        var theme = Load("Presentation/Styles/Theme.axaml");
+
+        var brush = Assert.Single(theme.Elements(Avalonia + "SolidColorBrush"), e => (string?)e.Attribute(Xaml + "Key") == key);
+        Assert.Equal(color, (string?)brush.Attribute("Color"));
+    }
+
+    [Fact]
+    public void MainWindow_StatusBarTextsCannotOverlap()
+    {
+        var window = Load("Presentation/Views/Shell/MainWindow.axaml");
+        var root = Assert.Single(window.Elements(Avalonia + "Grid"));
+        var statusBar = root.Elements(Avalonia + "Border").Single(e => (string?)e.Attribute("Grid.Row") == "3");
+
+        var grid = Assert.Single(statusBar.Elements(Avalonia + "Grid"));
+        Assert.Equal("True", (string?)grid.Attribute("ClipToBounds"));
+
+        // The session block clips at its own column instead of running under the status message
+        var session = grid.Elements(Avalonia + "StackPanel").Single(e => (string?)e.Attribute("Grid.Column") == "0");
+        Assert.Equal("True", (string?)session.Attribute("ClipToBounds"));
+
+        // Every text that can be long is limited (and trimmed by its ed-text class)
+        foreach (var binding in new[] { "{Binding Session.WatchStatus}", "{Binding Session.JournalFolderStatus}", "{Binding LogFile}", "{Binding Status}" })
+        {
+            var text = Assert.Single(grid.Descendants(Avalonia + "TextBlock"), e => (string?)e.Attribute("Text") == binding);
+            Assert.NotNull(text.Attribute("MaxWidth"));
+            Assert.StartsWith("ed-text", (string?)text.Attribute("Classes"));
+        }
+    }
+
+    [Fact]
+    public void Materials_HasTheDesignLayout()
+    {
+        var view = Load("Presentation/Views/Material/MaterialView.axaml");
+
+        AssertTexts(view, "Materials", "Total", "Raw", "Manufactured", "Encoded", "Inventory Capacity", "Grade (max)", "CAPACITY");
+        AssertTexts(view, "MATERIAL", "TYPE", "GRADE", "AMOUNT");
+        AssertVirtualizedTable(view, "{Binding FilteredMaterials}");
+        Assert.Contains(view.Descendants(Avalonia + "ItemsControl"), e => (string?)e.Attribute("ItemsSource") == "{Binding GradeFilters}");
+        Assert.Contains(view.Descendants(Avalonia + "ItemsControl"), e => (string?)e.Attribute("ItemsSource") == "{Binding CategoryFilters}");
+    }
+
+    [Fact]
+    public void ShipLocker_HasTheDesignLayout()
+    {
+        var view = Load("Presentation/Views/ShipLocker/ShipLockerView.axaml");
+
+        AssertTexts(view, "Ship Locker", "Total Items", "Components", "Consumables", "Data", "Low Stock", "Stock", "STOCK");
+        AssertTexts(view, "ITEM", "TYPE", "CAPACITY");
+        AssertVirtualizedTable(view, "{Binding FilteredItems}");
+        Assert.Contains(view.Descendants(Avalonia + "Button"), e => (string?)e.Attribute("Command") == "{Binding ShowLowStockCommand}");
+    }
+
+    [Fact]
+    public void System_HasTheDesignCards()
+    {
+        var view = Load("Presentation/Views/System/SystemView.axaml");
+        var headings = view.Descendants(Avalonia + "TextBlock")
+            .Where(e => (string?)e.Attribute("Classes") == "ed-heading")
+            .Select(e => (string?)e.Attribute("Text"))
+            .ToArray();
+
+        Assert.Equal(new[] { "SYSTEM STRUCTURE", "BODY DETAILS", "SIGNALS" }, headings);
+
+        var tree = Assert.Single(view.Descendants(Avalonia + "TreeView"));
+        Assert.Equal("ed-tree", (string?)tree.Attribute("Classes"));
+        Assert.Equal("{Binding Bodies}", (string?)tree.Attribute("ItemsSource"));
+
+        var bindings = view.Descendants().SelectMany(e => e.Attributes()).Select(a => a.Value).ToArray();
+        Assert.Contains("{Binding SearchText}", bindings);
+        Assert.Contains("{Binding OnlyWithSignals}", bindings);
+        Assert.Contains("{Binding SortByDistance}", bindings);
+        Assert.Contains("{Binding IsExpanded, Mode=TwoWay}", bindings);
+        AssertTexts(view, "Scan type", "Distance", "Radius", "Temperature", "Star type", "Mass", "Luminosity", "Age",
+            "Discovered", "Mapped", "Footfall", "No signals detected");
+    }
+
+    [Fact]
+    public void Settings_HasTheDesignPages()
+    {
+        var window = Load("Presentation/Views/Settings/SettingsWindow.axaml");
+
+        Assert.DoesNotContain(window.Descendants(), e => e.Name == Avalonia + "TabControl");
+
+        var nav = window.Descendants(Avalonia + "Button")
+            .Where(e => ((string?)e.Attribute("Classes"))?.StartsWith("ed-nav", StringComparison.Ordinal) == true)
+            .Select(e => (string?)e.Attribute("Command"))
+            .ToArray();
+        Assert.Equal(new[] { "{Binding ShowGeneralCommand}", "{Binding ShowVoiceCommand}", "{Binding ShowPluginsCommand}" }, nav);
+
+        var pages = window.Descendants()
+            .Select(e => (string?)e.Attribute("IsVisible"))
+            .ToArray();
+        Assert.Contains("{Binding IsGeneralPage}", pages);
+        Assert.Contains("{Binding IsVoicePage}", pages);
+        Assert.Contains("{Binding IsPluginsPage}", pages);
+
+        var commands = window.Descendants(Avalonia + "Button").Select(e => (string?)e.Attribute("Command")).ToArray();
+        Assert.Contains("{Binding SaveCommand}", commands);
+        Assert.Contains("{Binding CancelCommand}", commands);
+        Assert.Contains("{Binding OpenFolderCommand}", commands);
+        Assert.Contains("{Binding Plugins.InstallFromFileCommand}", commands);
+
+        AssertTexts(window, "JOURNAL & TRACKING", "VOICE PREVIEW", "PLUGINS", "INSTALLED", "AVAILABLE",
+            "Enable auto watch log files", "Hide excluded signals", "Automatically install updates on startup",
+            "Speak announcements", "Test voice", "Save Changes");
+    }
+
+    private static void AssertTexts(XElement root, params string[] texts)
+    {
+        var shown = root.Descendants(Avalonia + "TextBlock").Select(e => (string?)e.Attribute("Text")).ToHashSet();
+        Assert.All(texts, text => Assert.Contains(text, shown));
+    }
+
+    // Rows go through a ListBox (virtualized panel, fixed row height), never an ItemsControl in a ScrollViewer
+    private static void AssertVirtualizedTable(XElement view, string itemsSource)
+    {
+        var table = Assert.Single(view.Descendants(Avalonia + "ListBox"), e => (string?)e.Attribute("ItemsSource") == itemsSource);
+        Assert.Equal("ed-table", (string?)table.Attribute("Classes"));
+        Assert.Null(table.Element(Avalonia + "ListBox.ItemsPanel"));
+        Assert.DoesNotContain(table.Ancestors(), e => e.Name == Avalonia + "ScrollViewer");
     }
 
     [Fact]
