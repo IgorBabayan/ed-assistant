@@ -150,8 +150,10 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 		state.FileName = IOPath.GetFileName(path);
 		await _journalStateApplier.ApplyFromLinesAsync(state, AsAsyncLines(lines, cancellationToken), cancellationToken);
 		
-		_alertService.Publish(state.PendingAlerts);
+		_alertService.Publish(state.PendingAlerts, state.FSDJump?.StarSystem ?? state.Location?.StarSystem);
 		state.PendingAlerts.Clear();
+		_alertService.PublishSamples(state.PendingSamples);
+		state.PendingSamples.Clear();
 
 		
 		try

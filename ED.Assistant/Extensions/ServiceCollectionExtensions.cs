@@ -85,6 +85,7 @@ internal static class ServiceCollectionExtensions
 				.AddSingleton<InAppNotificationService>()
 				.AddSingleton(DesktopNotifierFactory.Create())
 				.AddSingleton<AlertService>()
+				.AddSingleton<VoiceAnnouncer>()
 				.AddSingleton<BioSignalAlerter>()
 				.AddSingleton<IUpdateService, UpdateService>()
 				.AddSingleton<ISystemStructureBuilder, SystemStructureBuilder>()

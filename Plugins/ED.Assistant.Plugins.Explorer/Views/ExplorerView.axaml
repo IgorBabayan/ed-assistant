@@ -4,198 +4,307 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:materialIcons="using:Material.Icons.Avalonia"
              xmlns:vm="using:ED.Assistant.Plugins.Explorer.ViewModels"
-             mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+             mc:Ignorable="d" d:DesignWidth="1402" d:DesignHeight="780"
              x:Class="ED.Assistant.Plugins.Explorer.Views.ExplorerView"
              x:DataType="vm:ExplorerViewModel">
-    <!-- Same layout and styles as the host's EvaluatorView; dashboard-* classes come from the host theme -->
+    <!-- Laid out like the host's redesigned pages: the ed-* classes and brushes come from the host theme
+         (Styles/Pages.axaml), so they are looked up at run time (DynamicResource) -->
     <UserControl.Styles>
-        <Style Selector="TextBlock.number">
-            <Setter Property="HorizontalAlignment" Value="Right" />
-        </Style>
-
         <Style Selector="TextBlock.import-message">
-            <Setter Property="Foreground" Value="#66BB6A" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="#6BE3A0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
         </Style>
         <Style Selector="TextBlock.import-message.error">
-            <Setter Property="Foreground" Value="#EF5350" />
-        </Style>
-        <Style Selector="materialIcons|MaterialIcon.import-icon">
-            <Setter Property="Width" Value="18" />
-            <Setter Property="Height" Value="18" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Foreground" Value="#66BB6A" />
-        </Style>
-        <Style Selector="materialIcons|MaterialIcon.import-icon.error">
-            <Setter Property="Foreground" Value="#EF5350" />
+            <Setter Property="Foreground" Value="#EF5350"/>
         </Style>
 
-        <!-- ============================= -->
-        <!-- Data table                    -->
-        <!-- ============================= -->
-
-        <!-- Header: same horizontal padding as rows (+20 for the scrollbar margin) -->
-        <Style Selector="Border.table-header">
-            <Setter Property="BorderBrush" Value="#22FFFFFF" />
-            <Setter Property="BorderThickness" Value="0,0,0,1" />
-            <Setter Property="Padding" Value="10,0,30,6" />
+        <!-- Highlighted values: the most valuable body, Earth-like and water worlds -->
+        <Style Selector="TextBlock.value.top, TextBlock.value.earthlike">
+            <Setter Property="Foreground" Value="#6BE3A0"/>
+        </Style>
+        <Style Selector="TextBlock.value.waterworld">
+            <Setter Property="Foreground" Value="#FFD54F"/>
         </Style>
 
-        <!-- Every row container -->
-        <Style Selector="ItemsControl.data-table > ContentPresenter">
-            <Setter Property="Padding" Value="10,7" />
-            <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Background" Value="Transparent" />
+        <Style Selector="Border.scan-pill">
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="CornerRadius" Value="13"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource BadgeBackgroundBrush}"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.scan-pill.first">
+            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryAccentBrush}"/>
         </Style>
 
-        <!-- Zebra striping; VirtualizingStackPanel reports real indices, so it stays correct while scrolling -->
-        <Style Selector="ItemsControl.data-table > ContentPresenter:nth-child(2n)">
-            <Setter Property="Background" Value="#0AFFFFFF" />
+        <!-- Pager -->
+        <Style Selector="Button.page">
+            <Setter Property="Width" Value="40"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
-
-        <!-- Hover highlight -->
-        <Style Selector="ItemsControl.data-table > ContentPresenter:pointerover">
-            <Setter Property="Background" Value="#18FFFFFF" />
+        <Style Selector="Button.page:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource NavHoverBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
         </Style>
-
-        <Style Selector="ItemsControl.data-table TextBlock">
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-        
-        <!-- Highlighted planet classes: the whole row takes the color -->
-        <Style Selector="Grid.waterworld > TextBlock">
-            <Setter Property="Foreground" Value="#FFD54F" />
-        </Style>
-        <Style Selector="Grid.earthlike > TextBlock">
-            <Setter Property="Foreground" Value="#66BB6A" />
+        <Style Selector="Button.page.current /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource NavSelectedBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryAccentBrush}"/>
         </Style>
     </UserControl.Styles>
 
-    <Grid RowDefinitions="Auto,*" RowSpacing="16">
-        <!-- StackPanel skips hidden children when spacing, so no gap while there's no message -->
-        <StackPanel Grid.Row="0" Spacing="8">
+    <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="16">
 
-            <!-- Import progress / result -->
-            <Border Classes="dashboard-card" IsVisible="{Binding HasImportMessage}">
-                <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="8">
-                    <materialIcons:MaterialIcon Grid.Column="0"
-                                                Kind="DatabaseImport"
-                                                Classes="import-icon"
-                                                Classes.error="{Binding IsImportError}" />
+        <!-- Import progress / result -->
+        <Border Grid.Row="0" Classes="ed-panel" Padding="14,10" IsVisible="{Binding HasImportMessage}">
+            <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="8">
+                <materialIcons:MaterialIcon Kind="DatabaseImport" Width="20" Height="20"
+                                            Foreground="{DynamicResource PrimaryAccentBrush}"/>
+                <TextBlock Grid.Column="1" Classes="import-message" Classes.error="{Binding IsImportError}"
+                           Text="{Binding ImportMessage}"/>
+                <Button Grid.Column="2" Classes="ed-square" Height="32" Width="36"
+                        ToolTip.Tip="Dismiss"
+                        IsVisible="{Binding !IsImporting}"
+                        Command="{Binding DismissImportMessageCommand}">
+                    <materialIcons:MaterialIcon Kind="Close" Width="16" Height="16"/>
+                </Button>
+                <ProgressBar Grid.Row="1" Grid.ColumnSpan="3" Classes="ed-meter"
+                             Minimum="0"
+                             Maximum="{Binding ImportTotal}"
+                             Value="{Binding ImportProgress}"
+                             IsVisible="{Binding IsImporting}"/>
+            </Grid>
+        </Border>
 
-                    <TextBlock Grid.Column="1"
-                               Text="{Binding ImportMessage}"
-                               Classes="import-message"
-                               Classes.error="{Binding IsImportError}" />
+        <!-- Header -->
+        <Grid Grid.Row="1" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+            <materialIcons:MaterialIcon Kind="Telescope" Width="46" Height="46" VerticalAlignment="Center"
+                                        Foreground="{DynamicResource PrimaryAccentBrush}"/>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Classes="ed-page-title" Text="Explorer"/>
+                <TextBlock Classes="ed-page-subtitle" Text="Unsold exploration data: scanned bodies and their discovery values."/>
+            </StackPanel>
+        </Grid>
 
-                    <Button Grid.Column="2"
-                            Classes="window-button"
-                            ToolTip.Tip="Dismiss"
-                            IsVisible="{Binding !IsImporting}"
-                            Command="{Binding DismissImportMessageCommand}">
-                        <materialIcons:MaterialIcon Kind="Close" Width="14" Height="14" />
-                    </Button>
-
-                    <ProgressBar Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3"
-                                 Minimum="0"
-                                 Maximum="{Binding ImportTotal}"
-                                 Value="{Binding ImportProgress}"
-                                 IsVisible="{Binding IsImporting}" />
+        <!-- Summary tiles -->
+        <Grid Grid.Row="2" ColumnDefinitions="*,*,*,1.3*" ColumnSpacing="12">
+            <Border Grid.Column="0" Classes="ed-stat">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <materialIcons:MaterialIcon Kind="Orbit" Width="38" Height="38" Foreground="{DynamicResource PrimaryAccentBrush}"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Classes="ed-text s14 muted" Text="Bodies"/>
+                        <TextBlock Classes="ed-stat-value" Text="{Binding UnsoldCount, StringFormat='{}{0:N0}'}"/>
+                    </StackPanel>
                 </Grid>
             </Border>
-
-            <!-- Summary -->
-            <UniformGrid Columns="3" ColumnSpacing="8">
-                <Border Classes="dashboard-card">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="Unsold bodies" Classes="dashboard-label" />
-                        <TextBlock Text="{Binding UnsoldCount}" Classes="dashboard-value" />
+            <Border Grid.Column="1" Classes="ed-stat">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <materialIcons:MaterialIcon Kind="DatabaseOutline" Width="38" Height="38" Foreground="{DynamicResource PrimaryAccentBrush}"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Classes="ed-text s14 muted" Text="Total value"/>
+                        <TextBlock Classes="ed-stat-value" Text="{Binding UnsoldValue}"/>
                     </StackPanel>
-                </Border>
-                <Border Classes="dashboard-card">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="Unsold value" Classes="dashboard-label" />
-                        <TextBlock Text="{Binding UnsoldValue}" Classes="dashboard-value" />
+                </Grid>
+            </Border>
+            <Border Grid.Column="2" Classes="ed-stat">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <materialIcons:MaterialIcon Kind="StarFourPointsOutline" Width="38" Height="38" Foreground="{DynamicResource PrimaryAccentBrush}"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Classes="ed-text s14 muted" Text="First discoveries"/>
+                        <TextBlock Classes="ed-stat-value" Text="{Binding FirstDiscoveryCount, StringFormat='{}{0:N0}'}"/>
                     </StackPanel>
-                </Border>
-                <Border Classes="dashboard-card">
-                    <StackPanel Spacing="4">
-                        <TextBlock Text="First discoveries" Classes="dashboard-label" />
-                        <TextBlock Text="{Binding FirstDiscoveryCount}" Classes="dashboard-value" />
+                </Grid>
+            </Border>
+            <Border Grid.Column="3" Classes="ed-stat">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <materialIcons:MaterialIcon Kind="Crown" Width="38" Height="38" Foreground="#F5C542"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Classes="ed-text s14 muted" Text="Top value"/>
+                        <TextBlock Classes="ed-stat-value" Text="{Binding TopValue}"/>
+                        <TextBlock Classes="ed-text s13 muted" Text="{Binding TopType}"/>
                     </StackPanel>
-                </Border>
-            </UniformGrid>
-        </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
 
-        <!-- List -->
-        <Border Grid.Row="1" Classes="dashboard-card">
-            <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8">
-                <TextBlock Text="UNSOLD EXPLORATION DATA" Classes="dashboard-card-header" />
+        <Grid Grid.Row="3" ColumnDefinitions="250,*" ColumnSpacing="16">
 
-                <!-- Fixed-width date/numeric columns keep values close together -->
-                <Border Grid.Row="1" Classes="table-header">
-                    <Grid ColumnDefinitions="2*,150,2*,110,120" ColumnSpacing="12">
-                        <TextBlock Grid.Column="0" Text="Body" Classes="dashboard-label" />
-                        <TextBlock Grid.Column="1" Text="Scanned" Classes="dashboard-label" />
-                        <TextBlock Grid.Column="2" Text="Type" Classes="dashboard-label" />
-                        <TextBlock Grid.Column="3" Text="Scan" Classes="dashboard-label number" />
-                        <TextBlock Grid.Column="4" Text="Value" Classes="dashboard-label number" />
+            <!-- Filter column -->
+            <Border Grid.Column="0" Classes="ed-panel" Padding="10,12">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Spacing="4">
+                        <ItemsControl ItemsSource="{Binding Categories}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Spacing="4"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ExplorerCategoryViewModel">
+                                    <Button Classes="ed-filter"
+                                            Classes.active="{Binding IsSelected}"
+                                            Command="{Binding $parent[UserControl].((vm:ExplorerViewModel)DataContext).SelectCategoryCommand}"
+                                            CommandParameter="{Binding Key}">
+                                        <Grid ColumnDefinitions="24,*,Auto" ColumnSpacing="12">
+                                            <materialIcons:MaterialIcon Kind="{Binding Icon}" Width="20" Height="20"
+                                                                        Foreground="{DynamicResource PrimaryAccentBrush}"/>
+                                            <TextBlock Grid.Column="1" Classes="ed-text s15" VerticalAlignment="Center" Text="{Binding Key}"/>
+                                            <TextBlock Grid.Column="2" Classes="ed-text s14 muted" VerticalAlignment="Center"
+                                                       Text="{Binding Count, StringFormat='{}{0:N0}'}"/>
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <Border Classes="ed-divider" Margin="4,12"/>
+
+                        <TextBlock Classes="ed-text s15 muted" Text="Scan Type" Margin="6,0,0,4"/>
+
+                        <ItemsControl ItemsSource="{Binding ScanFilters}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ExplorerScanFilterViewModel">
+                                    <CheckBox Classes="ed-check" Margin="6,0" ToolTip.Tip="{Binding Tip}" IsChecked="{Binding IsChecked}">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <TextBlock Classes="ed-text s15" VerticalAlignment="Center" Text="{Binding Title}"/>
+                                            <TextBlock Grid.Column="1" Classes="ed-text s14 muted" VerticalAlignment="Center"
+                                                       Text="{Binding Count, StringFormat='{}{0:N0}'}"/>
+                                        </Grid>
+                                    </CheckBox>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+
+            <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="12">
+                <!-- Search, type, sort -->
+                <Border Grid.Row="0" Classes="ed-panel" Padding="14,10">
+                    <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
+                        <TextBox Classes="ed-search" PlaceholderText="Search bodies..." Text="{Binding SearchText}">
+                            <TextBox.InnerLeftContent>
+                                <materialIcons:MaterialIcon Kind="Magnify" Width="20" Height="20" Margin="10,0,4,0"
+                                                            Foreground="{DynamicResource SecondaryTextBrush}"/>
+                            </TextBox.InnerLeftContent>
+                        </TextBox>
+                        <TextBlock Grid.Column="1" Classes="ed-label" Text="Type:" Margin="8,0,0,0"/>
+                        <ComboBox Grid.Column="2" Classes="ed-combo" MinWidth="190"
+                                  ItemsSource="{Binding CategoryKeys}" SelectedItem="{Binding SelectedCategory}"/>
+                        <TextBlock Grid.Column="3" Classes="ed-label" Text="Sort:" Margin="8,0,0,0"/>
+                        <ComboBox Grid.Column="4" Classes="ed-combo"
+                                  ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSort}"/>
                     </Grid>
                 </Border>
 
-                <TextBlock Grid.Row="2"
-                           Text="No unsold exploration data"
-                           IsVisible="{Binding !HasItems}"
-                           HorizontalAlignment="Center"
-                           VerticalAlignment="Center"
-                           FontSize="18"
-                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                <!-- Bodies -->
+                <Border Grid.Row="1" Classes="ed-panel" Padding="12,8,12,12">
+                    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="6">
+                        <Grid ColumnDefinitions="44,2*,140,1.6*,150,110" ColumnSpacing="10" Margin="13,0,19,0" Height="32">
+                            <TextBlock Classes="ed-column-title" Text="#"/>
+                            <TextBlock Grid.Column="1" Classes="ed-column-title" Text="BODY"/>
+                            <TextBlock Grid.Column="2" Classes="ed-column-title" Text="SCANNED"/>
+                            <TextBlock Grid.Column="3" Classes="ed-column-title" Text="TYPE"/>
+                            <TextBlock Grid.Column="4" Classes="ed-column-title" Text="SCAN"/>
+                            <TextBlock Grid.Column="5" Classes="ed-column-title" HorizontalAlignment="Right" Text="VALUE"/>
+                        </Grid>
 
-                <!-- Virtualized: a long trip can leave thousands of unsold bodies -->
-                <ItemsControl Grid.Row="2"
-                              ItemsSource="{Binding Items}"
-                              IsVisible="{Binding HasItems}"
-                              Classes="data-table">
-                    <ItemsControl.Template>
-                        <ControlTemplate>
-                            <ScrollViewer>
-                                <ItemsPresenter Margin="0,0,20,0" />
-                            </ScrollViewer>
-                        </ControlTemplate>
-                    </ItemsControl.Template>
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <VirtualizingStackPanel />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="vm:ExplorerItemViewModel">
-                            <Grid ColumnDefinitions="2*,150,2*,110,120" ColumnSpacing="12"
-                                  Classes.waterworld="{Binding IsWaterWorld}"
-                                  Classes.earthlike="{Binding IsEarthlike}">
-                                <TextBlock Grid.Column="0" Text="{Binding Body}"
-                                           Classes="dashboard-value" TextTrimming="CharacterEllipsis"
-                                           Classes.waterworld="{Binding IsWaterWorld}"
-                                           Classes.earthlike="{Binding IsEarthlike}" />
-                                <TextBlock Grid.Column="1" Text="{Binding Scanned}" Classes="dashboard-label"
-                                           Classes.waterworld="{Binding IsWaterWorld}"
-                                           Classes.earthlike="{Binding IsEarthlike}" />
-                                <TextBlock Grid.Column="2" Text="{Binding Type}"
-                                           Classes="dashboard-label" TextTrimming="CharacterEllipsis"
-                                           Classes.waterworld="{Binding IsWaterWorld}"
-                                           Classes.earthlike="{Binding IsEarthlike}" />
-                                <TextBlock Grid.Column="3" Text="{Binding Scan}"
-                                           ToolTip.Tip="{Binding ScanTip}"
-                                           Classes="dashboard-value number" />
-                                <TextBlock Grid.Column="4" Text="{Binding Value}"
-                                           FontWeight="SemiBold"
-                                           Classes="dashboard-value number" />
-                            </Grid>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                        <ListBox Grid.Row="1" Classes="ed-table" ItemsSource="{Binding Items}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ExplorerItemViewModel">
+                                    <Grid ColumnDefinitions="44,2*,140,1.6*,150,110" ColumnSpacing="10" Margin="12,0,6,0">
+                                        <TextBlock Classes="ed-text s15 muted" VerticalAlignment="Center" Text="{Binding Number}"/>
+
+                                        <Grid Grid.Column="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                                            <Ellipse Classes="ed-planet" Tag="{Binding Kind}" Width="34" Height="34"/>
+                                            <TextBlock Grid.Column="1" Classes="ed-text s15 bold" VerticalAlignment="Center"
+                                                       ToolTip.Tip="{Binding Body}" Text="{Binding Body}"/>
+                                            <materialIcons:MaterialIcon Grid.Column="2" Kind="Crown" Width="20" Height="20"
+                                                                        Foreground="#F5C542"
+                                                                        ToolTip.Tip="Most valuable unsold body"
+                                                                        IsVisible="{Binding IsTop}"/>
+                                        </Grid>
+
+                                        <TextBlock Grid.Column="2" Classes="ed-text s14" VerticalAlignment="Center" Text="{Binding Scanned}"/>
+
+                                        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                            <materialIcons:MaterialIcon Kind="{Binding KindIcon}" Width="20" Height="20"
+                                                                        Foreground="{DynamicResource PrimaryAccentBrush}"/>
+                                            <TextBlock Classes="ed-text s14" VerticalAlignment="Center"
+                                                       ToolTip.Tip="{Binding Type}" Text="{Binding Type}"/>
+                                        </StackPanel>
+
+                                        <Border Grid.Column="4" Classes="scan-pill" Classes.first="{Binding IsFirstDiscovery}"
+                                                ToolTip.Tip="{Binding ScanTip}">
+                                            <TextBlock Classes="ed-text s13" VerticalAlignment="Center" Text="{Binding Scan}"/>
+                                        </Border>
+
+                                        <TextBlock Grid.Column="5" Classes="ed-text s15 bold value"
+                                                   Classes.top="{Binding IsTop}"
+                                                   Classes.earthlike="{Binding IsEarthlike}"
+                                                   Classes.waterworld="{Binding IsWaterWorld}"
+                                                   HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                   Text="{Binding Value}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <TextBlock Grid.Row="1"
+                                   Classes="ed-text s15 muted"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   IsVisible="{Binding !HasItems}"
+                                   Text="No unsold exploration data to show."/>
+
+                        <!-- Pager -->
+                        <Grid Grid.Row="2" ColumnDefinitions="Auto,*" Margin="4,6,4,0">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Classes="page" ToolTip.Tip="Previous page"
+                                        IsEnabled="{Binding HasPreviousPage}"
+                                        Command="{Binding PreviousPageCommand}">
+                                    <materialIcons:MaterialIcon Kind="ChevronLeft" Width="20" Height="20"/>
+                                </Button>
+                                <ItemsControl ItemsSource="{Binding Pages}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" Spacing="8"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ExplorerPageButton">
+                                            <Button Classes="page" Classes.current="{Binding IsCurrent}"
+                                                    Content="{Binding Number}"
+                                                    Command="{Binding $parent[UserControl].((vm:ExplorerViewModel)DataContext).GoToPageCommand}"
+                                                    CommandParameter="{Binding Number}"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button Classes="page" ToolTip.Tip="Next page"
+                                        IsEnabled="{Binding HasNextPage}"
+                                        Command="{Binding NextPageCommand}">
+                                    <materialIcons:MaterialIcon Kind="ChevronRight" Width="20" Height="20"/>
+                                </Button>
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" Classes="ed-text s14 muted"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center"
+                                       Text="{Binding RangeText}"/>
+                        </Grid>
+                    </Grid>
+                </Border>
             </Grid>
-        </Border>
+        </Grid>
     </Grid>
 </UserControl>

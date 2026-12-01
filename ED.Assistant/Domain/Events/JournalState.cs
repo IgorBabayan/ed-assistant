@@ -22,6 +22,7 @@ public sealed class JournalState
     public List<EvaluatorChange> PendingEvaluatorChanges { get; } = [];
     
     public List<BioAlert> PendingAlerts { get; } = [];
+    public List<SampleAlert> PendingSamples { get; } = [];
 
     public Dictionary<int, ScanEvent> Scans { get; } = new();
     public Dictionary<int, SAASignalsFoundEvent> SAASignals { get; } = new();

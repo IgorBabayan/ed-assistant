@@ -82,32 +82,70 @@ public class JournalStateApplierTests
         Assert.Equal(new[] { 2, 3 }, state.Scans.Keys.Order());
     }
 
+    private static string OrganicAt(string time, long system, int body, string scanType,
+        string species = "$Codex_Ent_Bacterial_01_Name;", string name = "Bacterium Aurasus") =>
+        $$"""{"timestamp":"2026-01-01T10:{{time}}Z","event":"ScanOrganic","ScanType":"{{scanType}}","Genus":"$Codex_Ent_Bacterial_Genus_Name;","Species":"{{species}}","Species_Localised":"{{name}}","Body":{{body}},"SystemAddress":{{system}}}""";
+
     [Fact]
-    public async Task FirstSample_CreatesOneEvaluatorChange()
+    public async Task ThirdSample_RecordsTheSpeciesOnce()
     {
         var state = await ApplyAsync(
             Jump(1),
             Scan(1, 5, wasFootfalled: false),
-            Organic(1, 5, "Log"),
-            Organic(1, 5, "Sample"),
-            Organic(1, 5, "Sample"),
-            Organic(1, 5, "Analyse"));
+            OrganicAt("01:00", 1, 5, "Log"),
+            OrganicAt("02:00", 1, 5, "Sample"),
+            OrganicAt("03:00", 1, 5, "Sample"),
+            OrganicAt("03:00", 1, 5, "Analyse"));
 
-        var change = Assert.IsType<OrganicSampled>(Assert.Single(state.PendingEvaluatorChanges));
-        Assert.Equal(1L, change.SystemAddress);
-        Assert.Equal(5, change.BodyId);
-        Assert.Equal("$Codex_Ent_Bacterial_01_Name;", change.SpeciesId);
-        Assert.True(change.HasFirstFootStep);
+        var sampled = Assert.Single(state.PendingEvaluatorChanges.OfType<OrganicSampled>());
+        Assert.Equal(1L, sampled.SystemAddress);
+        Assert.Equal(5, sampled.BodyId);
+        Assert.Equal("$Codex_Ent_Bacterial_01_Name;", sampled.SpeciesId);
+        Assert.Equal(new DateTime(2026, 1, 1, 10, 3, 0, DateTimeKind.Utc), sampled.Timestamp.ToUniversalTime());
+        Assert.True(sampled.HasFirstFootStep);
         Assert.Equal(4, state.Organics.Count);
     }
 
     [Fact]
-    public async Task Sample_OnFootfalledBody_HasNoFirstFootStep()
+    public async Task TwoOfThreeSamples_AreNotCollected()
     {
-        var state = await ApplyAsync(Jump(1), Scan(1, 5, wasFootfalled: true), Organic(1, 5, "Sample"));
+        // The bug: the second sample used to record the species in the Evaluator
+        var state = await ApplyAsync(
+            Jump(1),
+            Scan(1, 5),
+            OrganicAt("01:00", 1, 5, "Log"),
+            OrganicAt("02:00", 1, 5, "Sample"));
+
+        Assert.Empty(state.PendingEvaluatorChanges.OfType<OrganicSampled>());
+
+        // ...and removes what an older version recorded at that second sample
+        var incomplete = Assert.Single(state.PendingEvaluatorChanges.OfType<OrganicSampleIncomplete>());
+        Assert.Equal(new DateTime(2026, 1, 1, 10, 2, 0, DateTimeKind.Utc), incomplete.Timestamp.ToUniversalTime());
+        Assert.Equal(5, incomplete.BodyId);
+    }
+
+    [Fact]
+    public async Task Analyse_OnFootfalledBody_HasNoFirstFootStep()
+    {
+        var state = await ApplyAsync(Jump(1), Scan(1, 5, wasFootfalled: true), Organic(1, 5, "Analyse"));
 
         var change = Assert.IsType<OrganicSampled>(Assert.Single(state.PendingEvaluatorChanges));
         Assert.False(change.HasFirstFootStep);
+    }
+
+    [Fact]
+    public async Task Samples_RaiseOneAlertPerSample()
+    {
+        var state = await ApplyAsync(
+            Jump(1),
+            OrganicAt("01:00", 1, 5, "Log"),
+            OrganicAt("02:00", 1, 5, "Sample"),
+            OrganicAt("03:00", 1, 5, "Sample"),
+            OrganicAt("03:00", 1, 5, "Analyse"));
+
+        Assert.Equal(new[] { 1, 2, 3 }, state.PendingSamples.Select(a => a.Samples));
+        Assert.All(state.PendingSamples, a => Assert.Equal("Bacterium Aurasus", a.Species));
+        Assert.All(state.PendingSamples, a => Assert.Equal(5, a.BodyId));
     }
 
     [Fact]

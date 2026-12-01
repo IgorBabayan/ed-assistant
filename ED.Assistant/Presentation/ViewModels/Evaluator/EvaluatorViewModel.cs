@@ -1,44 +1,90 @@
-using System.Diagnostics;
-using System.Globalization;
 using Avalonia.Threading;
+using ED.Assistant.Application.Catalog;
 using ED.Assistant.Application.Evaluation;
 using ED.Assistant.Data.Repository;
 using ED.Assistant.Extensions;
+using ED.Assistant.Presentation.Collections;
+using ED.Assistant.Presentation.Helpers.Evaluator;
+using ED.Assistant.Presentation.Helpers.Exobiology;
+using ED.Assistant.Presentation.ViewModels.System;
 using Microsoft.Extensions.DependencyInjection;
 using EvaluatorEntity = ED.Assistant.Data.Evaluator.Evaluator;
 
 namespace ED.Assistant.Presentation.ViewModels.Evaluator;
 
+/// <summary>
+/// Unsold exobiology data: species with all three samples taken (from the database) and, for the
+/// current system, the species still being sampled. Only collected species count in the values.
+/// </summary>
 public sealed partial class EvaluatorViewModel : LoadableViewModel
 {
 	private readonly IServiceScopeFactory _scopeFactory;
 	private readonly IEvaluatorImportService _importService;
 	private readonly IEvaluatorSyncService _syncService;
+	private readonly IGenusCatalog _genusCatalog;
 
-	// Only the newest samples are loaded up front; older ones are fetched as the list scrolls
-	private const int PageSize = 100;
+	// Unsold rows change only on sync, sale or import: the database is not read for every journal line
+	private volatile bool _databaseChanged = true;
+	private IReadOnlyList<EvaluatorRowViewModel> _collected = [];
+	private IReadOnlyList<EvaluatorRowViewModel> _rows = [];
+	private IReadOnlyDictionary<int, Genus> _catalog = new Dictionary<int, Genus>();
+	private long? _systemAddress;
+	private ScanEvent[] _scans = [];
 
-	// RefreshAsync is serialized by LoadableViewModel, but LoadMore comes from the view: this keeps them apart
-	private readonly SemaphoreSlim _pageGate = new(1, 1);
+	public BulkObservableCollection<EvaluatorRowViewModel> Items { get; } = [];
 
-	// Paging state, only touched while holding _pageGate.
-	// Keyset cursor = last loaded row in (DateCreation desc, Id desc) order: unlike Skip(),
-	// it doesn't shift or duplicate rows when new samples arrive between pages.
-	private (DateTime DateCreation, int Id)? _cursor;
-	private int _loadedCount;
-	private volatile bool _hasMore;
-
-	public ObservableCollection<EvaluatorItemViewModel> Items { get; } = [];
+	public IReadOnlyList<string> SortOptions => EvaluatorRows.Sorts;
 
 	[ObservableProperty]
-	public partial int UnsoldCount { get; set; }
+	[NotifyPropertyChangedFor(nameof(IsAllFilter), nameof(IsCollectedFilter), nameof(IsInProgressFilter))]
+	public partial string SelectedFilter { get; set; } = EvaluatorRows.FilterAll;
 
 	[ObservableProperty]
-	public partial string UnsoldValue { get; set; } = "—";
+	public partial string SearchText { get; set; } = string.Empty;
 
 	[ObservableProperty]
-	public partial int FirstFootStepCount { get; set; }
-	
+	public partial string SelectedSort { get; set; } = EvaluatorRows.SortTotal;
+
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(HasSelection))]
+	public partial EvaluatorRowViewModel? SelectedRow { get; set; }
+
+	/// <summary>Spawn rules of the selected species.</summary>
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(HasSelectedRules))]
+	public partial IReadOnlyList<OrganicSpawnRuleViewModel> SelectedRules { get; private set; } = [];
+
+	public bool HasSelectedRules => SelectedRules.Count > 0;
+
+	// Summary tiles
+	[ObservableProperty]
+	public partial int SpeciesCount { get; private set; }
+
+	[ObservableProperty]
+	public partial int CollectedCount { get; private set; }
+
+	[ObservableProperty]
+	public partial int InProgressCount { get; private set; }
+
+	[ObservableProperty]
+	public partial string SamplesText { get; private set; } = "0 / 0";
+
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(SamplesAngle), nameof(SamplesPercentText))]
+	public partial double SamplesPercent { get; private set; }
+
+	[ObservableProperty]
+	public partial string BaseValueText { get; private set; } = "—";
+
+	[ObservableProperty]
+	public partial string BonusText { get; private set; } = "—";
+
+	[ObservableProperty]
+	public partial string TotalText { get; private set; } = "—";
+
+	[ObservableProperty]
+	public partial int FirstFootStepCount { get; private set; }
+
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(HasImportMessage))]
 	public partial string? ImportMessage { get; set; }
@@ -50,16 +96,32 @@ public sealed partial class EvaluatorViewModel : LoadableViewModel
 
 	public bool HasItems => Items.Count > 0;
 
-	protected override bool ReactsToJournalChanges => false;
+	public bool HasSelection => SelectedRow is not null;
+
+	public bool IsAllFilter => SelectedFilter == EvaluatorRows.FilterAll;
+	public bool IsCollectedFilter => SelectedFilter == EvaluatorRows.FilterCollected;
+	public bool IsInProgressFilter => SelectedFilter == EvaluatorRows.FilterInProgress;
+
+	public string SpeciesCaption => $"{CollectedCount} collected • {InProgressCount} in progress";
+
+	public string AllFilterText => $"All ({SpeciesCount})";
+	public string CollectedFilterText => $"Collected ({CollectedCount})";
+	public string InProgressFilterText => $"In progress ({InProgressCount})";
+
+	/// <summary>Sweep of the samples ring, 0…360°.</summary>
+	public double SamplesAngle => SamplesPercent * 3.6;
+
+	public string SamplesPercentText => $"{Math.Floor(SamplesPercent):0}%";
 
 	public EvaluatorViewModel(IJournalLoaderService journalLoader, IJournalStateStore stateStore,
 		IMemoryCache memoryCache, IServiceScopeFactory scopeFactory, IEvaluatorImportService importService,
-		IEvaluatorSyncService syncService)
+		IEvaluatorSyncService syncService, IGenusCatalog genusCatalog)
 		: base(journalLoader, stateStore, memoryCache)
 	{
 		_scopeFactory = scopeFactory;
 		_importService = importService;
 		_syncService = syncService;
+		_genusCatalog = genusCatalog;
 		_syncService.DataChanged += OnDataChanged;
 
 		// An import writes to the DB without touching the journal state, so StateChanged won't fire
@@ -70,18 +132,130 @@ public sealed partial class EvaluatorViewModel : LoadableViewModel
 	{
 		_importService.Imported -= OnImported;
 		_syncService.DataChanged -= OnDataChanged;
-		_pageGate.Dispose();
 		base.OnDispose();
 	}
 
-	// The evaluator lives in the DB; the journal state is only the trigger
-	protected override Task UpdateFromStateAsync(JournalState state,
-		CancellationToken cancellationToken = default) => RefreshAsync(cancellationToken);
-	
+	protected override async Task UpdateFromStateAsync(JournalState state,
+		CancellationToken cancellationToken = default)
+	{
+		// Copy what is needed before the first await: the watcher keeps changing the shared state
+		var snapshot = new JournalState { FSDJump = state.FSDJump, Location = state.Location };
+		snapshot.Organics.AddRange(state.Organics);
+		foreach (var pair in state.Scans)
+			snapshot.Scans.Add(pair.Key, pair.Value);
+
+		var catalog = await _genusCatalog.GetAllAsync(cancellationToken);
+
+		var collected = _collected;
+		if (_databaseChanged)
+		{
+			_databaseChanged = false;
+			collected = await LoadCollectedAsync(cancellationToken);
+		}
+
+		var inProgress = EvaluatorRows.InProgress(snapshot, catalog);
+		cancellationToken.ThrowIfCancellationRequested();
+
+		await Dispatcher.UIThread.InvokeAsync(() =>
+		{
+			_catalog = catalog.GroupBy(g => g.Id).ToDictionary(g => g.Key, g => g.First());
+			_systemAddress = snapshot.CurrentSystemAddress;
+			_scans = [.. snapshot.Scans.Values.Where(s => s.SystemAddress == _systemAddress)];
+			Apply(collected, inProgress);
+		});
+	}
+
+	/// <summary>Shows collected and in-progress rows. UI thread only.</summary>
+	internal void Apply(IReadOnlyList<EvaluatorRowViewModel> collected, IReadOnlyList<EvaluatorRowViewModel> inProgress)
+	{
+		_collected = collected;
+		_rows = [.. collected, .. inProgress];
+
+		CollectedCount = collected.Count;
+		InProgressCount = inProgress.Count;
+		SpeciesCount = _rows.Count;
+		FirstFootStepCount = collected.Count(r => r.HasBonus);
+
+		var taken = _rows.Sum(r => Math.Min(r.Samples, EvaluatorRows.SamplesPerSpecies));
+		var needed = _rows.Count * EvaluatorRows.SamplesPerSpecies;
+		SamplesText = $"{taken} / {needed}";
+		SamplesPercent = needed == 0 ? 0 : taken * 100.0 / needed;
+
+		// Values: collected species only, the others aren't worth anything yet
+		BaseValueText = Compact(collected.Sum(r => r.BaseValue));
+		BonusText = Compact(collected.Sum(r => r.Bonus));
+		TotalText = Compact(collected.Sum(r => r.Total));
+
+		OnPropertyChanged(nameof(SpeciesCaption));
+		OnPropertyChanged(nameof(AllFilterText));
+		OnPropertyChanged(nameof(CollectedFilterText));
+		OnPropertyChanged(nameof(InProgressFilterText));
+
+		ApplyFilters();
+	}
+
+	partial void OnSelectedFilterChanged(string value) => ApplyFilters();
+
+	partial void OnSearchTextChanged(string value) => ApplyFilters();
+
+	partial void OnSelectedSortChanged(string value) => ApplyFilters();
+
+	partial void OnSelectedRowChanged(EvaluatorRowViewModel? value) => SelectedRules = BuildRules(value);
+
+	[RelayCommand]
+	private void ShowFilter(string? filter) =>
+		SelectedFilter = filter is EvaluatorRows.FilterCollected or EvaluatorRows.FilterInProgress
+			? filter
+			: EvaluatorRows.FilterAll;
+
 	[RelayCommand]
 	private void DismissImportMessage() => ImportMessage = null;
 
-	private void OnDataChanged(object? sender, EventArgs e) => Invalidate();
+	private void ApplyFilters()
+	{
+		var selected = SelectedRow?.Key;
+		var rows = EvaluatorRows.Apply(_rows, SelectedFilter, SearchText, SelectedSort);
+
+		Items.ReplaceAll(rows);
+		SelectedRow = rows.FirstOrDefault(r => r.Key == selected) ?? rows.FirstOrDefault();
+		OnPropertyChanged(nameof(HasItems));
+	}
+
+	private IReadOnlyList<OrganicSpawnRuleViewModel> BuildRules(EvaluatorRowViewModel? row)
+	{
+		if (row?.GenusId is not { } id || !_catalog.TryGetValue(id, out var genus))
+			return [];
+
+		// The body is known for the current system only; elsewhere the rules are listed as they are
+		var body = row.SystemAddress == _systemAddress && row.BodyId is { } bodyId
+			? _scans.FirstOrDefault(s => s.BodyId == bodyId)
+			: null;
+
+		return BiologyRuleDisplayBuilder.Build(genus, body, _scans, isConfirmed: row.IsCollected);
+	}
+
+	private async Task<IReadOnlyList<EvaluatorRowViewModel>> LoadCollectedAsync(CancellationToken cancellationToken)
+	{
+		// Microsoft.Data.Sqlite executes "async" queries synchronously: keep the DB work off the UI thread
+		return await Task.Run(async () =>
+		{
+			using var scope = _scopeFactory.CreateScope();
+			var repository = scope.ServiceProvider.GetRequiredService<IRepository<EvaluatorEntity>>();
+
+			// The IsActive query filter hides sold rows: what is left is what the commander carries
+			var rows = await repository.AsNoTracking()
+				.Include(x => x.Genus)
+				.ToListAsync(cancellationToken);
+
+			return rows.Select(EvaluatorRows.FromEntity).ToArray();
+		}, cancellationToken);
+	}
+
+	private void OnDataChanged(object? sender, EventArgs e)
+	{
+		_databaseChanged = true;
+		Invalidate();
+	}
 
 	private void OnImported(object? sender, EvaluatorImportResult result)
 	{
@@ -96,152 +270,11 @@ public sealed partial class EvaluatorViewModel : LoadableViewModel
 		});
 
 		if (result.IsSuccess)
+		{
+			_databaseChanged = true;
 			Invalidate();
-	}
-
-	private async Task RefreshAsync(CancellationToken cancellationToken = default)
-	{
-		await _pageGate.WaitAsync(cancellationToken);
-		try
-		{
-			// Re-read as many rows as are already shown, so a new sample doesn't snap the list back to page 1
-			var take = Math.Max(PageSize, _loadedCount);
-
-			// Runs on the UI thread when navigating here, and Microsoft.Data.Sqlite executes
-			// "async" queries synchronously: keep the DB work off the UI thread
-			var (totals, firstFootSteps, rows) = await Task.Run(async () =>
-			{
-				using var scope = _scopeFactory.CreateScope();
-				var repository = scope.ServiceProvider.GetRequiredService<IRepository<EvaluatorEntity>>();
-
-				// The IsActive query filter already hides sold rows
-				var active = repository.AsNoTracking();
-
-				// SQLite can't SUM decimals server-side: fetch only the Total column and add it up in memory
-				var allTotals = await active.Select(x => x.Total).ToListAsync(cancellationToken);
-				var footSteps = await active.CountAsync(x => x.HasFirstFootStep, cancellationToken);
-				var page = await NextPage(active, null, take + 1).ToListAsync(cancellationToken);
-
-				return (allTotals, footSteps, page);
-			}, cancellationToken);
-
-			var hasMore = TrimPage(rows, take);
-			var items = rows.Select(EvaluatorItemViewModel.From).ToArray();
-			var total = totals.Sum();
-
-			await Dispatcher.UIThread.InvokeAsync(() =>
-			{
-				Items.Clear();
-				foreach (var item in items)
-					Items.Add(item);
-
-				UnsoldCount = totals.Count;
-				UnsoldValue = total > 0 ? total.ToCompact() : "—";
-				FirstFootStepCount = firstFootSteps;
-
-				OnPropertyChanged(nameof(HasItems));
-			});
-
-			_loadedCount = items.Length;
-			_cursor = rows.Count > 0 ? (rows[^1].DateCreation, rows[^1].Id) : null;
-			_hasMore = hasMore;
-		}
-		finally
-		{
-			_pageGate.Release();
 		}
 	}
 
-	/// <summary>Appends the next page of older samples. Called by the view when scrolled near the bottom.</summary>
-	[RelayCommand]
-	private async Task LoadMoreAsync()
-	{
-		if (!_hasMore)
-			return;
-
-		await _pageGate.WaitAsync();
-		try
-		{
-			// A refresh may have run while we waited
-			if (!_hasMore || _cursor is not { } cursor)
-				return;
-
-			var rows = await Task.Run(async () =>
-			{
-				using var scope = _scopeFactory.CreateScope();
-				var repository = scope.ServiceProvider.GetRequiredService<IRepository<EvaluatorEntity>>();
-				return await NextPage(repository.AsNoTracking(), cursor, PageSize + 1).ToListAsync();
-			});
-
-			var hasMore = TrimPage(rows, PageSize);
-			var items = rows.Select(EvaluatorItemViewModel.From).ToArray();
-
-			await Dispatcher.UIThread.InvokeAsync(() =>
-			{
-				foreach (var item in items)
-					Items.Add(item);
-			});
-
-			_loadedCount += items.Length;
-			if (rows.Count > 0)
-				_cursor = (rows[^1].DateCreation, rows[^1].Id);
-			_hasMore = hasMore;
-		}
-		catch (Exception ex)
-		{
-			Debug.WriteLine($"{nameof(EvaluatorViewModel)} load more failed: {ex}");
-		}
-		finally
-		{
-			_pageGate.Release();
-		}
-	}
-
-	// Newest first; Id breaks ties between samples recorded at the same moment
-	private static IQueryable<EvaluatorEntity> NextPage(IQueryable<EvaluatorEntity> active,
-		(DateTime DateCreation, int Id)? after, int take)
-	{
-		if (after is { } c)
-			active = active.Where(x => x.DateCreation < c.DateCreation
-			                           || (x.DateCreation == c.DateCreation && x.Id < c.Id));
-
-		return active
-			.Include(x => x.Genus)
-			.OrderByDescending(x => x.DateCreation)
-			.ThenByDescending(x => x.Id)
-			.Take(take);
-	}
-
-	// Pages are queried with one extra row to know whether more exist without a COUNT
-	private static bool TrimPage(List<EvaluatorEntity> rows, int pageSize)
-	{
-		if (rows.Count <= pageSize)
-			return false;
-
-		rows.RemoveRange(pageSize, rows.Count - pageSize);
-		return true;
-	}
-}
-
-public sealed class EvaluatorItemViewModel
-{
-	public string Name { get; init; } = string.Empty;
-	public string Sampled { get; init; } = string.Empty;
-	public string BaseValue { get; init; } = "—";
-	public string Multiplier { get; init; } = "×1";
-	public string Total { get; init; } = "—";
-	public bool HasFirstFootStep { get; init; }
-
-	public static EvaluatorItemViewModel From(EvaluatorEntity entity) => new()
-	{
-		Name = entity.Genus.Name,
-		// SQLite returns Kind=Unspecified; journal timestamps are UTC
-		Sampled = DateTime.SpecifyKind(entity.DateCreation, DateTimeKind.Utc)
-			.ToLocalTime()
-			.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture),
-		BaseValue = entity.Genus.Value.ToMillions(),
-		Multiplier = entity.HasFirstFootStep ? "×5" : "×1",
-		Total = entity.Total.ToMillions(),
-		HasFirstFootStep = entity.HasFirstFootStep
-	};
+	private static string Compact(decimal value) => value > 0 ? value.ToCompact() : "—";
 }

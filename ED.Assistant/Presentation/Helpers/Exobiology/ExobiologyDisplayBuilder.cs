@@ -1,6 +1,7 @@
 using System.Globalization;
 using ED.Assistant.Domain.Types;
 using ED.Assistant.Extensions;
+using ED.Assistant.Presentation.Helpers.Bodies;
 using ED.Assistant.Presentation.ViewModels.System;
 
 namespace ED.Assistant.Presentation.Helpers.Exobiology;
@@ -220,7 +221,13 @@ internal static class ExobiologyDisplayBuilder
             var displayPlanet = new OrganicPlanetViewModel
             {
                 BodyId = planet.BodyId,
-                BodyName = $"{body.BodyName} ({collectedSignals}/{signalCount} signals) ({valueText})"
+                BodyName = $"{body.BodyName} ({collectedSignals}/{signalCount} signals) ({valueText})",
+                Name = body.BodyName,
+                PlanetKind = BodyKinds.From(scan?.PlanetClass, scan?.StarType),
+                SignalCount = signalCount,
+                CompletedCount = collectedSignals,
+                ValueText = valueText,
+                IsComplete = isComplete
             };
 
             var ordered = planet.Signals

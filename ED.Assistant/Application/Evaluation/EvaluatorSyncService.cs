@@ -50,6 +50,10 @@ internal sealed class EvaluatorSyncService : IEvaluatorSyncService, IDisposable
 					case OrganicDataSold sold:
 						await ApplySaleAsync(sold, catalog, evaluatorRepository, cancellationToken);
 						break;
+
+					case OrganicSampleIncomplete incomplete:
+						await RemoveIncompleteAsync(incomplete, catalog, evaluatorRepository, cancellationToken);
+						break;
 				}
 
 				// Save per change so later changes in the same batch see rows inserted before them
@@ -127,6 +131,36 @@ internal sealed class EvaluatorSyncService : IEvaluatorSyncService, IDisposable
 			Total = genus.Value * (sampled.HasFirstFootStep ? FirstFootStepMultiplier : 1),
 			IsActive = true
 		});
+	}
+
+	/// <summary>
+	/// Removes the unsold row that versions before 1.0.31 wrote at the second sample of a species:
+	/// same species, body and timestamp. A row written by <see cref="OrganicSampled"/> has the timestamp
+	/// of the Analyse event, so it never matches.
+	/// </summary>
+	private static async Task RemoveIncompleteAsync(OrganicSampleIncomplete incomplete,
+		Dictionary<string, Genus> catalog, IRepository<EvaluatorEntity> repository,
+		CancellationToken cancellationToken)
+	{
+		if (!catalog.TryGetValue(incomplete.SpeciesId, out var genus))
+			return;
+
+		var genusId = genus.Id;
+		var systemAddress = incomplete.SystemAddress;
+		var bodyId = incomplete.BodyId;
+		var timestamp = incomplete.Timestamp;
+
+		// Query filter: unsold rows only, a sold one is history and stays
+		var rows = await repository.ListAsync(
+			x => x.GenusId == genusId
+			     && x.DateCreation == timestamp
+			     && x.SystemAddress == systemAddress
+			     && x.BodyId == bodyId,
+			tracking: true,
+			cancellationToken: cancellationToken);
+
+		foreach (var row in rows)
+			repository.Remove(row);
 	}
 
 	private static async Task ApplySaleAsync(OrganicDataSold sold,

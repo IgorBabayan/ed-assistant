@@ -1,0 +1,216 @@
+using ED.Assistant.Application.Catalog;
+using ED.Assistant.Application.Path;
+using ED.Assistant.Application.Settings;
+using ED.Assistant.Domain.Config;
+using ED.Assistant.Presentation.Helpers.Bodies;
+using ED.Assistant.Presentation.Helpers.Exobiology;
+using ED.Assistant.Presentation.ViewModels.Exobiology;
+using ED.Assistant.Presentation.ViewModels.System;
+using ED.Assistant.Tests.Inventory;
+using Genus = ED.Assistant.Data.Biology.Genus;
+
+namespace ED.Assistant.Tests.Exobiology;
+
+/// <summary>The redesigned Exobiology page: planet cards, Collected / Not Collected, filters.</summary>
+public sealed class ExobiologyPageTests
+{
+    // Body 2: Bacterium Aurasus complete, Stratum Tectonicas at 2 of 3 samples
+    // Body 3: Bacterium Cerbrus predicted, Osseus excluded by DSS
+    private static IReadOnlyList<OrganicPlanetViewModel> Planets()
+    {
+        var two = new OrganicPlanetViewModel
+        {
+            BodyId = 2, Name = "Byeia 2", PlanetKind = BodyKinds.HighMetal, SignalCount = 2, CompletedCount = 1, ValueText = "1 M - 95 M"
+        };
+        two.Signals.Add(new OrganicSignalViewModel
+        {
+            SpeciesId = "aurasus", Name = "Bacterium Aurasus", BiologyType = "Bacterium", CollectedCount = 3, Value = 1_000_000
+        });
+        two.Signals.Add(new OrganicSignalViewModel
+        {
+            SpeciesId = "tectonicas", Name = "Stratum Tectonicas", BiologyType = "Stratum", CollectedCount = 2, Value = 19_010_000
+        });
+
+        var three = new OrganicPlanetViewModel
+        {
+            BodyId = 3, Name = "Byeia 3", PlanetKind = BodyKinds.Icy, SignalCount = 2, ValueText = "1.69 M - 8.45 M"
+        };
+        three.Signals.Add(new OrganicSignalViewModel
+        {
+            SpeciesId = "cerbrus", Name = "Bacterium Cerbrus", BiologyType = "Bacterium", IsPrediction = true, Type = "Predicted", Value = 1_689_800
+        });
+        three.Signals.Add(new OrganicSignalViewModel
+        {
+            SpeciesId = "osseus", Name = "Osseus Discus", BiologyType = "Osseus", IsPrediction = true, IsExcluded = true,
+            Type = "Excluded by DSS", Value = 12_934_900
+        });
+
+        return [two, three];
+    }
+
+    private static string[] Names(IEnumerable<OrganicSignalViewModel> rows) => [.. rows.Select(r => r.DisplayName)];
+
+    [Fact]
+    public void Status_OfEachRow()
+    {
+        var planets = Planets();
+        var rows = planets.SelectMany(p => p.Signals).ToArray();
+
+        Assert.Equal(new[] { "Collected", "In progress 2/3", "Predicted", "Excluded by DSS" }, rows.Select(r => r.StatusText));
+        Assert.Equal(new[] { "complete", "progress", "predicted", "excluded" }, rows.Select(r => r.StatusKind));
+        Assert.Equal(new[] { true, true, false, false }, rows.Select(r => r.IsCollected));
+        Assert.Equal("2 / 3", rows[1].SamplesText);
+    }
+
+    [Fact]
+    public void GenusOnlyRow_IsNamedAfterTheGenus()
+    {
+        var row = new OrganicSignalViewModel { Type = "Fungoida", Name = "—" };
+
+        Assert.Equal("Fungoida (species unknown)", row.DisplayName);
+        Assert.Equal("Genus detected", row.StatusText);
+        Assert.False(row.IsCollected);
+    }
+
+    [Fact]
+    public void ImageIsOnlyLoadedWhenTheRowIsOpen()
+    {
+        var row = new OrganicSignalViewModel { BiologyId = 1201 };
+        var changed = new List<string?>();
+        row.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        Assert.Null(row.ImageId);
+
+        row.IsExpanded = true;
+
+        Assert.Equal(1201, row.ImageId);
+        Assert.Contains(nameof(OrganicSignalViewModel.ImageId), changed);
+    }
+
+    [Fact]
+    public void Filter_SplitsCollectedAndNotCollected()
+    {
+        var cards = ExobiologyFilter.Apply(Planets(), null, ExobiologyFilter.All, ExobiologyFilter.All, ExobiologyFilter.SortPlanet, hideExcluded: false);
+
+        Assert.Equal(new[] { "Byeia 2", "Byeia 3" }, cards.Select(c => c.Name));
+        Assert.Equal(new[] { "Bacterium Aurasus", "Stratum Tectonicas" }, Names(cards[0].Collected));
+        Assert.Empty(cards[0].NotCollected);
+        Assert.Empty(cards[1].Collected);
+        Assert.Equal(new[] { "Bacterium Cerbrus", "Osseus Discus" }, Names(cards[1].NotCollected));
+        Assert.Equal("Range: 1 M - 95 M", cards[0].ValueText);
+        Assert.Equal("1 / 2", cards[0].SamplesText);
+        Assert.Equal(1, cards[1].SpeciesCount); // the excluded prediction doesn't count
+    }
+
+    [Fact]
+    public void Filter_HidesExcludedSpecies()
+    {
+        var cards = ExobiologyFilter.Apply(Planets(), null, null, null, null, hideExcluded: true);
+
+        Assert.Equal(new[] { "Bacterium Cerbrus" }, Names(cards[1].NotCollected));
+    }
+
+    [Fact]
+    public void Filter_ByStatusTypeAndSearch()
+    {
+        var notCollected = ExobiologyFilter.Apply(Planets(), null, ExobiologyFilter.StatusNotCollected, null, null, false);
+        Assert.Equal(new[] { "Byeia 3" }, notCollected.Select(c => c.Name));
+
+        var bacteria = ExobiologyFilter.Apply(Planets(), null, null, "Bacterium", null, false);
+        Assert.Equal(new[] { "Bacterium Aurasus" }, Names(bacteria[0].Collected));
+        Assert.Equal(new[] { "Bacterium Cerbrus" }, Names(bacteria[1].NotCollected));
+
+        var bySpecies = ExobiologyFilter.Apply(Planets(), "tecton", null, null, null, false);
+        Assert.Equal(new[] { "Stratum Tectonicas" }, Names(Assert.Single(bySpecies).Collected));
+
+        // A planet name shows the whole planet
+        var byPlanet = ExobiologyFilter.Apply(Planets(), "byeia 3", null, null, null, false);
+        Assert.Equal(2, Assert.Single(byPlanet).NotCollectedCount);
+    }
+
+    [Fact]
+    public void Filter_SortsByValue()
+    {
+        var cards = ExobiologyFilter.Apply(Planets(), null, null, null, ExobiologyFilter.SortValue, false);
+
+        // Excluded species don't count: 19 M on body 2 beats 1.7 M on body 3
+        Assert.Equal(new[] { "Byeia 2", "Byeia 3" }, cards.Select(c => c.Name));
+    }
+
+    [Fact]
+    public void Genera_ForTheTypeFilter()
+        => Assert.Equal(new[] { "All", "Bacterium", "Osseus", "Stratum" }, ExobiologyFilter.Genera(Planets()));
+
+    [Fact]
+    public void Page_ShowsTheSystemSummary()
+    {
+        using var vm = CreateViewModel();
+
+        vm.Apply(Planets());
+
+        Assert.Equal(2, vm.PlanetCount);
+        Assert.Equal(4, vm.SignalCount);
+        Assert.Equal(3, vm.SpeciesCount);
+        Assert.Equal("1 / 4", vm.SamplesText);
+        Assert.Equal("25%", vm.CompletionText);
+        Assert.Equal(90, vm.CompletionAngle);
+        Assert.True(vm.HasBiologicalSignals);
+        Assert.Equal(new[] { "All", "Bacterium", "Osseus", "Stratum" }, vm.Genera);
+    }
+
+    [Fact]
+    public void Page_KeepsOpenRowsAndClosedPlanetsAcrossJournalUpdates()
+    {
+        using var vm = CreateViewModel();
+        vm.Apply(Planets());
+
+        vm.Planets[0].Collected[1].IsExpanded = true; // Stratum Tectonicas
+        vm.Planets[1].IsExpanded = false;
+
+        // Every journal line rebuilds the rows
+        vm.Apply(Planets());
+
+        Assert.True(vm.Planets[0].Collected[1].IsExpanded);
+        Assert.False(vm.Planets[0].Collected[0].IsExpanded);
+        Assert.False(vm.Planets[1].IsExpanded);
+        Assert.True(vm.Planets[0].IsExpanded);
+    }
+
+    [Fact]
+    public void Page_NoMatch_ShowsTheEmptyState()
+    {
+        using var vm = CreateViewModel();
+        vm.Apply(Planets());
+
+        vm.SearchText = "Tussock";
+
+        Assert.Empty(vm.Planets);
+        Assert.True(vm.HasNoResults);
+    }
+
+    private static ExobiologyViewModel CreateViewModel() => new(new NoopLoader(), PageServices.StateStore(),
+        PageServices.Cache(), new EmptyCatalog(), new Settings(), new Paths());
+
+    private sealed class EmptyCatalog : IGenusCatalog
+    {
+        public Task<IReadOnlyList<Genus>> GetAllAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<Genus>>([]);
+
+        public Task<IReadOnlyDictionary<string, Genus>> GetByCodexNameAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyDictionary<string, Genus>>(new Dictionary<string, Genus>());
+    }
+
+    private sealed class Settings : ISettingsStorage
+    {
+        public event Action<AppSettings>? SettingsSaved { add { } remove { } }
+        public Task SaveAsync(string filePath, AppSettings settings, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task<AppSettings> LoadAsync(string filePath, CancellationToken cancellationToken = default) => Task.FromResult(new AppSettings());
+        public AppSettings Load(string filePath) => new();
+    }
+
+    private sealed class Paths : IPathFinder
+    {
+        public string GetPathToLogs() => "logs";
+        public string GetConfigPath() => "config.json";
+    }
+}

@@ -43,10 +43,31 @@ internal class JournalStateApplier : IJournalStateApplier
 
 		dispatcher.On<ScanOrganicEvent>(ScanOrganicEvent.EventName, e =>
 		{
-			if (IsFirstSample(state, e))
+			var previous = PreviousScan(state, e);
+
+			if (e.ScanType == ScanType.Analyse)
 			{
-				state.PendingEvaluatorChanges.Add(new OrganicSampled(
-					e.Timestamp, e.SystemAddress, e.BodyId, e.SpeciesId, HasFirstFootStep(state, e)));
+				// Third sample: only now is the species collected and worth something when sold
+				if (previous?.ScanType != ScanType.Analyse)
+				{
+					state.PendingEvaluatorChanges.Add(new OrganicSampled(
+						e.Timestamp, e.SystemAddress, e.BodyId, e.SpeciesId, HasFirstFootStep(state, e)));
+					state.PendingSamples.Add(new SampleAlert(e.SystemAddress, e.BodyId, SpeciesName(e), 3));
+				}
+			}
+			else if (e.ScanType == ScanType.Sample)
+			{
+				// The game writes Log, Sample, Sample + Analyse: only the first Sample is the second sample
+				if (previous is null || previous.ScanType != ScanType.Sample)
+				{
+					state.PendingEvaluatorChanges.Add(new OrganicSampleIncomplete(
+						e.Timestamp, e.SystemAddress, e.BodyId, e.SpeciesId));
+					state.PendingSamples.Add(new SampleAlert(e.SystemAddress, e.BodyId, SpeciesName(e), 2));
+				}
+			}
+			else if (e.ScanType == ScanType.Log)
+			{
+				state.PendingSamples.Add(new SampleAlert(e.SystemAddress, e.BodyId, SpeciesName(e), 1));
 			}
 
 			state.Organics.Add(e);
@@ -179,18 +200,17 @@ internal class JournalStateApplier : IJournalStateApplier
 		state.SystemSignals.Clear();
 	}
 	
-	private static bool IsFirstSample(JournalState state, ScanOrganicEvent e)
-	{
-		if (e.ScanType != ScanType.Sample)
-			return false;
-
-		var previous = state.Organics.LastOrDefault(o =>
+	// The last scan of the same species on the same body, before this one
+	private static ScanOrganicEvent? PreviousScan(JournalState state, ScanOrganicEvent e) =>
+		state.Organics.LastOrDefault(o =>
 			o.SystemAddress == e.SystemAddress &&
 			o.BodyId == e.BodyId &&
 			string.Equals(o.SpeciesId, e.SpeciesId, StringComparison.OrdinalIgnoreCase));
 
-		return previous is null || previous.ScanType != ScanType.Sample;
-	}
+	private static string SpeciesName(ScanOrganicEvent e) =>
+		!string.IsNullOrWhiteSpace(e.Species) ? e.Species
+		: !string.IsNullOrWhiteSpace(e.Genus) ? e.Genus
+		: "Unknown species";
 
 	private static bool HasFirstFootStep(JournalState state, ScanOrganicEvent e) =>
 		state.Scans.TryGetValue(e.BodyId, out var scan) &&

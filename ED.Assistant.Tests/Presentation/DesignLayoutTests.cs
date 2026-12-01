@@ -297,6 +297,62 @@ public sealed partial class DesignLayoutTests
             "Speak announcements", "Test voice", "Save Changes");
     }
 
+    [Fact]
+    public void Exobiology_HasTheDesignLayout()
+    {
+        var view = Load("Presentation/Views/Exobiology/ExobiologyView.axaml");
+
+        AssertTexts(view, "Exobiology", "Planets", "Signals", "Species", "Completion", "Status:", "Type:", "Sort:",
+            "No collected species for this body.", "No remaining species for this body.");
+
+        var bindings = view.Descendants().SelectMany(e => e.Attributes()).Select(a => a.Value).ToArray();
+        Assert.Contains("{Binding SelectedStatus}", bindings);
+        Assert.Contains("{Binding SelectedGenus}", bindings);
+        Assert.Contains("{Binding SelectedSort}", bindings);
+
+        // Planet picture by type, and the species picture only once its row is open
+        var planet = Assert.Single(view.Descendants(Avalonia + "Ellipse"), e => (string?)e.Attribute("Classes") == "ed-planet");
+        Assert.Equal("{Binding PlanetKind}", (string?)planet.Attribute("Tag"));
+        Assert.Contains(view.Descendants(Avalonia + "Image"),
+            e => ((string?)e.Attribute("Source"))?.StartsWith("{Binding ImageId", StringComparison.Ordinal) == true);
+        Assert.DoesNotContain(view.Descendants(Avalonia + "Image"),
+            e => ((string?)e.Attribute("Source"))?.StartsWith("{Binding BiologyId", StringComparison.Ordinal) == true);
+    }
+
+    [Fact]
+    public void Evaluator_HasTheDesignLayout()
+    {
+        var view = Load("Presentation/Views/Evaluator/EvaluatorView.axaml");
+
+        AssertTexts(view, "Evaluator", "Species", "Samples", "Base value", "Total value", "SPAWN RULES",
+            "SPECIES", "STATUS", "BASE", "BONUS", "TOTAL");
+        AssertVirtualizedTable(view, "{Binding Items}");
+
+        var tabs = view.Descendants(Avalonia + "Button")
+            .Where(e => (string?)e.Attribute("Command") == "{Binding ShowFilterCommand}")
+            .Select(e => (string?)e.Attribute("CommandParameter"))
+            .ToArray();
+        Assert.Equal(new[] { "All", "Collected", "In progress" }, tabs);
+    }
+
+    [Fact]
+    public void Explorer_HasTheDesignLayout()
+    {
+        var path = Path.Combine(Path.GetDirectoryName(ProjectFolder)!, "Plugins", "ED.Assistant.Plugins.Explorer", "Views", "ExplorerView.axaml");
+        var view = XDocument.Load(path).Root!;
+
+        AssertTexts(view, "Explorer", "Bodies", "Total value", "First discoveries", "Top value", "Scan Type",
+            "#", "BODY", "SCANNED", "TYPE", "SCAN", "VALUE");
+        AssertVirtualizedTable(view, "{Binding Items}");
+
+        var planet = Assert.Single(view.Descendants(Avalonia + "Ellipse"), e => (string?)e.Attribute("Classes") == "ed-planet");
+        Assert.Equal("{Binding Kind}", (string?)planet.Attribute("Tag"));
+
+        // The plugin is compiled without the host theme: its brushes are looked up at run time
+        Assert.DoesNotContain(view.Descendants().SelectMany(e => e.Attributes()), a => a.Value.Contains("{StaticResource", StringComparison.Ordinal));
+        Assert.Contains(view.Descendants(Avalonia + "Button"), e => (string?)e.Attribute("Command") == "{Binding NextPageCommand}");
+    }
+
     private static void AssertTexts(XElement root, params string[] texts)
     {
         var shown = root.Descendants(Avalonia + "TextBlock").Select(e => (string?)e.Attribute("Text")).ToHashSet();
