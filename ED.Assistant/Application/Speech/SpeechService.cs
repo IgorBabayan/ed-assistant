@@ -60,6 +60,9 @@ public sealed class SpeechService : ISpeechService, IDisposable
 
 	public bool IsEnabled => Engines.Count > 0 && Settings.Enabled && SelectEngine(Engines, Settings.EngineId) is not null;
 
+	/// <summary>The saved voice settings (announcement templates included), read once and kept up to date on save.</summary>
+	public VoiceSettings CurrentSettings => Settings;
+
 	private VoiceSettings Settings
 	{
 		get

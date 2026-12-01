@@ -1,9 +1,16 @@
+using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using ED.Assistant.Presentation.Helpers.Journal;
+using Material.Icons;
 
 namespace ED.Assistant.Presentation.ViewModels.Journal;
 
-public sealed partial class JournalEntryViewModel : ObservableObject
+/// <summary>
+/// One journal line. Name, time, group and summary are read once, off the UI thread, when the line
+/// arrives; the metadata table and the indented JSON only when the line is selected.
+/// </summary>
+public sealed class JournalEntryViewModel
 {
     private static readonly JsonSerializerOptions IndentedOptions = new()
     {
@@ -16,7 +23,37 @@ public sealed partial class JournalEntryViewModel : ObservableObject
     {
         Sequence = entry.Sequence;
         RawLine = entry.RawLine;
-        EventName = JournalLine.ReadEventName(entry.RawLine) ?? "Unknown";
+
+        try
+        {
+            using var document = JsonDocument.Parse(entry.RawLine);
+            var root = document.RootElement;
+
+            EventName = root.ValueKind == JsonValueKind.Object &&
+                        root.TryGetProperty("event", out var name) && name.ValueKind == JsonValueKind.String
+                ? name.GetString() ?? "Unknown"
+                : "Unknown";
+
+            if (root.ValueKind == JsonValueKind.Object &&
+                root.TryGetProperty("timestamp", out var time) && time.ValueKind == JsonValueKind.String)
+            {
+                TimestampText = time.GetString() ?? string.Empty;
+                if (DateTime.TryParse(TimestampText, CultureInfo.InvariantCulture,
+                        DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var parsed))
+                    Timestamp = parsed;
+            }
+
+            Summary = JournalSummary.Describe(EventName, root);
+        }
+        catch (JsonException)
+        {
+            // A line the game was still writing, or not JSON at all: shown as it is
+            EventName = "Unknown";
+            Summary = entry.RawLine;
+        }
+
+        Category = JournalCategories.Of(EventName);
+        Icon = JournalCategories.EventIcon(EventName);
     }
 
     public long Sequence { get; }
@@ -25,17 +62,36 @@ public sealed partial class JournalEntryViewModel : ObservableObject
 
     public string EventName { get; }
 
-    /// <summary>Formatted only when the row is expanded, and only once.</summary>
-    public string? FormattedJson => IsExpanded
-        ? field ??= Format(RawLine)
-        : null;
+    /// <summary>The journal's own text, "2026-12-01T12:30:23Z".</summary>
+    public string TimestampText { get; } = string.Empty;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FormattedJson))]
-    public partial bool IsExpanded { get; set; }
+    /// <summary>UTC; null when the line has no readable time.</summary>
+    public DateTime? Timestamp { get; }
 
-    [RelayCommand]
-    private void Toggle() => IsExpanded = !IsExpanded;
+    public string Summary { get; } = string.Empty;
+
+    /// <summary>A <see cref="JournalCategories"/> key: the chip it counts in and the colour of its pill.</summary>
+    public string Category { get; }
+
+    public MaterialIconKind Icon { get; }
+
+    /// <summary>Top-level values of the event, for the details panel.</summary>
+    public IReadOnlyList<JournalField> Metadata => field ??= ReadMetadata(RawLine);
+
+    public string FormattedJson => field ??= Format(RawLine);
+
+    private static IReadOnlyList<JournalField> ReadMetadata(string rawLine)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(rawLine);
+            return JournalSummary.Metadata(document.RootElement);
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
 
     private static string Format(string rawLine)
     {

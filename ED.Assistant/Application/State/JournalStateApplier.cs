@@ -52,7 +52,7 @@ internal class JournalStateApplier : IJournalStateApplier
 				{
 					state.PendingEvaluatorChanges.Add(new OrganicSampled(
 						e.Timestamp, e.SystemAddress, e.BodyId, e.SpeciesId, HasFirstFootStep(state, e)));
-					state.PendingSamples.Add(new SampleAlert(e.SystemAddress, e.BodyId, SpeciesName(e), 3));
+					state.PendingAnnouncements.Add(Sample(state, e, 3));
 				}
 			}
 			else if (e.ScanType == ScanType.Sample)
@@ -62,15 +62,33 @@ internal class JournalStateApplier : IJournalStateApplier
 				{
 					state.PendingEvaluatorChanges.Add(new OrganicSampleIncomplete(
 						e.Timestamp, e.SystemAddress, e.BodyId, e.SpeciesId));
-					state.PendingSamples.Add(new SampleAlert(e.SystemAddress, e.BodyId, SpeciesName(e), 2));
+					state.PendingAnnouncements.Add(Sample(state, e, 2));
 				}
 			}
 			else if (e.ScanType == ScanType.Log)
 			{
-				state.PendingSamples.Add(new SampleAlert(e.SystemAddress, e.BodyId, SpeciesName(e), 1));
+				state.PendingAnnouncements.Add(Sample(state, e, 1));
 			}
 
 			state.Organics.Add(e);
+		});
+
+		dispatcher.On<DisembarkEvent>(DisembarkEvent.EventName, e =>
+		{
+			if (!e.OnPlanet || e.OnStation)
+				return;
+
+			// Once per body: later walks on it (or journals read again) are not first footfalls
+			if (!state.Footfalls.Add((e.SystemAddress, e.BodyId)))
+				return;
+
+			if (state.Scans.TryGetValue(e.BodyId, out var scan) &&
+			    scan.SystemAddress == e.SystemAddress &&
+			    !scan.WasFootfalled)
+			{
+				state.PendingAnnouncements.Add(new FirstFootfallAlert(e.SystemAddress, e.BodyId,
+					string.IsNullOrWhiteSpace(e.Body) ? scan.BodyName : e.Body));
+			}
 		});
 
 		dispatcher.On<SellOrganicDataEvent>(SellOrganicDataEvent.EventName, e =>
@@ -110,7 +128,14 @@ internal class JournalStateApplier : IJournalStateApplier
 
 		aggregator.RegisterByKey(
 			ScanEvent.EventName,
-			e => e.BodyId,
+			e =>
+			{
+				// The arrival star is scanned on arrival: never discovered means nobody was here before
+				if (IsUndiscoveredArrivalStar(state, e))
+					state.PendingAnnouncements.Add(new UndiscoveredSystemAlert(e.SystemAddress, e.StarSystem, e.StarType));
+
+				return e.BodyId;
+			},
 			state.Scans);
 
 		aggregator.RegisterByKey(
@@ -206,6 +231,22 @@ internal class JournalStateApplier : IJournalStateApplier
 			o.SystemAddress == e.SystemAddress &&
 			o.BodyId == e.BodyId &&
 			string.Equals(o.SpeciesId, e.SpeciesId, StringComparison.OrdinalIgnoreCase));
+
+	private static SampleAlert Sample(JournalState state, ScanOrganicEvent e, int samples) => new(
+		e.SystemAddress,
+		e.BodyId,
+		SpeciesName(e),
+		samples,
+		e.SpeciesId,
+		state.Scans.TryGetValue(e.BodyId, out var scan) && scan.SystemAddress == e.SystemAddress ? scan.BodyName : string.Empty,
+		HasFirstFootStep(state, e));
+
+	private static bool IsUndiscoveredArrivalStar(JournalState state, ScanEvent e) =>
+		!string.IsNullOrEmpty(e.StarType) &&
+		e.DistanceFromArrivalLS == 0 &&
+		!e.WasDiscovered &&
+		// Scanned again in the same visit: said once
+		!(state.Scans.TryGetValue(e.BodyId, out var known) && known.SystemAddress == e.SystemAddress);
 
 	private static string SpeciesName(ScanOrganicEvent e) =>
 		!string.IsNullOrWhiteSpace(e.Species) ? e.Species

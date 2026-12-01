@@ -22,7 +22,10 @@ public sealed class JournalState
     public List<EvaluatorChange> PendingEvaluatorChanges { get; } = [];
     
     public List<BioAlert> PendingAlerts { get; } = [];
-    public List<SampleAlert> PendingSamples { get; } = [];
+    public List<Announcement> PendingAnnouncements { get; } = [];
+
+    /// <summary>Bodies the commander has disembarked on: a first footfall is announced only once.</summary>
+    public HashSet<(long SystemAddress, int BodyId)> Footfalls { get; } = [];
 
     public Dictionary<int, ScanEvent> Scans { get; } = new();
     public Dictionary<int, SAASignalsFoundEvent> SAASignals { get; } = new();
@@ -59,6 +62,7 @@ public sealed class JournalState
             ShipLocker = ShipLocker, Location = Location, Log = Log
         };
         copy.Organics.AddRange(Organics);
+        copy.Footfalls.UnionWith(Footfalls);
         copy.PendingEvaluatorChanges.AddRange(PendingEvaluatorChanges);
         copy._recentEvents.AddRange(_recentEvents);
         foreach (var pair in Scans) copy.Scans.Add(pair.Key, pair.Value);

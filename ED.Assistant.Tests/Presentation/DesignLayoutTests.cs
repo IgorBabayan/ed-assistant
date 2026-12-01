@@ -298,6 +298,35 @@ public sealed partial class DesignLayoutTests
     }
 
     [Fact]
+    public void Journal_HasTheDesignLayout()
+    {
+        var view = Load("Presentation/Views/Journal/JournalView.axaml");
+
+        AssertTexts(view, "Journal", "Total lines", "Event types", "Current file", "Latest event",
+            "#", "EVENT", "TIMESTAMP", "SUMMARY", "Summary", "Metadata", "JSON (event)", "Copy JSON");
+        AssertVirtualizedTable(view, "{Binding Entries}");
+
+        var bindings = view.Descendants().SelectMany(e => e.Attributes()).Select(a => a.Value).ToArray();
+        Assert.Contains("{Binding SelectedEventType}", bindings);
+        Assert.Contains("{Binding SelectedTimeRange}", bindings);
+        Assert.Contains("{Binding SelectedSort}", bindings);
+        Assert.Contains("{Binding Categories}", bindings);
+        Assert.Contains("{Binding SelectPreviousCommand}", bindings);
+        Assert.Contains("{Binding SelectNextCommand}", bindings);
+    }
+
+    [Fact]
+    public void Settings_VoicePage_EditsTheAnnouncementTemplates()
+    {
+        var window = Load("Presentation/Views/Settings/SettingsWindow.axaml");
+
+        Assert.Contains(window.Descendants(Avalonia + "ItemsControl"), e => (string?)e.Attribute("ItemsSource") == "{Binding Voice.Templates}");
+        var commands = window.Descendants(Avalonia + "Button").Select(e => (string?)e.Attribute("Command")).ToArray();
+        Assert.Contains("{Binding ResetCommand}", commands);
+        Assert.Contains(commands, c => c?.EndsWith("Voice.TestTemplateCommand}", StringComparison.Ordinal) == true);
+    }
+
+    [Fact]
     public void Exobiology_HasTheDesignLayout()
     {
         var view = Load("Presentation/Views/Exobiology/ExobiologyView.axaml");

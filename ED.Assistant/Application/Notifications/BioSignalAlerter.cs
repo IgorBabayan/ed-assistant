@@ -32,10 +32,10 @@ sealed class BioSignalAlerter(AlertService alerts, VoiceAnnouncer voice)
         }
     }
 
-    /// <summary>Organic sample progress is only spoken: a toast per sample would be noise.</summary>
-    public void PublishSamples(IEnumerable<SampleAlert> pending)
+    /// <summary>Samples, undiscovered systems, first footfalls: only spoken, a toast for each would be noise.</summary>
+    public void PublishAnnouncements(IEnumerable<Announcement> pending, string? systemName = null)
     {
-        foreach (var alert in pending)
-            voice.Sample(alert);
+        foreach (var announcement in pending.ToArray())
+            _ = voice.AnnounceAsync(announcement, systemName);
     }
 }

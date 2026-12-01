@@ -1,5 +1,6 @@
 using ED.Assistant.Application.State;
 using ED.Assistant.Domain.Events;
+using ED.Assistant.Domain.Types;
 
 namespace ED.Assistant.Tests.State;
 
@@ -143,9 +144,67 @@ public class JournalStateApplierTests
             OrganicAt("03:00", 1, 5, "Sample"),
             OrganicAt("03:00", 1, 5, "Analyse"));
 
-        Assert.Equal(new[] { 1, 2, 3 }, state.PendingSamples.Select(a => a.Samples));
-        Assert.All(state.PendingSamples, a => Assert.Equal("Bacterium Aurasus", a.Species));
-        Assert.All(state.PendingSamples, a => Assert.Equal(5, a.BodyId));
+        var samples = state.PendingAnnouncements.OfType<SampleAlert>().ToArray();
+        Assert.Equal(new[] { 1, 2, 3 }, samples.Select(a => a.Samples));
+        Assert.All(samples, a => Assert.Equal("Bacterium Aurasus", a.Species));
+        Assert.All(samples, a => Assert.Equal(5, a.BodyId));
+        Assert.All(samples, a => Assert.Equal("$Codex_Ent_Bacterial_01_Name;", a.SpeciesId));
+    }
+
+    [Fact]
+    public async Task Samples_KnowTheBodyAndTheFirstFootfallBonus()
+    {
+        var state = await ApplyAsync(Jump(1), Scan(1, 5, wasFootfalled: false), OrganicAt("01:00", 1, 5, "Log"));
+
+        var sample = Assert.Single(state.PendingAnnouncements.OfType<SampleAlert>());
+        Assert.Equal("B5", sample.BodyName);
+        Assert.True(sample.FirstFootfall);
+    }
+
+    private static string StarScan(long system, string name, bool wasDiscovered, double distance = 0) =>
+        $$"""{"timestamp":"2026-01-01T10:00:00Z","event":"Scan","ScanType":"AutoScan","BodyID":0,"BodyName":"{{name}}","StarSystem":"{{name}}","SystemAddress":{{system}},"StarType":"M","DistanceFromArrivalLS":{{distance}},"WasDiscovered":{{(wasDiscovered ? "true" : "false")}}}""";
+
+    [Fact]
+    public async Task UndiscoveredArrivalStar_IsAnnouncedOnce()
+    {
+        var state = await ApplyAsync(Jump(1, "Byeia"), StarScan(1, "Byeia", wasDiscovered: false), StarScan(1, "Byeia", wasDiscovered: false));
+
+        var alert = Assert.Single(state.PendingAnnouncements.OfType<UndiscoveredSystemAlert>());
+        Assert.Equal("Byeia", alert.SystemName);
+        Assert.Equal("M", alert.StarType);
+    }
+
+    [Theory]
+    [InlineData(true, 0)]   // discovered already
+    [InlineData(false, 120)] // not the arrival star
+    public async Task OtherStars_AreNotUndiscoveredSystems(bool wasDiscovered, double distance)
+    {
+        var state = await ApplyAsync(Jump(1, "Byeia"), StarScan(1, "Byeia", wasDiscovered, distance));
+
+        Assert.Empty(state.PendingAnnouncements.OfType<UndiscoveredSystemAlert>());
+    }
+
+    private static string Disembark(long system, int body, bool onPlanet = true) =>
+        $$"""{"timestamp":"2026-01-01T10:05:00Z","event":"Disembark","SRV":false,"Taxi":false,"Multicrew":false,"ID":31,"StarSystem":"S","SystemAddress":{{system}},"Body":"B{{body}}","BodyID":{{body}},"OnStation":false,"OnPlanet":{{(onPlanet ? "true" : "false")}}}""";
+
+    [Fact]
+    public async Task Disembark_OnAnUnwalkedBody_IsAFirstFootfall_Once()
+    {
+        var state = await ApplyAsync(Jump(1), Scan(1, 5, wasFootfalled: false), Disembark(1, 5), Disembark(1, 5));
+
+        var alert = Assert.Single(state.PendingAnnouncements.OfType<FirstFootfallAlert>());
+        Assert.Equal("B5", alert.BodyName);
+        Assert.Contains((1L, 5), state.Footfalls);
+    }
+
+    [Fact]
+    public async Task Disembark_OnAWalkedBody_OrInSpace_IsNotAFirstFootfall()
+    {
+        var walked = await ApplyAsync(Jump(1), Scan(1, 5, wasFootfalled: true), Disembark(1, 5));
+        var station = await ApplyAsync(Jump(1), Scan(1, 5), Disembark(1, 5, onPlanet: false));
+
+        Assert.Empty(walked.PendingAnnouncements.OfType<FirstFootfallAlert>());
+        Assert.Empty(station.PendingAnnouncements.OfType<FirstFootfallAlert>());
     }
 
     [Fact]

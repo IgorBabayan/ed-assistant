@@ -521,16 +521,73 @@
 				              IsVisible="{Binding IsVoicePage}"
 				              VerticalScrollBarVisibility="Auto"
 				              HorizontalScrollBarVisibility="Disabled">
-					<Border Classes="ed-panel" Padding="24,20" MaxWidth="760" HorizontalAlignment="Left" VerticalAlignment="Top">
-						<StackPanel Spacing="16">
-							<StackPanel Orientation="Horizontal" Spacing="12">
-								<materialIcons:MaterialIcon Kind="AccountVoice" Width="26" Height="26"
-								                            Foreground="{StaticResource HeadingTextBrush}"/>
-								<TextBlock Classes="ed-card-heading" Text="ANNOUNCEMENTS"/>
+					<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" Margin="0,0,4,0">
+						<Border Classes="ed-panel" Padding="24,20" Width="460" VerticalAlignment="Top">
+							<StackPanel Spacing="16">
+								<StackPanel Orientation="Horizontal" Spacing="12">
+									<materialIcons:MaterialIcon Kind="AccountVoice" Width="26" Height="26"
+									                            Foreground="{StaticResource HeadingTextBrush}"/>
+									<TextBlock Classes="ed-card-heading" Text="VOICE"/>
+								</StackPanel>
+								<ContentControl Content="{Binding Voice}" ContentTemplate="{StaticResource VoiceFormTemplate}"/>
 							</StackPanel>
-							<ContentControl Content="{Binding Voice}" ContentTemplate="{StaticResource VoiceFormTemplate}"/>
-						</StackPanel>
-					</Border>
+						</Border>
+
+						<!-- What is said in game: one editable text per announcement -->
+						<Border Grid.Column="1" Classes="ed-panel" Padding="24,20" VerticalAlignment="Top">
+							<StackPanel Spacing="14">
+								<StackPanel Orientation="Horizontal" Spacing="12">
+									<materialIcons:MaterialIcon Kind="CommentTextOutline" Width="26" Height="26"
+									                            Foreground="{StaticResource HeadingTextBrush}"/>
+									<TextBlock Classes="ed-card-heading" Text="ANNOUNCEMENTS"/>
+								</StackPanel>
+								<TextBlock Classes="ed-hint"
+								           Text="What the voice says in game. Words in {braces} are replaced with the game values; leave a text empty to keep that announcement silent."/>
+
+								<ItemsControl ItemsSource="{Binding Voice.Templates}">
+									<ItemsControl.ItemsPanel>
+										<ItemsPanelTemplate>
+											<StackPanel Spacing="10"/>
+										</ItemsPanelTemplate>
+									</ItemsControl.ItemsPanel>
+									<ItemsControl.ItemTemplate>
+										<DataTemplate x:DataType="vm:VoiceTemplateViewModel">
+											<Border Classes="plugin-row" Padding="16,12">
+												<StackPanel Spacing="8">
+													<Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+														<StackPanel Spacing="2">
+															<TextBlock Classes="ed-text s16 bold" Text="{Binding Title}"/>
+															<TextBlock Classes="ed-hint" Text="{Binding Description}"/>
+														</StackPanel>
+														<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+															<Button Classes="ed-square"
+															        ToolTip.Tip="Say it with example values"
+															        CommandParameter="{Binding}"
+															        Command="{Binding $parent[local:SettingsWindow].((vm:SettingsViewModel)DataContext).Voice.TestTemplateCommand}">
+																<materialIcons:MaterialIcon Kind="VolumeHigh" Width="20" Height="20"/>
+															</Button>
+															<Button Classes="ed-square"
+															        ToolTip.Tip="Back to the default text"
+															        IsEnabled="{Binding !IsDefault}"
+															        Command="{Binding ResetCommand}">
+																<materialIcons:MaterialIcon Kind="Restore" Width="20" Height="20"/>
+															</Button>
+														</StackPanel>
+													</Grid>
+													<TextBox Classes="ed-search"
+													         Height="NaN" MinHeight="40"
+													         TextWrapping="Wrap"
+													         Padding="10,8"
+													         Text="{Binding Text, Mode=TwoWay}"/>
+													<TextBlock Classes="ed-hint" Text="{Binding PlaceholdersText}"/>
+												</StackPanel>
+											</Border>
+										</DataTemplate>
+									</ItemsControl.ItemTemplate>
+								</ItemsControl>
+							</StackPanel>
+						</Border>
+					</Grid>
 				</ScrollViewer>
 
 				<!-- ============ Plugins ============ -->

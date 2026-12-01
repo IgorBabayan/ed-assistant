@@ -22,5 +22,12 @@ public sealed class VoiceSettings
 	[JsonPropertyName(nameof(Volume))]
 	public int Volume { get; set; } = SpeechOptions.MaxVolume;
 
-	public SpeechOptions ToOptions() => new SpeechOptions(VoiceId, Rate, Volume).Normalize();
+	/// <summary>
+	/// Reworded announcements by <see cref="VoiceTemplate.Key"/>; only the ones that differ from the default
+	/// are stored. An empty text silences that announcement.
+	/// </summary>
+	[JsonPropertyName(nameof(Templates))]
+	public Dictionary<string, string>? Templates { get; set; }
+
+		public SpeechOptions ToOptions() => new SpeechOptions(VoiceId, Rate, Volume).Normalize();
 }
