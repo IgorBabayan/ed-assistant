@@ -226,7 +226,7 @@
         <!-- Section bars: "Collected (1)" in green, "Not Collected (2)" neutral -->
         <Style Selector="Border.bio-section">
             <Setter Property="Height" Value="38"/>
-            <Setter Property="Padding" Value="14,0"/>
+            <Setter Property="Padding" Value="0"/>
             <Setter Property="Margin" Value="0,10,0,0"/>
             <Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
             <Setter Property="BorderThickness" Value="1"/>
@@ -236,6 +236,34 @@
         <Style Selector="Border.bio-section.collected">
             <Setter Property="Background" Value="#1F45D483"/>
             <Setter Property="BorderBrush" Value="#3D9B62"/>
+        </Style>
+
+        <!-- Group header: the whole bar opens / closes its group -->
+        <Style Selector="ToggleButton.bio-section-header">
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Padding" Value="14,0"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+        </Style>
+        <Style Selector="ToggleButton.bio-section-header:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource RowHoverBackgroundBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+        </Style>
+        <Style Selector="ToggleButton.bio-section-header:pressed /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.bio-section-header:checked /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+        </Style>
+
+        <!-- Divider between the "Collected" and "Not Collected" groups -->
+        <Style Selector="Border.bio-separator">
+            <Setter Property="Height" Value="1"/>
+            <Setter Property="Margin" Value="4,14,4,4"/>
+            <Setter Property="Background" Value="{StaticResource DividerBrush}"/>
         </Style>
 
         <Style Selector="Border.bio-note">
@@ -439,34 +467,54 @@
                                     </Grid>
                                 </Panel>
 
-                                <!-- Species -->
+                                <!-- Species: two groups that open and close on their own, split by a divider -->
                                 <StackPanel Margin="16,0,16,16" IsVisible="{Binding IsExpanded}">
                                     <Border Classes="bio-section collected">
-                                        <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="10">
-                                            <materialIcons:MaterialIcon Kind="CheckCircleOutline" Width="22" Height="22" Foreground="#6BE3A0"/>
-                                            <TextBlock Grid.Column="1" Classes="ed-text s16 bold" VerticalAlignment="Center"
-                                                       Text="{Binding CollectedCount, StringFormat='Collected ({0})'}"/>
-                                            <TextBlock Grid.Column="2" Classes="ed-text s14 muted"
-                                                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                       IsVisible="{Binding !HasCollected}"
-                                                       Text="No collected species for this body."/>
-                                        </Grid>
+                                        <ToggleButton Classes="bio-section-header"
+                                                      ToolTip.Tip="Show or hide the collected species"
+                                                      IsChecked="{Binding IsCollectedExpanded}">
+                                            <Grid ColumnDefinitions="Auto,Auto,*,24" ColumnSpacing="10">
+                                                <materialIcons:MaterialIcon Kind="CheckCircleOutline" Width="22" Height="22" Foreground="#6BE3A0"/>
+                                                <TextBlock Grid.Column="1" Classes="ed-text s16 bold" VerticalAlignment="Center"
+                                                           Text="{Binding CollectedCount, StringFormat='Collected ({0})'}"/>
+                                                <TextBlock Grid.Column="2" Classes="ed-text s14 muted"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                           IsVisible="{Binding !HasCollected}"
+                                                           Text="No collected species for this body."/>
+                                                <Panel Grid.Column="3" VerticalAlignment="Center">
+                                                    <materialIcons:MaterialIcon Kind="ChevronUp" Width="22" Height="22" IsVisible="{Binding IsCollectedExpanded}"/>
+                                                    <materialIcons:MaterialIcon Kind="ChevronDown" Width="22" Height="22" IsVisible="{Binding !IsCollectedExpanded}"/>
+                                                </Panel>
+                                            </Grid>
+                                        </ToggleButton>
                                     </Border>
                                     <ItemsControl ItemsSource="{Binding Collected}"
+                                                  IsVisible="{Binding IsCollectedExpanded}"
                                                   ItemTemplate="{StaticResource SpeciesRowTemplate}"/>
 
+                                    <Border Classes="bio-separator"/>
+
                                     <Border Classes="bio-section">
-                                        <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="10">
-                                            <materialIcons:MaterialIcon Kind="CircleOutline" Width="22" Height="22" Foreground="{StaticResource PrimaryTextBrush}"/>
-                                            <TextBlock Grid.Column="1" Classes="ed-text s16 bold" VerticalAlignment="Center"
-                                                       Text="{Binding NotCollectedCount, StringFormat='Not Collected ({0})'}"/>
-                                            <TextBlock Grid.Column="2" Classes="ed-text s14 muted"
-                                                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                       IsVisible="{Binding !HasNotCollected}"
-                                                       Text="No remaining species for this body."/>
-                                        </Grid>
+                                        <ToggleButton Classes="bio-section-header"
+                                                      ToolTip.Tip="Show or hide the species not collected yet"
+                                                      IsChecked="{Binding IsNotCollectedExpanded}">
+                                            <Grid ColumnDefinitions="Auto,Auto,*,24" ColumnSpacing="10">
+                                                <materialIcons:MaterialIcon Kind="CircleOutline" Width="22" Height="22" Foreground="{StaticResource PrimaryTextBrush}"/>
+                                                <TextBlock Grid.Column="1" Classes="ed-text s16 bold" VerticalAlignment="Center"
+                                                           Text="{Binding NotCollectedCount, StringFormat='Not Collected ({0})'}"/>
+                                                <TextBlock Grid.Column="2" Classes="ed-text s14 muted"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                           IsVisible="{Binding !HasNotCollected}"
+                                                           Text="No remaining species for this body."/>
+                                                <Panel Grid.Column="3" VerticalAlignment="Center">
+                                                    <materialIcons:MaterialIcon Kind="ChevronUp" Width="22" Height="22" IsVisible="{Binding IsNotCollectedExpanded}"/>
+                                                    <materialIcons:MaterialIcon Kind="ChevronDown" Width="22" Height="22" IsVisible="{Binding !IsNotCollectedExpanded}"/>
+                                                </Panel>
+                                            </Grid>
+                                        </ToggleButton>
                                     </Border>
                                     <ItemsControl ItemsSource="{Binding NotCollected}"
+                                                  IsVisible="{Binding IsNotCollectedExpanded}"
                                                   ItemTemplate="{StaticResource SpeciesRowTemplate}"/>
                                 </StackPanel>
                             </StackPanel>

@@ -24,6 +24,8 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 	// Rows and cards are rebuilt on every journal line: their open / closed state is kept here
 	private readonly HashSet<string> _expandedSignals = new(StringComparer.OrdinalIgnoreCase);
 	private readonly HashSet<int> _collapsedPlanets = [];
+	private readonly HashSet<int> _collapsedCollected = [];
+	private readonly HashSet<int> _collapsedNotCollected = [];
 
 	public BulkObservableCollection<ExobiologyPlanetCardViewModel> Planets { get; } = [];
 
@@ -145,6 +147,8 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 			{
 				_expandedSignals.Clear();
 				_collapsedPlanets.Clear();
+				_collapsedCollected.Clear();
+				_collapsedNotCollected.Clear();
 			}
 
 			Apply(planets);
@@ -198,6 +202,8 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 		foreach (var card in cards)
 		{
 			card.IsExpanded = !_collapsedPlanets.Contains(card.BodyId);
+			card.IsCollectedExpanded = !_collapsedCollected.Contains(card.BodyId);
+			card.IsNotCollectedExpanded = !_collapsedNotCollected.Contains(card.BodyId);
 			card.PropertyChanged += OnCardChanged;
 
 			foreach (var row in card.Collected.Concat(card.NotCollected))
@@ -220,13 +226,29 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 
 	private void OnCardChanged(object? sender, PropertyChangedEventArgs e)
 	{
-		if (sender is not ExobiologyPlanetCardViewModel card || e.PropertyName != nameof(ExobiologyPlanetCardViewModel.IsExpanded))
+		if (sender is not ExobiologyPlanetCardViewModel card)
 			return;
 
-		if (card.IsExpanded)
-			_collapsedPlanets.Remove(card.BodyId);
+		switch (e.PropertyName)
+		{
+			case nameof(ExobiologyPlanetCardViewModel.IsExpanded):
+				Remember(_collapsedPlanets, card.BodyId, card.IsExpanded);
+				break;
+			case nameof(ExobiologyPlanetCardViewModel.IsCollectedExpanded):
+				Remember(_collapsedCollected, card.BodyId, card.IsCollectedExpanded);
+				break;
+			case nameof(ExobiologyPlanetCardViewModel.IsNotCollectedExpanded):
+				Remember(_collapsedNotCollected, card.BodyId, card.IsNotCollectedExpanded);
+				break;
+		}
+	}
+
+	private static void Remember(HashSet<int> collapsed, int bodyId, bool isExpanded)
+	{
+		if (isExpanded)
+			collapsed.Remove(bodyId);
 		else
-			_collapsedPlanets.Add(card.BodyId);
+			collapsed.Add(bodyId);
 	}
 
 	private void OnRowChanged(object? sender, PropertyChangedEventArgs e)
