@@ -177,6 +177,53 @@ public sealed class ExobiologyPageTests
     }
 
     [Fact]
+    public void Card_GroupsStartOpen()
+    {
+        var card = ExobiologyFilter.Apply(Planets(), null, null, null, null, false)[0];
+
+        Assert.True(card.IsCollectedExpanded);
+        Assert.True(card.IsNotCollectedExpanded);
+    }
+
+    [Fact]
+    public void Page_KeepsClosedGroupsAcrossJournalUpdates()
+    {
+        using var vm = CreateViewModel();
+        vm.Apply(Planets());
+
+        vm.Planets[0].IsCollectedExpanded = false;
+        vm.Planets[1].IsNotCollectedExpanded = false;
+
+        // Every journal line rebuilds the cards
+        vm.Apply(Planets());
+
+        Assert.False(vm.Planets[0].IsCollectedExpanded);
+        Assert.True(vm.Planets[0].IsNotCollectedExpanded);
+        Assert.True(vm.Planets[1].IsCollectedExpanded);
+        Assert.False(vm.Planets[1].IsNotCollectedExpanded);
+
+        // Opening a group again is remembered too
+        vm.Planets[0].IsCollectedExpanded = true;
+        vm.SearchText = "Byeia";
+
+        Assert.True(vm.Planets[0].IsCollectedExpanded);
+        Assert.False(vm.Planets[1].IsNotCollectedExpanded);
+    }
+
+    [Fact]
+    public void Page_ClosingAGroupLeavesThePlanetOpen()
+    {
+        using var vm = CreateViewModel();
+        vm.Apply(Planets());
+
+        vm.Planets[0].IsCollectedExpanded = false;
+        vm.Apply(Planets());
+
+        Assert.True(vm.Planets[0].IsExpanded);
+        Assert.False(vm.Planets[0].IsCollectedExpanded);
+    }
+
+    [Fact]
     public void Page_NoMatch_ShowsTheEmptyState()
     {
         using var vm = CreateViewModel();

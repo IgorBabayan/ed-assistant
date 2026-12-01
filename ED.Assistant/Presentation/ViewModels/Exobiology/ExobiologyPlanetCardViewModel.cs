@@ -26,6 +26,14 @@ public sealed partial class ExobiologyPlanetCardViewModel : ObservableObject
 	[ObservableProperty]
 	public partial bool IsExpanded { get; set; } = true;
 
+	/// <summary>The "Collected" group is open; the page remembers the ones closed.</summary>
+	[ObservableProperty]
+	public partial bool IsCollectedExpanded { get; set; } = true;
+
+	/// <summary>The "Not Collected" group is open; the page remembers the ones closed.</summary>
+	[ObservableProperty]
+	public partial bool IsNotCollectedExpanded { get; set; } = true;
+
 	public int BodyId => Planet.BodyId;
 
 	public string Name => Planet.Name;
