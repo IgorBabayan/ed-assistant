@@ -26,5 +26,8 @@ public class AppSettings
 	[JsonPropertyName(nameof(AutoUpdate))]
 	public bool AutoUpdate { get; set; }
 
+	[JsonPropertyName(nameof(Voice))]
+	public VoiceSettings Voice { get; set; } = new();
+
 	public bool IsAddonEnabled(string key) => !Addons.TryGetValue(key, out var enabled) || enabled;
 }

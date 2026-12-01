@@ -29,6 +29,10 @@ public static class PluginLoader
                 continue;
 
             var key = IOPath.GetFileName(dir);
+            // The host's own folders: _data (plugin data), _pending and _staging (installs)
+            if (key.StartsWith('_') || key.StartsWith('.'))
+                continue;
+
             var dll = IOPath.Combine(dir, key + ".dll");
             if (File.Exists(dll))
                 result.Add(Describe(key, dir, dll));
@@ -48,7 +52,7 @@ public static class PluginLoader
             .ToList();
     }
 
-    private static PluginDescriptor Describe(string key, string dir, string dll)
+    internal static PluginDescriptor Describe(string key, string dir, string dll)
     {
         var name = key;
         var version = "—";

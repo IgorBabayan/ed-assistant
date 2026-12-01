@@ -3,7 +3,7 @@ using ED.Assistant.Plugins;
 namespace ED.Assistant.Presentation.ViewModels.Plugin;
 
 /// <summary>
-/// The settings dialog of one plugin (Settings → Addons → settings button). It saves on its own:
+/// The settings dialog of one plugin (Settings → Plugins → settings button). It saves on its own:
 /// what is saved here doesn't wait for, and isn't undone by, the main Settings dialog.
 /// Create one per opening and dispose it after the dialog closes.
 /// </summary>
