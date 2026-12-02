@@ -32,6 +32,13 @@ public sealed partial class JournalViewModel : LoadableViewModel
 	// UI thread only: every retained line, file order
 	private readonly List<JournalEntryViewModel> _allEntries = [];
 	private readonly Dictionary<string, int> _eventCounts = new(StringComparer.OrdinalIgnoreCase);
+
+	// Chip counts for _filter: recounted on a rebuild, then kept up to date row by row,
+	// so a new line costs O(batch) instead of re-filtering every retained line
+	private readonly Dictionary<string, int> _categoryCounts = new(StringComparer.Ordinal);
+	private int _matchCount;
+	private int _rebuilds;
+
 	private JournalFilter _filter = JournalFilter.Empty;
 	private CancellationTokenSource? _searchCts;
 
@@ -153,33 +160,70 @@ public sealed partial class JournalViewModel : LoadableViewModel
 			_eventCounts[row.EventName] = _eventCounts.GetValueOrDefault(row.EventName) + 1;
 
 		var removed = Trim(capacity);
+
+		// Dropping the selected event type's last line selects "All events", which rebuilds
+		// the list with these rows already in it: adding them again would show them twice
+		var rebuilds = _rebuilds;
 		UpdateEventTypes();
-
-		// The time range counts back from the newest line, which just moved: a new filter
-		var timeWindowMoved = SelectedTimeRange != JournalFilter.AllTime;
-		if (isReset || timeWindowMoved || rows.Count > IncrementalLimit || removed.Count > IncrementalLimit)
+		if (_rebuilds == rebuilds)
 		{
-			Rebuild();
-		}
-		else
-		{
-			foreach (var old in removed)
-				Entries.Remove(old);
-
-			foreach (var row in rows.Where(_filter.IsMatch))
-			{
-				if (IsNewestFirst)
-					Entries.Insert(0, row);
-				else
-					Entries.Add(row);
-			}
-
-			UpdateCounts();
-			if (SelectedEntry is not null && !Entries.Contains(SelectedEntry))
-				SelectedEntry = null;
+			// The time range counts back from the newest line, which just moved: a new filter
+			var timeWindowMoved = SelectedTimeRange != JournalFilter.AllTime;
+			if (isReset || timeWindowMoved || rows.Count > IncrementalLimit || removed.Count > IncrementalLimit)
+				Rebuild();
+			else
+				ApplyIncrementally(rows, removed);
 		}
 
 		RaiseCounters();
+	}
+
+	/// <summary>
+	/// Same filter, a few lines in and out: touches only those lines, never the whole retained log.
+	/// </summary>
+	private void ApplyIncrementally(IReadOnlyList<JournalEntryViewModel> rows, List<JournalEntryViewModel> removed)
+	{
+		foreach (var old in removed)
+		{
+			if (!_filter.IsMatchIgnoringCategory(old))
+				continue;
+
+			CountChip(old, -1);
+			if (_filter.IsCategoryMatch(old))
+				RemoveOldest(old);
+		}
+
+		foreach (var row in rows)
+		{
+			if (!_filter.IsMatchIgnoringCategory(row))
+				continue;
+
+			CountChip(row, 1);
+			if (!_filter.IsCategoryMatch(row))
+				continue;
+
+			if (IsNewestFirst)
+				Entries.Insert(0, row);
+			else
+				Entries.Add(row);
+		}
+
+		PublishChipCounts();
+
+		// Only a trimmed line can leave the list here
+		if (SelectedEntry is { } selected && removed.Contains(selected))
+			SelectedEntry = null;
+	}
+
+	// Trimmed lines are the oldest ones, so a shown one sits at the old end of the list:
+	// no search through thousands of rows
+	private void RemoveOldest(JournalEntryViewModel old)
+	{
+		var index = IsNewestFirst ? Entries.Count - 1 : 0;
+		if (index >= 0 && ReferenceEquals(Entries[index], old))
+			Entries.RemoveAt(index);
+		else
+			Entries.Remove(old);
 	}
 
 	/// <summary>The shown lines as the game wrote them, oldest first: the Export button saves this.</summary>
@@ -250,6 +294,7 @@ public sealed partial class JournalViewModel : LoadableViewModel
 
 	private void Rebuild()
 	{
+		_rebuilds++;
 		_filter = new JournalFilter(SearchText, SelectedCategory, SelectedEventType ?? JournalFilter.AllEvents,
 			SelectedTimeRange, NewestTimestamp());
 
@@ -278,19 +323,29 @@ public sealed partial class JournalViewModel : LoadableViewModel
 	// Chips count what the other filters leave, whatever chip is selected
 	private void UpdateCounts()
 	{
-		var counts = new Dictionary<string, int>(StringComparer.Ordinal);
-		var all = 0;
+		_categoryCounts.Clear();
+		_matchCount = 0;
 		foreach (var entry in _allEntries)
 		{
-			if (!_filter.IsMatchIgnoringCategory(entry))
-				continue;
-
-			all++;
-			counts[entry.Category] = counts.GetValueOrDefault(entry.Category) + 1;
+			if (_filter.IsMatchIgnoringCategory(entry))
+				CountChip(entry, 1);
 		}
 
+		PublishChipCounts();
+	}
+
+	private void CountChip(JournalEntryViewModel entry, int delta)
+	{
+		_matchCount += delta;
+		_categoryCounts[entry.Category] = _categoryCounts.GetValueOrDefault(entry.Category) + delta;
+	}
+
+	private void PublishChipCounts()
+	{
 		foreach (var category in Categories)
-			category.Count = category.Key == JournalCategories.All ? all : counts.GetValueOrDefault(category.Key);
+			category.Count = category.Key == JournalCategories.All
+				? _matchCount
+				: _categoryCounts.GetValueOrDefault(category.Key);
 	}
 
 	private void UpdateEventTypes()

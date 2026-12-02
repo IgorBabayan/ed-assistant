@@ -61,6 +61,9 @@ public sealed class JournalFilter
 		_terms.All(term => entry.RawLine.Contains(term, StringComparison.OrdinalIgnoreCase) ||
 		                   entry.Summary.Contains(term, StringComparison.OrdinalIgnoreCase));
 
-	public bool IsMatch(JournalEntryViewModel entry) =>
-		(_category == JournalCategories.All || entry.Category == _category) && IsMatchIgnoringCategory(entry);
+	/// <summary>Only the group chip.</summary>
+	public bool IsCategoryMatch(JournalEntryViewModel entry) =>
+		_category == JournalCategories.All || entry.Category == _category;
+
+	public bool IsMatch(JournalEntryViewModel entry) => IsCategoryMatch(entry) && IsMatchIgnoringCategory(entry);
 }
