@@ -188,6 +188,83 @@ public sealed class JournalPageTests
     }
 
     [Fact]
+    public void Filter_CategoryMatch_IsOnlyTheGroupChip()
+    {
+        var organic = new JournalFilter("nothing-like-this", JournalCategories.Organic, null, null, null);
+
+        Assert.True(organic.IsCategoryMatch(Organic("30:23")));
+        Assert.False(organic.IsMatch(Organic("30:23")));
+        Assert.False(organic.IsCategoryMatch(Music("30:12")));
+        Assert.True(JournalFilter.Empty.IsCategoryMatch(Music("30:12")));
+    }
+
+    [Fact]
+    public async Task Page_LiveLines_KeepChipCountsWithoutARebuild_WhileSearching()
+    {
+        using var vm = CreateViewModel();
+        vm.Apply([Organic("30:01"), Music("30:02", "Bacterium"), Shutdown("30:03")], isReset: true, capacity: 3);
+        vm.SearchText = "Bacterium";
+        await Task.Delay(TimeSpan.FromMilliseconds(600)); // the search is applied after typing settles
+        vm.SelectedCategory = JournalCategories.Organic;
+
+        // Each line pushes the oldest one out: counts move by the lines that came and went
+        vm.Apply([Organic("30:04")], isReset: false, capacity: 3);
+        vm.Apply([Disembark("30:05")], isReset: false, capacity: 3);
+        vm.Apply([Music("30:06", "Bacterium")], isReset: false, capacity: 3);
+
+        // Retained: Organic 30:04, Disembark 30:05, Music 30:06 (Bacterium)
+        Assert.Equal(new[] { "ScanOrganic" }, vm.Entries.Select(e => e.EventName));
+        Assert.Equal(1, Chip(vm, JournalCategories.Organic));
+        Assert.Equal(1, Chip(vm, JournalCategories.Other));
+        Assert.Equal(0, Chip(vm, JournalCategories.OnFoot)); // the Disembark line has no "Bacterium"
+        Assert.Equal(2, Chip(vm, JournalCategories.All));
+    }
+
+    [Theory]
+    [InlineData(JournalFilter.NewestFirst)]
+    [InlineData(JournalFilter.OldestFirst)]
+    public void Page_TrimmedLines_LeaveTheOldEndOfTheList(string sort)
+    {
+        using var vm = CreateViewModel();
+        vm.SelectedSort = sort;
+        vm.Apply([Music("30:01"), Music("30:02"), Music("30:03")], isReset: true, capacity: 3);
+
+        vm.Apply([Music("30:04"), Music("30:05")], isReset: false, capacity: 3);
+
+        var times = vm.Entries.Select(e => e.TimestampText[^3..^1]).ToArray();
+        Assert.Equal(sort == JournalFilter.NewestFirst ? new[] { "05", "04", "03" } : new[] { "03", "04", "05" }, times);
+        Assert.Equal(3, Chip(vm, JournalCategories.All));
+    }
+
+    [Fact]
+    public void Page_SelectedLine_IsClearedOnlyWhenItIsTrimmed()
+    {
+        using var vm = CreateViewModel();
+        vm.Apply([Music("30:01"), Organic("30:02")], isReset: true, capacity: 2);
+
+        vm.SelectedEntry = vm.Entries.Single(e => e.EventName == "ScanOrganic");
+        vm.Apply([Shutdown("30:03")], isReset: false, capacity: 2);
+        Assert.Equal("ScanOrganic", vm.SelectedEntry?.EventName);
+
+        vm.Apply([Shutdown("30:04")], isReset: false, capacity: 2);
+        Assert.Null(vm.SelectedEntry);
+    }
+
+    [Fact]
+    public void Page_SelectedEventTypeTrimmedAway_ShowsNewLinesOnce()
+    {
+        using var vm = CreateViewModel();
+        vm.Apply([Music("30:01"), Organic("30:02")], isReset: true, capacity: 2);
+        vm.SelectedEventType = "Music";
+
+        vm.Apply([Shutdown("30:03"), Disembark("30:04")], isReset: false, capacity: 2);
+
+        Assert.Equal(JournalFilter.AllEvents, vm.SelectedEventType);
+        Assert.Equal(new[] { "Disembark", "Shutdown" }, vm.Entries.Select(e => e.EventName));
+        Assert.Equal(2, Chip(vm, JournalCategories.All));
+    }
+
+    [Fact]
     public void Page_Empty()
     {
         using var vm = CreateViewModel();
