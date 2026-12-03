@@ -228,10 +228,12 @@
 		<Setter Property="VerticalAlignment" Value="Center"/>
 	</Style>
 
+	<!-- Padding: the scroll bar is drawn over the rows, so every table keeps the same gap before it as the
+	     ed-scroll pages. Column headers add it to their right margin: gap + row border (1) + row margin. -->
 	<Style Selector="ListBox.ed-table">
 		<Setter Property="Background" Value="Transparent"/>
 		<Setter Property="BorderThickness" Value="0"/>
-		<Setter Property="Padding" Value="0"/>
+		<Setter Property="Padding" Value="{StaticResource EdScrollContentPadding}"/>
 	</Style>
 	<Style Selector="ListBox.ed-table ListBoxItem">
 		<Setter Property="Padding" Value="0"/>

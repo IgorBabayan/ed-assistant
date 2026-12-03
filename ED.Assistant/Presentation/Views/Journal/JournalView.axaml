@@ -233,7 +233,7 @@
 			<!-- Lines -->
 			<Border Grid.Column="0" Classes="ed-panel" Padding="10,6,10,10">
 				<Grid RowDefinitions="Auto,*" RowSpacing="4">
-					<Grid ColumnDefinitions="60,180,190,*" ColumnSpacing="10" Margin="11,0,17,0" Height="30">
+					<Grid ColumnDefinitions="60,180,190,*" ColumnSpacing="10" Margin="11,0,23,0" Height="30">
 						<TextBlock Classes="ed-column-title" Text="#"/>
 						<TextBlock Grid.Column="1" Classes="ed-column-title" Text="EVENT"/>
 						<StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">

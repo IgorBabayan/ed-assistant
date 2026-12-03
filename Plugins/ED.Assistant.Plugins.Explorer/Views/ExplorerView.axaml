@@ -212,7 +212,8 @@
                 <!-- Bodies -->
                 <Border Grid.Row="1" Classes="ed-panel" Padding="12,8,12,12">
                     <Grid RowDefinitions="Auto,*,Auto" RowSpacing="6">
-                        <Grid ColumnDefinitions="44,2*,140,1.6*,150,110" ColumnSpacing="10" Margin="13,0,19,0" Height="32">
+                        <!-- Right margin: the ed-table scroll gap (EdScrollContentPadding, 16) + row border (1) + row margin (6) -->
+                        <Grid ColumnDefinitions="44,2*,140,1.6*,150,110" ColumnSpacing="10" Margin="13,0,23,0" Height="32">
                             <TextBlock Classes="ed-column-title" Text="#"/>
                             <TextBlock Grid.Column="1" Classes="ed-column-title" Text="BODY"/>
                             <TextBlock Grid.Column="2" Classes="ed-column-title" Text="SCANNED"/>
@@ -221,6 +222,7 @@
                             <TextBlock Grid.Column="5" Classes="ed-column-title" HorizontalAlignment="Right" Text="VALUE"/>
                         </Grid>
 
+                        <!-- The gap before the scroll bar comes from the host's ed-table style -->
                         <ListBox Grid.Row="1" Classes="ed-table" ItemsSource="{Binding Items}">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="vm:ExplorerItemViewModel">
