@@ -373,10 +373,11 @@
 
 				<!-- ============ General ============ -->
 				<ScrollViewer Grid.Row="1"
+				              Classes="ed-scroll"
 				              IsVisible="{Binding IsGeneralPage}"
 				              VerticalScrollBarVisibility="Auto"
 				              HorizontalScrollBarVisibility="Disabled">
-					<StackPanel Spacing="16" Margin="0,0,4,0">
+					<StackPanel Spacing="16">
 
 						<!-- Shortcuts to the other pages, with what is set there -->
 						<Grid ColumnDefinitions="*,*" ColumnSpacing="16">
@@ -461,6 +462,13 @@
 										<TextBlock Classes="ed-label" Text="Hide excluded signals"/>
 									</StackPanel>
 
+									<StackPanel Orientation="Horizontal" Spacing="12">
+										<ToggleSwitch OnContent="" OffContent=""
+										              VerticalAlignment="Center"
+										              IsChecked="{Binding HidePredictedSignals, Mode=TwoWay}"/>
+										<TextBlock Classes="ed-label" Text="Hide predicted species in Exobiology"/>
+									</StackPanel>
+
 									<StackPanel Spacing="2">
 										<StackPanel Orientation="Horizontal" Spacing="12">
 											<ToggleSwitch OnContent="" OffContent=""
@@ -523,10 +531,11 @@
 
 				<!-- ============ Voice ============ -->
 				<ScrollViewer Grid.Row="1"
+				              Classes="ed-scroll"
 				              IsVisible="{Binding IsVoicePage}"
 				              VerticalScrollBarVisibility="Auto"
 				              HorizontalScrollBarVisibility="Disabled">
-					<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" Margin="0,0,4,0">
+					<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
 						<Border Classes="ed-panel" Padding="24,20" Width="460" VerticalAlignment="Top">
 							<StackPanel Spacing="16">
 								<StackPanel Orientation="Horizontal" Spacing="12">
@@ -547,7 +556,7 @@
 									<TextBlock Classes="ed-card-heading" Text="ANNOUNCEMENTS"/>
 								</StackPanel>
 								<TextBlock Classes="ed-hint"
-								           Text="What the voice says in game. Words in {braces} are replaced with the game values; leave a text empty to keep that announcement silent."/>
+								           Text="What the voice says in game. Words in {braces} are replaced with the game values. Turn the switch off (or leave a text empty) to keep that announcement silent."/>
 
 								<ItemsControl ItemsSource="{Binding Voice.Templates}">
 									<ItemsControl.ItemsPanel>
@@ -559,12 +568,16 @@
 										<DataTemplate x:DataType="vm:VoiceTemplateViewModel">
 											<Border Classes="plugin-row" Padding="16,12">
 												<StackPanel Spacing="8">
-													<Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-														<StackPanel Spacing="2">
+													<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+														<ToggleSwitch OnContent="" OffContent=""
+														              VerticalAlignment="Center"
+														              ToolTip.Tip="Say this announcement in game"
+														              IsChecked="{Binding IsEnabled, Mode=TwoWay}"/>
+														<StackPanel Grid.Column="1" Spacing="2">
 															<TextBlock Classes="ed-text s16 bold" Text="{Binding Title}"/>
 															<TextBlock Classes="ed-hint" Text="{Binding Description}"/>
 														</StackPanel>
-														<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+														<StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
 															<Button Classes="ed-square"
 															        ToolTip.Tip="Say it with example values"
 															        CommandParameter="{Binding}"
@@ -636,8 +649,8 @@
 						</StackPanel>
 					</Border>
 
-					<ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-						<StackPanel Spacing="12" Margin="0,0,4,0">
+					<ScrollViewer Grid.Row="1" Classes="ed-scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+						<StackPanel Spacing="12">
 							<TextBlock Classes="ed-card-heading" Text="INSTALLED"/>
 							<TextBlock Classes="ed-hint" Text="No plugins installed" IsVisible="{Binding !Plugins.HasInstalled}"/>
 							<ItemsControl Classes="plugin-list"

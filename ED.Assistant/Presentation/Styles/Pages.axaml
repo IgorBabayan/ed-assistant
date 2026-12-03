@@ -20,6 +20,11 @@
 		</Border>
 	</Design.PreviewWith>
 
+	<!-- Scrolling page content: a gap between the content and the scroll bar, which Fluent draws over it -->
+	<Style Selector="ScrollViewer.ed-scroll">
+		<Setter Property="Padding" Value="{StaticResource EdScrollContentPadding}"/>
+	</Style>
+
 	<!-- Page header: "Materials", "Ship Locker", "General Settings" -->
 	<Style Selector="TextBlock.ed-page-title">
 		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>

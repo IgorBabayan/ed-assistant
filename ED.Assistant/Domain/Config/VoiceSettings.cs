@@ -29,5 +29,12 @@ public sealed class VoiceSettings
 	[JsonPropertyName(nameof(Templates))]
 	public Dictionary<string, string>? Templates { get; set; }
 
+	/// <summary>
+	/// <see cref="VoiceTemplate.Key"/> of the announcements turned off in Settings → Voice; their wording is kept.
+	/// Null when none is muted.
+	/// </summary>
+	[JsonPropertyName(nameof(MutedAnnouncements))]
+	public List<string>? MutedAnnouncements { get; set; }
+
 		public SpeechOptions ToOptions() => new SpeechOptions(VoiceId, Rate, Volume).Normalize();
 }

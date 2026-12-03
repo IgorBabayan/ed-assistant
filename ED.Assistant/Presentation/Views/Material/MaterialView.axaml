@@ -115,7 +115,7 @@
 
 			<!-- Filter column -->
 			<Border Grid.Column="0" Classes="ed-panel" Padding="10,12">
-				<ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+				<ScrollViewer Classes="ed-scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
 					<StackPanel Spacing="4">
 						<ItemsControl ItemsSource="{Binding CategoryFilters}">
 							<ItemsControl.ItemsPanel>

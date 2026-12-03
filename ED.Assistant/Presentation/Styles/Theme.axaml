@@ -141,6 +141,107 @@
 
 	<CornerRadius x:Key="ControlCornerRadius">6</CornerRadius>
 
+	<!-- Scroll bars: always the thin bar of Fluent's collapsed state. Fluent widens the bar and shows
+	     the arrow buttons on hover; this theme has no hover state at all, so nothing animates or
+	     re-lays out while the pointer passes over a list. -->
+	<Color x:Key="ScrollBarThumb">#7E909C</Color>
+	<Color x:Key="ScrollBarTrack">#14293A</Color>
+	<SolidColorBrush x:Key="ScrollBarThumbBrush" Color="{StaticResource ScrollBarThumb}" />
+	<SolidColorBrush x:Key="ScrollBarTrackBrush" Color="{StaticResource ScrollBarTrack}" />
+	<sys:Double x:Key="EdScrollBarSize">8</sys:Double>
+	<!-- Inner margin of the bar: what is left of its width is the visible line (8 - 2 - 2 = 4) -->
+	<Thickness x:Key="EdScrollBarVerticalInset">2,0</Thickness>
+	<Thickness x:Key="EdScrollBarHorizontalInset">0,2</Thickness>
+	<!-- ScrollViewer.ed-scroll: room on the right for the bar plus a gap, so content never runs under it -->
+	<Thickness x:Key="EdScrollContentPadding">0,0,16,0</Thickness>
+
+	<!-- Click on the track above / below the thumb: one page -->
+	<ControlTheme x:Key="EdScrollBarPageButton" TargetType="RepeatButton">
+		<Setter Property="Background" Value="Transparent" />
+		<Setter Property="Focusable" Value="False" />
+		<Setter Property="Template">
+			<ControlTemplate>
+				<Border Background="{TemplateBinding Background}" />
+			</ControlTemplate>
+		</Setter>
+	</ControlTheme>
+
+	<!-- The whole bar width can be grabbed; only the inner line is drawn -->
+	<ControlTheme x:Key="EdScrollBarThumb" TargetType="Thumb">
+		<Setter Property="Background" Value="{StaticResource ScrollBarThumbBrush}" />
+		<Setter Property="Template">
+			<ControlTemplate>
+				<Border Background="Transparent">
+					<Border Margin="{TemplateBinding Padding}"
+					        Background="{TemplateBinding Background}"
+					        CornerRadius="2" />
+				</Border>
+			</ControlTemplate>
+		</Setter>
+	</ControlTheme>
+
+	<ControlTheme x:Key="{x:Type ScrollBar}" TargetType="ScrollBar">
+		<Setter Property="Background" Value="Transparent" />
+		<Setter Property="Cursor" Value="Arrow" />
+
+		<Style Selector="^:vertical">
+			<Setter Property="Width" Value="{StaticResource EdScrollBarSize}" />
+			<Setter Property="Template">
+				<ControlTemplate>
+					<Grid Background="{TemplateBinding Background}">
+						<Border Margin="{StaticResource EdScrollBarVerticalInset}"
+						        Background="{StaticResource ScrollBarTrackBrush}"
+						        CornerRadius="2" />
+						<Track Minimum="{TemplateBinding Minimum}"
+						       Maximum="{TemplateBinding Maximum}"
+						       Value="{TemplateBinding Value, Mode=TwoWay}"
+						       ViewportSize="{TemplateBinding ViewportSize}"
+						       Orientation="{TemplateBinding Orientation}"
+						       IsDirectionReversed="True">
+							<Track.DecreaseButton>
+								<RepeatButton Name="PART_PageUpButton" Theme="{StaticResource EdScrollBarPageButton}" />
+							</Track.DecreaseButton>
+							<Track.IncreaseButton>
+								<RepeatButton Name="PART_PageDownButton" Theme="{StaticResource EdScrollBarPageButton}" />
+							</Track.IncreaseButton>
+							<Thumb Theme="{StaticResource EdScrollBarThumb}"
+							       Padding="{StaticResource EdScrollBarVerticalInset}"
+							       MinHeight="24" />
+						</Track>
+					</Grid>
+				</ControlTemplate>
+			</Setter>
+		</Style>
+
+		<Style Selector="^:horizontal">
+			<Setter Property="Height" Value="{StaticResource EdScrollBarSize}" />
+			<Setter Property="Template">
+				<ControlTemplate>
+					<Grid Background="{TemplateBinding Background}">
+						<Border Margin="{StaticResource EdScrollBarHorizontalInset}"
+						        Background="{StaticResource ScrollBarTrackBrush}"
+						        CornerRadius="2" />
+						<Track Minimum="{TemplateBinding Minimum}"
+						       Maximum="{TemplateBinding Maximum}"
+						       Value="{TemplateBinding Value, Mode=TwoWay}"
+						       ViewportSize="{TemplateBinding ViewportSize}"
+						       Orientation="{TemplateBinding Orientation}">
+							<Track.DecreaseButton>
+								<RepeatButton Name="PART_PageUpButton" Theme="{StaticResource EdScrollBarPageButton}" />
+							</Track.DecreaseButton>
+							<Track.IncreaseButton>
+								<RepeatButton Name="PART_PageDownButton" Theme="{StaticResource EdScrollBarPageButton}" />
+							</Track.IncreaseButton>
+							<Thumb Theme="{StaticResource EdScrollBarThumb}"
+							       Padding="{StaticResource EdScrollBarHorizontalInset}"
+							       MinWidth="24" />
+						</Track>
+					</Grid>
+				</ControlTemplate>
+			</Setter>
+		</Style>
+	</ControlTheme>
+
 	<SolidColorBrush x:Key="TreeViewItemBackgroundPointerOver"
 					 Color="{StaticResource NavHoverBackground}" />
 

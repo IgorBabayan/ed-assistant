@@ -19,6 +19,9 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 
 	private long? _previousSystemAddress;
 
+	// Set while the settings flags are copied: one filter pass afterwards instead of one per flag
+	private bool _applyingSettings;
+
 	private IReadOnlyList<OrganicPlanetViewModel> _previousPlanets = [];
 
 	// Rows and cards are rebuilt on every journal line: their open / closed state is kept here
@@ -42,6 +45,9 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 
 	[ObservableProperty]
 	public partial bool HideExcludedSignals { get; private set; }
+
+	[ObservableProperty]
+	public partial bool HidePredictedSignals { get; private set; }
 
 	[ObservableProperty]
 	public partial string SearchText { get; set; } = string.Empty;
@@ -192,12 +198,23 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 
 	partial void OnSelectedSortChanged(string value) => ApplyFilters();
 
-	partial void OnHideExcludedSignalsChanged(bool value) => ApplyFilters();
+	partial void OnHideExcludedSignalsChanged(bool value)
+	{
+		if (!_applyingSettings)
+			ApplyFilters();
+	}
+
+	partial void OnHidePredictedSignalsChanged(bool value)
+	{
+		if (!_applyingSettings)
+			ApplyFilters();
+	}
 
 	private void ApplyFilters()
 	{
 		var cards = ExobiologyFilter.Apply(_previousPlanets, SearchText, SelectedStatus,
-			SelectedGenus ?? ExobiologyFilter.All, SelectedSort, HideExcludedSignals);
+			SelectedGenus ?? ExobiologyFilter.All, SelectedSort, HideExcludedSignals,
+			HidePredictedSignals);
 
 		foreach (var card in cards)
 		{
@@ -270,14 +287,34 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 	private static string SignalKey(int bodyId, OrganicSignalViewModel row) => $"{bodyId}:{row.Key}";
 
 	private void OnSettingsSaved(AppSettings settings)
-		=> Dispatcher.UIThread.Post(() => HideExcludedSignals = settings.HideExcludedSignals);
+		=> Dispatcher.UIThread.Post(() => ApplySettings(settings));
+
+	/// <summary>Both flags at once: the cards are rebuilt once per change, not once per flag.</summary>
+	internal void ApplySettings(AppSettings settings)
+	{
+		if (HideExcludedSignals == settings.HideExcludedSignals && HidePredictedSignals == settings.HidePredictedSignals)
+			return;
+
+		_applyingSettings = true;
+		try
+		{
+			HideExcludedSignals = settings.HideExcludedSignals;
+			HidePredictedSignals = settings.HidePredictedSignals;
+		}
+		finally
+		{
+			_applyingSettings = false;
+		}
+
+		ApplyFilters();
+	}
 
 	private async Task LoadSettingsAsync(CancellationToken cancellationToken = default)
 	{
 		try
 		{
 			var settings = await _settingsStorage.LoadAsync(_pathFinder.GetConfigPath(), cancellationToken);
-			HideExcludedSignals = settings.HideExcludedSignals;
+			ApplySettings(settings);
 		}
 		catch (Exception ex)
 		{

@@ -243,10 +243,11 @@
                                IsVisible="{Binding !HasSelection}"
                                Text="Select a species to see its details."/>
 
-                    <ScrollViewer IsVisible="{Binding HasSelection}"
+                    <ScrollViewer Classes="ed-scroll"
+                                  IsVisible="{Binding HasSelection}"
                                   VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel Spacing="16" Margin="0,0,6,0">
+                        <StackPanel Spacing="16">
                             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
                                 <materialIcons:MaterialIcon Kind="Bacteria" Width="34" Height="34" VerticalAlignment="Top"
                                                             Foreground="{StaticResource PrimaryAccentBrush}"/>

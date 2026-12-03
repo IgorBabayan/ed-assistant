@@ -21,7 +21,7 @@ public static class ExobiologyFilter
 	public static IReadOnlyList<string> Sorts { get; } = [SortPlanet, SortValue, SortSignals, SortCompletion];
 
 	public static IReadOnlyList<ExobiologyPlanetCardViewModel> Apply(IEnumerable<OrganicPlanetViewModel> planets,
-		string? search, string? status, string? genus, string? sort, bool hideExcluded)
+		string? search, string? status, string? genus, string? sort, bool hideExcluded, bool hidePredicted = false)
 	{
 		var text = search?.Trim() ?? string.Empty;
 		var cards = new List<ExobiologyPlanetCardViewModel>();
@@ -33,6 +33,7 @@ public static class ExobiologyFilter
 
 			var rows = planet.Signals.Where(s =>
 				(!hideExcluded || !s.IsExcluded) &&
+				(!hidePredicted || !s.IsPrediction) &&
 				(string.IsNullOrEmpty(genus) || genus == All || string.Equals(s.Genus, genus, StringComparison.OrdinalIgnoreCase)) &&
 				(planetMatches || s.DisplayName.Contains(text, StringComparison.OrdinalIgnoreCase)));
 

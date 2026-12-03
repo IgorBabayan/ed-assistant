@@ -115,6 +115,50 @@ public sealed class VoiceAnnouncerTests
     }
 
     [Fact]
+    public async Task MutedAnnouncements_AreNotSpoken_AndOthersAre()
+    {
+        _settings = new VoiceSettings
+        {
+            MutedAnnouncements = [VoiceTemplates.FirstSample, VoiceTemplates.UndiscoveredSystem]
+        };
+        var voice = Create();
+
+        await voice.AnnounceAsync(Sample(1), System);
+        await voice.AnnounceAsync(new UndiscoveredSystemAlert(1, System, "M"), System);
+        await voice.AnnounceAsync(Sample(2), System);
+
+        Assert.Equal(new[] { "Stratum Tectonicas. Second sample. One more, at least 500 metres away." },
+            _speech.Said.Select(s => s.Text));
+    }
+
+    [Fact]
+    public async Task MutedSample_DoesNotReadTheCatalog()
+    {
+        _settings = new VoiceSettings { MutedAnnouncements = [VoiceTemplates.SampleComplete] };
+        var catalog = new CountingCatalog();
+        var voice = new VoiceAnnouncer(_speech, () => _settings, catalog);
+
+        await voice.AnnounceAsync(Sample(3), System);
+
+        Assert.Empty(_speech.Said);
+        Assert.Equal(0, catalog.Reads);
+    }
+
+    private sealed class CountingCatalog : IGenusCatalog
+    {
+        public int Reads { get; private set; }
+
+        public Task<IReadOnlyList<Genus>> GetAllAsync(CancellationToken cancellationToken = default)
+        {
+            Reads++;
+            return Task.FromResult<IReadOnlyList<Genus>>([]);
+        }
+
+        public Task<IReadOnlyDictionary<string, Genus>> GetByCodexNameAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyDictionary<string, Genus>>(new Dictionary<string, Genus>());
+    }
+
+    [Fact]
     public void BiologicalSignals_UseTheShortBodyName()
     {
         var voice = Create();

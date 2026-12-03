@@ -100,6 +100,47 @@ public sealed class VoiceSettingsViewModelTests
     }
 
     [Fact]
+    public void Templates_LoadAndSaveTheMutedAnnouncements()
+    {
+        using var vm = CreateViewModel();
+        vm.Load(new VoiceSettings { MutedAnnouncements = [VoiceTemplates.FirstFootfall] });
+
+        Assert.False(vm.Templates.Single(t => t.Key == VoiceTemplates.FirstFootfall).IsEnabled);
+        Assert.All(vm.Templates.Where(t => t.Key != VoiceTemplates.FirstFootfall), t => Assert.True(t.IsEnabled));
+
+        vm.Templates.Single(t => t.Key == VoiceTemplates.FirstFootfall).IsEnabled = true;
+        vm.Templates.Single(t => t.Key == VoiceTemplates.SecondSample).IsEnabled = false;
+
+        var saved = vm.Build();
+        Assert.Equal(new[] { VoiceTemplates.SecondSample }, saved.MutedAnnouncements);
+        // Muting keeps the wording
+        Assert.Null(saved.Templates);
+    }
+
+    [Fact]
+    public void Templates_NoneMuted_SavesNoList()
+    {
+        using var vm = CreateViewModel();
+        vm.Load(new VoiceSettings { MutedAnnouncements = [VoiceTemplates.FirstSample] });
+
+        vm.Templates.Single(t => t.Key == VoiceTemplates.FirstSample).IsEnabled = true;
+
+        Assert.Null(vm.Build().MutedAnnouncements);
+    }
+
+    [Fact]
+    public async Task TestTemplate_SaysAMutedAnnouncementToo()
+    {
+        using var vm = CreateViewModel();
+        vm.Load(new VoiceSettings { EngineId = "first", MutedAnnouncements = [VoiceTemplates.UndiscoveredSystem] });
+        await vm.VoicesLoading;
+
+        await vm.TestTemplateCommand.ExecuteAsync(vm.Templates.Single(t => t.Key == VoiceTemplates.UndiscoveredSystem));
+
+        Assert.Single(_first.Spoken);
+    }
+
+    [Fact]
     public void Templates_ResetToTheDefault()
     {
         using var vm = CreateViewModel();

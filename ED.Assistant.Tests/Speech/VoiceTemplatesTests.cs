@@ -43,4 +43,30 @@ public sealed class VoiceTemplatesTests
         Assert.Contains("{distance}", VoiceTemplates.Get(VoiceTemplates.FirstSample).Default);
         Assert.Contains("{distance}", VoiceTemplates.Get(VoiceTemplates.SecondSample).Default);
     }
+
+    [Fact]
+    public void IsMuted_OnlyTheListedAnnouncements()
+    {
+        var settings = new VoiceSettings { MutedAnnouncements = [VoiceTemplates.FirstFootfall] };
+
+        Assert.True(VoiceTemplates.IsMuted(settings, VoiceTemplates.FirstFootfall));
+        Assert.False(VoiceTemplates.IsMuted(settings, VoiceTemplates.FirstSample));
+        Assert.False(VoiceTemplates.IsMuted(new VoiceSettings(), VoiceTemplates.FirstFootfall));
+        Assert.False(VoiceTemplates.IsMuted(null, VoiceTemplates.FirstFootfall));
+    }
+
+    [Fact]
+    public void SpokenTextOf_IsEmptyWhenMuted_AndTheWordingOtherwise()
+    {
+        var settings = new VoiceSettings
+        {
+            MutedAnnouncements = [VoiceTemplates.FirstFootfall],
+            Templates = new Dictionary<string, string> { [VoiceTemplates.FirstSample] = "One down" }
+        };
+
+        Assert.Equal("", VoiceTemplates.SpokenTextOf(settings, VoiceTemplates.FirstFootfall));
+        Assert.Equal("One down", VoiceTemplates.SpokenTextOf(settings, VoiceTemplates.FirstSample));
+        Assert.Equal(VoiceTemplates.Get(VoiceTemplates.SecondSample).Default,
+            VoiceTemplates.SpokenTextOf(settings, VoiceTemplates.SecondSample));
+    }
 }
