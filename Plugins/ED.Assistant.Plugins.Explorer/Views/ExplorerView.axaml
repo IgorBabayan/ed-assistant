@@ -19,11 +19,11 @@
             <Setter Property="Foreground" Value="#EF5350"/>
         </Style>
 
-        <!-- Highlighted values: the most valuable body, Earth-like and water worlds -->
+        <!-- Highlighted values: the most valuable body, Earth-like, water and ammonia worlds -->
         <Style Selector="TextBlock.value.top, TextBlock.value.earthlike">
             <Setter Property="Foreground" Value="#6BE3A0"/>
         </Style>
-        <Style Selector="TextBlock.value.waterworld">
+        <Style Selector="TextBlock.value.waterworld, TextBlock.value.ammonia">
             <Setter Property="Foreground" Value="#FFD54F"/>
         </Style>
 
@@ -255,6 +255,7 @@
                                                    Classes.top="{Binding IsTop}"
                                                    Classes.earthlike="{Binding IsEarthlike}"
                                                    Classes.waterworld="{Binding IsWaterWorld}"
+                                                   Classes.ammonia="{Binding IsAmmoniaWorld}"
                                                    HorizontalAlignment="Right" VerticalAlignment="Center"
                                                    Text="{Binding Value}"/>
                                     </Grid>

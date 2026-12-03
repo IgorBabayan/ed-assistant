@@ -10,6 +10,7 @@ public sealed class ExplorerItemViewModel
     // Journal PlanetClass values
     private const string EarthlikeClass = "Earthlike body";
     private const string WaterWorldClass = "Water world";
+    private const string AmmoniaWorldClass = "Ammonia world";
 
     /// <summary>Position in the whole filtered list (not just the page).</summary>
     public int Number { get; init; }
@@ -22,6 +23,7 @@ public sealed class ExplorerItemViewModel
     public bool IsFirstDiscovery { get; init; }
     public bool IsEarthlike { get; init; }
     public bool IsWaterWorld { get; init; }
+    public bool IsAmmoniaWorld { get; init; }
 
     /// <summary>Picture of the body: the Tag of the host's Ellipse.ed-planet.</summary>
     public string Kind { get; init; } = BodyKinds.Unknown;
@@ -55,6 +57,7 @@ public sealed class ExplorerItemViewModel
             IsFirstDiscovery = !body.WasDiscovered,
             IsEarthlike = string.Equals(body.PlanetClass, EarthlikeClass, StringComparison.OrdinalIgnoreCase),
             IsWaterWorld = string.Equals(body.PlanetClass, WaterWorldClass, StringComparison.OrdinalIgnoreCase),
+            IsAmmoniaWorld = string.Equals(body.PlanetClass, AmmoniaWorldClass, StringComparison.OrdinalIgnoreCase),
             Kind = bodyKind,
             KindIcon = BodyKinds.Glyph(bodyKind),
             IsTop = isTop

@@ -133,4 +133,20 @@ public sealed class ExplorerPageTests : IDisposable
         Assert.Equal("FSS + FD + DSS", row.Scan);
         Assert.Equal("428,264", row.Value);
     }
+
+    [Theory]
+    [InlineData("Earthlike body", true, false, false)]
+    [InlineData("Water world", false, true, false)]
+    [InlineData("Ammonia world", false, false, true)]
+    [InlineData("ammonia world", false, false, true)]
+    [InlineData("High metal content body", false, false, false)]
+    [InlineData("Gas giant with ammonia based life", false, false, false)]
+    public void Row_HighlightsValuableWorlds(string planetClass, bool earthlike, bool waterWorld, bool ammoniaWorld)
+    {
+        var row = ExplorerItemViewModel.From(Body(1, "B", planetClass, 1_000), 1, false);
+
+        Assert.Equal(earthlike, row.IsEarthlike);
+        Assert.Equal(waterWorld, row.IsWaterWorld);
+        Assert.Equal(ammoniaWorld, row.IsAmmoniaWorld);
+    }
 }
