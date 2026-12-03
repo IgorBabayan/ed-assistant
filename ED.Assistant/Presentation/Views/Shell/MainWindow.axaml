@@ -4,6 +4,7 @@
 		xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 		xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Shell"
+		xmlns:controls="using:ED.Assistant.Presentation.Controls"
 		xmlns:notifVm="clr-namespace:ED.Assistant.Presentation.ViewModels.Notifications"
 		mc:Ignorable="d" d:DesignWidth="1648" d:DesignHeight="928"
 		x:Class="ED.Assistant.Presentation.Views.Shell.MainWindow"
@@ -47,8 +48,20 @@
 		<Border Grid.Row="0"
 		        Background="{StaticResource HeaderBackgroundBrush}"
 		        WindowDecorationProperties.ElementRole="TitleBar">
-			<Grid ColumnDefinitions="267,1,256,1,202,1,*,Auto,Auto"
-			      Margin="{OnPlatform '0,0,140,0', macOS='72,0,16,0', Linux='0,0,16,0'}">
+			<Grid Margin="{OnPlatform '0,0,140,0', macOS='72,0,16,0', Linux='0,0,16,0'}">
+				<!-- The commander column grows with the name (design width 256 at least); past MaxWidth
+				     the name scales down instead of being cut, so it is always shown in full -->
+				<Grid.ColumnDefinitions>
+					<ColumnDefinition Width="267"/>
+					<ColumnDefinition Width="1"/>
+					<ColumnDefinition Width="Auto" MinWidth="256" MaxWidth="460"/>
+					<ColumnDefinition Width="1"/>
+					<ColumnDefinition Width="202"/>
+					<ColumnDefinition Width="1"/>
+					<ColumnDefinition Width="*"/>
+					<ColumnDefinition Width="Auto"/>
+					<ColumnDefinition Width="Auto"/>
+				</Grid.ColumnDefinitions>
 
 				<!-- Station artwork sits behind the system block, right before the toolbar -->
 				<Image Grid.Column="6"
@@ -82,10 +95,16 @@
 				       Source="/Assets/UI/Icons/header-commander.png"
 				       Width="40" Height="40"
 				       Margin="32,18,0,0"/>
-				<TextBlock Grid.Column="2"
-				           Classes="ed-text s20 bold"
-				           Text="{Binding Summary.CommanderName, StringFormat='CMDR {0}'}"
-				           Margin="84,23,8,0"/>
+				<Viewbox Grid.Column="2"
+				         Stretch="Uniform"
+				         StretchDirection="DownOnly"
+				         HorizontalAlignment="Left"
+				         VerticalAlignment="Top"
+				         Margin="84,23,16,0">
+					<TextBlock Classes="ed-text s20 bold"
+					           TextTrimming="None"
+					           Text="{Binding Summary.CommanderName, StringFormat='CMDR {0}'}"/>
+				</Viewbox>
 
 				<Border Grid.Column="3" Classes="ed-divider vertical" Margin="0,14,0,0"/>
 
@@ -112,10 +131,12 @@
 				       Source="/Assets/UI/Icons/header-system.png"
 				       Width="31" Height="32"
 				       Margin="32,19,0,0"/>
-				<TextBlock Grid.Column="6"
-				           Classes="ed-text s17 bold"
-				           Text="{Binding Summary.SystemName}"
-				           Margin="81,16,8,0"/>
+				<!-- Role "User": the click copies the name instead of starting a window drag -->
+				<controls:CopyableTextBlock Grid.Column="6"
+				                           Classes="ed-text s17 bold"
+				                           Text="{Binding Summary.SystemName}"
+				                           Margin="81,16,8,0"
+				                           WindowDecorationProperties.ElementRole="User"/>
 				<TextBlock Grid.Column="6"
 				           Classes="ed-text s14 muted"
 				           Text="{Binding Summary.PopulationLine}"

@@ -266,4 +266,20 @@
 		<Setter Property="TextTrimming" Value="CharacterEllipsis"/>
 		<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
 	</Style>
+
+	<!-- Click-to-copy text (CopyableTextBlock, system names): looks like a link, a click copies it.
+	     Last in the file so it wins over the text roles above. Transparent background: the whole
+	     text box takes the click, not only the glyphs. -->
+	<Style Selector="TextBlock:copyable">
+		<Setter Property="Cursor" Value="Hand"/>
+		<Setter Property="Background" Value="Transparent"/>
+		<Setter Property="ToolTip.Tip" Value="Click to copy"/>
+	</Style>
+	<Style Selector="TextBlock:copyable:pointerover">
+		<Setter Property="TextDecorations" Value="Underline"/>
+	</Style>
+	<Style Selector="TextBlock:copyable:copied">
+		<Setter Property="Foreground" Value="{StaticResource PrimaryAccentBrush}"/>
+		<Setter Property="ToolTip.Tip" Value="Copied to clipboard"/>
+	</Style>
 </Styles>
