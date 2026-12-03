@@ -31,7 +31,7 @@ jobs:
       version: ${{ steps.v.outputs.version }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Fail once, before any platform build, if the update keys can't be read
       - name: Check update signing keys
@@ -69,10 +69,10 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
 
@@ -103,19 +103,29 @@ jobs:
           EOF
           sed -i 's/^ *//' $APPDIR/AppRun
 
-          cat > $APPDIR/ed-assistant.desktop << EOF
+          # Named after the AppStream id: appimagetool validates the metainfo against it
+          DESKTOP=$BUNDLE_ID.desktop
+          cat > $APPDIR/$DESKTOP << EOF
           [Desktop Entry]
           Type=Application
           Name=ED Assistant
+          Comment=Exobiology and mining assistant for Elite Dangerous
           Exec=ED.Assistant
           Icon=ed-assistant
           Categories=Utility;Game;
           Terminal=false
+          StartupWMClass=ed-assistant
           X-AppImage-Version=$VERSION
           EOF
-          sed -i 's/^ *//' $APPDIR/ed-assistant.desktop
+          sed -i 's/^ *//' $APPDIR/$DESKTOP
+          mkdir -p $APPDIR/usr/share/applications $APPDIR/usr/share/metainfo
+          cp $APPDIR/$DESKTOP $APPDIR/usr/share/applications/
+          cp installer/linux/$BUNDLE_ID.appdata.xml $APPDIR/usr/share/metainfo/
 
           chmod +x $APPDIR/AppRun $APPDIR/usr/bin/$APP_EXE
+          # dotnet publish leaves some files unreadable for group/others: users other than the packager
+          # would get "Permission denied" (appimagetool warns about each file)
+          chmod -R a+rX $APPDIR
 
           # Plugins resolve their contract from the host (see PluginLoadContext.SharedPrefixes)
           if [ ! -f "$APPDIR/usr/bin/ED.Assistant.Plugins.Abstractions.dll" ]; then
@@ -129,7 +139,7 @@ jobs:
             $APPDIR ED.Assistant-$VERSION-x86_64.AppImage
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ED.Assistant-${{ env.VERSION }}-linux
           path: ED.Assistant-${{ env.VERSION }}-x86_64.AppImage
@@ -142,10 +152,10 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
 
@@ -179,7 +189,7 @@ jobs:
             installer\ED.Assistant.iss
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ED.Assistant-${{ env.VERSION }}-windows
           path: |
@@ -187,47 +197,39 @@ jobs:
             ED.Assistant-${{ env.VERSION }}-win-x64-setup.exe
 
   # ─────────────────────────────── macOS (.dmg) ───────────────────────────────
+  # One job builds both architectures (cross-publishing osx-x64 on Apple Silicon is fine).
+  # macOS runners are the scarce ones: every extra macOS job is another place in GitHub's queue,
+  # and a job that is never picked up cancels the whole release.
   macos:
     needs: [test, version]
     runs-on: macos-latest
-    strategy:
-      matrix:
-        rid: [osx-arm64, osx-x64]   # Apple Silicon + Intel
+    timeout-minutes: 20
     env:
-      RID: ${{ matrix.rid }}
+      RIDS: osx-arm64 osx-x64   # Apple Silicon + Intel
       VERSION: ${{ needs.version.outputs.version }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
 
-      - name: Publish macOS (${{ matrix.rid }})
+      - name: Publish macOS
         run: |
           UPDATE_KEY=$(bash installer/update-signing.sh public-key)
-          dotnet publish $PROJECT -c Release -r $RID --self-contained true \
-            -p:AppVersion=$VERSION \
-            -p:UpdateRepository=$UPDATE_REPO \
-            -p:UpdatePublicKey=$UPDATE_KEY \
-            -o publish/$RID
+          for RID in $RIDS; do
+            dotnet publish $PROJECT -c Release -r $RID --self-contained true \
+              -p:AppVersion=$VERSION \
+              -p:UpdateRepository=$UPDATE_REPO \
+              -p:UpdatePublicKey=$UPDATE_KEY \
+              -o publish/$RID
+          done
 
-      - name: Build .app bundle
+      # Same for both architectures, so built once
+      - name: Build icon and Info.plist
         run: |
-          APP="build/$APP_NAME.app"
-          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-          cp -R "publish/$RID/." "$APP/Contents/MacOS/"
-          chmod +x "$APP/Contents/MacOS/$APP_EXE"
-
-          # Plugins resolve their contract from the host (see PluginLoadContext.SharedPrefixes)
-          if [ ! -f "$APP/Contents/MacOS/ED.Assistant.Plugins.Abstractions.dll" ]; then
-            echo "::error::ED.Assistant.Plugins.Abstractions.dll is missing from the app bundle"
-            exit 1
-          fi
-
-          # Icon: PNG -> .icns
           ICONSET=build/AppIcon.iconset
           mkdir -p "$ICONSET"
           for s in 16 32 128 256; do
@@ -236,9 +238,9 @@ jobs:
           sips -z 32 32   "$ICON_PNG" --out "$ICONSET/icon_16x16@2x.png"   > /dev/null
           sips -z 64 64   "$ICON_PNG" --out "$ICONSET/icon_32x32@2x.png"   > /dev/null
           sips -z 256 256 "$ICON_PNG" --out "$ICONSET/icon_128x128@2x.png" > /dev/null
-          iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
+          iconutil -c icns "$ICONSET" -o build/AppIcon.icns
 
-          cat > "$APP/Contents/Info.plist" << EOF
+          cat > build/Info.plist << EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
@@ -258,30 +260,46 @@ jobs:
           </plist>
           EOF
 
-          # Ad-hoc signature (no Apple Developer account needed; required on Apple Silicon)
-          codesign --force --deep --sign - "$APP"
-
-      - name: Create DMG
+      - name: Build .app bundles and DMGs
         run: |
-          STAGING=build/dmg
-          mkdir -p "$STAGING"
-          cp -R "build/$APP_NAME.app" "$STAGING/"
-          ln -s /Applications "$STAGING/Applications"   # drag-to-install shortcut
+          for RID in $RIDS; do
+            APP="build/$RID/$APP_NAME.app"
+            mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+            cp -R "publish/$RID/." "$APP/Contents/MacOS/"
+            chmod +x "$APP/Contents/MacOS/$APP_EXE"
 
-          DMG="ED.Assistant-$VERSION-$RID.dmg"
-          # hdiutil occasionally fails with "Resource busy" on CI, so retry
-          for i in 1 2 3; do
-            hdiutil create -volname "$APP_NAME" -srcfolder "$STAGING" -ov -format UDZO "$DMG" && break
-            echo "hdiutil failed, retrying ($i)..."
-            sleep 5
+            # Plugins resolve their contract from the host (see PluginLoadContext.SharedPrefixes)
+            if [ ! -f "$APP/Contents/MacOS/ED.Assistant.Plugins.Abstractions.dll" ]; then
+              echo "::error::ED.Assistant.Plugins.Abstractions.dll is missing from the $RID app bundle"
+              exit 1
+            fi
+
+            cp build/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+            cp build/Info.plist "$APP/Contents/Info.plist"
+
+            # Ad-hoc signature (no Apple Developer account needed; required on Apple Silicon)
+            codesign --force --deep --sign - "$APP"
+
+            STAGING="build/$RID/dmg"
+            mkdir -p "$STAGING"
+            cp -R "$APP" "$STAGING/"
+            ln -s /Applications "$STAGING/Applications"   # drag-to-install shortcut
+
+            DMG="ED.Assistant-$VERSION-$RID.dmg"
+            # hdiutil occasionally fails with "Resource busy" on CI, so retry
+            for i in 1 2 3; do
+              hdiutil create -volname "$APP_NAME" -srcfolder "$STAGING" -ov -format UDZO "$DMG" && break
+              echo "hdiutil failed, retrying ($i)..."
+              sleep 5
+            done
+            test -f "$DMG"
           done
-          test -f "$DMG"
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: ED.Assistant-${{ env.VERSION }}-${{ matrix.rid }}
-          path: ED.Assistant-${{ env.VERSION }}-${{ matrix.rid }}.dmg
+          name: ED.Assistant-${{ env.VERSION }}-macos
+          path: ED.Assistant-${{ env.VERSION }}-osx-*.dmg
 
   # ─────────────────────────── Plugins (one zip per plugin) ───────────────────────────
   # Plugins are plain managed assemblies (Avalonia, EF Core etc. come from the host at runtime),
@@ -294,10 +312,10 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
 
@@ -343,7 +361,7 @@ jobs:
           cat dist/plugin-catalog.json
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ED.Assistant-${{ env.VERSION }}-plugins
           path: |
@@ -361,12 +379,12 @@ jobs:
     steps:
       # Only the signing script is needed here
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           sparse-checkout: installer
 
       - name: Download all artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
