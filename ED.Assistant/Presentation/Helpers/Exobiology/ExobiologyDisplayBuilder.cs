@@ -302,8 +302,8 @@ internal static class ExobiologyDisplayBuilder
 
                 Type = matching.Any(r =>
                     r.Match == BiologyRuleMatch.Matched)
-                    ? "Predicted"
-                    : "Predicted (partial)",
+                    ? OrganicSignalViewModel.PredictedType
+                    : OrganicSignalViewModel.PartialPredictionType,
 
                 Name = entry.Name,
                 BaseValue = FormatValue(entry.Value),

@@ -110,60 +110,100 @@ public sealed class ExobiologyPageTests
         Assert.Equal(new[] { "Bacterium Cerbrus" }, Names(cards[1].NotCollected));
     }
 
-    [Fact]
-    public void Filter_HidesPredictedSpecies()
+    // Planets() plus a "Predicted (partial)" species on body 3, and one on body 4 that has nothing else
+    private static IReadOnlyList<OrganicPlanetViewModel> PlanetsWithPartialPredictions()
     {
-        var cards = ExobiologyFilter.Apply(Planets(), null, null, null, null, hideExcluded: false, hidePredicted: true);
+        var planets = Planets().ToList();
+        planets[1].Signals.Add(new OrganicSignalViewModel
+        {
+            SpeciesId = "campestris", Name = "Fonticulua Campestris", BiologyType = "Fonticulua", IsPrediction = true,
+            Type = OrganicSignalViewModel.PartialPredictionType, Value = 1_000_000
+        });
 
-        // Sampled species stay; the planet with predictions only keeps its card, with nothing listed
-        Assert.Equal(new[] { "Byeia 2", "Byeia 3" }, cards.Select(c => c.Name));
+        var four = new OrganicPlanetViewModel { BodyId = 4, Name = "Byeia 4", PlanetKind = BodyKinds.Icy, SignalCount = 1 };
+        four.Signals.Add(new OrganicSignalViewModel
+        {
+            SpeciesId = "frigus", Name = "Tussock Frigus", BiologyType = "Tussock", IsPrediction = true,
+            Type = OrganicSignalViewModel.PartialPredictionType, Value = 1_000_000
+        });
+        planets.Add(four);
+
+        return planets;
+    }
+
+    [Fact]
+    public void Row_IsPartialPrediction_OnlyForTheShownPartialLabel()
+    {
+        var rows = PlanetsWithPartialPredictions().SelectMany(p => p.Signals).ToArray();
+
+        Assert.Equal(new[] { "Fonticulua Campestris", "Tussock Frigus" }, Names(rows.Where(r => r.IsPartialPrediction)));
+        Assert.Equal("Predicted (partial)", rows.Single(r => r.Name == "Fonticulua Campestris").StatusText);
+        // A partial prediction ruled out by DSS is shown as excluded, not as partial
+        Assert.False(new OrganicSignalViewModel
+        {
+            IsPrediction = true, IsExcluded = true, Type = OrganicSignalViewModel.PartialPredictionType
+        }.IsPartialPrediction);
+    }
+
+    [Fact]
+    public void Filter_HidesOnlyPartialPredictions()
+    {
+        var cards = ExobiologyFilter.Apply(PlanetsWithPartialPredictions(), null, null, null, null,
+            hideExcluded: false, hidePartialPredictions: true);
+
+        // Full predictions, exclusions and sampled species stay
+        Assert.Equal(new[] { "Byeia 2", "Byeia 3", "Byeia 4" }, cards.Select(c => c.Name));
         Assert.Equal(new[] { "Bacterium Aurasus", "Stratum Tectonicas" }, Names(cards[0].Collected));
-        Assert.Empty(cards[1].Collected);
-        Assert.Empty(cards[1].NotCollected);
-    }
-
-    [Fact]
-    public void Filter_ShowsPredictedSpeciesByDefault()
-    {
-        var cards = ExobiologyFilter.Apply(Planets(), null, null, null, null, hideExcluded: false);
-
         Assert.Equal(new[] { "Bacterium Cerbrus", "Osseus Discus" }, Names(cards[1].NotCollected));
+        // Without filters the body keeps its card, with nothing listed
+        Assert.Empty(cards[2].NotCollected);
     }
 
     [Fact]
-    public void Filter_HidePredicted_WithAFilter_DropsPlanetsLeftEmpty()
+    public void Filter_ShowsPartialPredictionsByDefault()
     {
-        var cards = ExobiologyFilter.Apply(Planets(), null, null, "Bacterium", null, hideExcluded: false, hidePredicted: true);
+        var cards = ExobiologyFilter.Apply(PlanetsWithPartialPredictions(), null, null, null, null, hideExcluded: false);
 
-        var card = Assert.Single(cards);
-        Assert.Equal("Byeia 2", card.Name);
+        Assert.Equal(new[] { "Bacterium Cerbrus", "Osseus Discus", "Fonticulua Campestris" }, Names(cards[1].NotCollected));
+        Assert.Equal(new[] { "Tussock Frigus" }, Names(cards[2].NotCollected));
     }
 
     [Fact]
-    public void Page_HidesPredictionsWhenTheSettingIsOn()
+    public void Filter_HidePartialPredictions_WithAFilter_DropsPlanetsLeftEmpty()
     {
-        using var vm = CreateViewModel(new AppSettings { HidePredictedSignals = true });
+        var cards = ExobiologyFilter.Apply(PlanetsWithPartialPredictions(), null, ExobiologyFilter.StatusNotCollected, null, null,
+            hideExcluded: false, hidePartialPredictions: true);
 
-        vm.Apply(Planets());
-
-        Assert.True(vm.HidePredictedSignals);
-        Assert.Empty(vm.Planets.Single(c => c.Name == "Byeia 3").NotCollected);
-        // The stat tiles count the whole system, before the page's filters
-        Assert.Equal(3, vm.SpeciesCount);
+        Assert.Equal(new[] { "Byeia 3" }, cards.Select(c => c.Name));
     }
 
     [Fact]
-    public void Page_SavedSettings_ShowAndHidePredictions()
+    public void Page_HidesPartialPredictionsWhenTheSettingIsOn()
+    {
+        using var vm = CreateViewModel(new AppSettings { HidePartialPredictions = true });
+
+        vm.Apply(PlanetsWithPartialPredictions());
+
+        Assert.True(vm.HidePartialPredictions);
+        Assert.Equal(new[] { "Bacterium Cerbrus", "Osseus Discus" }, Names(vm.Planets.Single(c => c.Name == "Byeia 3").NotCollected));
+        Assert.Empty(vm.Planets.Single(c => c.Name == "Byeia 4").NotCollected);
+    }
+
+    [Fact]
+    public void Page_SavedSettings_ShowAndHidePartialPredictions()
     {
         using var vm = CreateViewModel();
-        vm.Apply(Planets());
-        Assert.Equal(2, vm.Planets.Single(c => c.Name == "Byeia 3").NotCollected.Count);
+        vm.Apply(PlanetsWithPartialPredictions());
+        Assert.Equal(3, vm.Planets.Single(c => c.Name == "Byeia 3").NotCollected.Count);
 
-        vm.ApplySettings(new AppSettings { HidePredictedSignals = true });
-        Assert.Empty(vm.Planets.Single(c => c.Name == "Byeia 3").NotCollected);
+        vm.ApplySettings(new AppSettings { HidePartialPredictions = true });
+        Assert.Equal(new[] { "Bacterium Cerbrus", "Osseus Discus" }, Names(vm.Planets.Single(c => c.Name == "Byeia 3").NotCollected));
 
-        vm.ApplySettings(new AppSettings { HidePredictedSignals = false, HideExcludedSignals = true });
+        vm.ApplySettings(new AppSettings { HidePartialPredictions = true, HideExcludedSignals = true });
         Assert.Equal(new[] { "Bacterium Cerbrus" }, Names(vm.Planets.Single(c => c.Name == "Byeia 3").NotCollected));
+
+        vm.ApplySettings(new AppSettings());
+        Assert.Equal(3, vm.Planets.Single(c => c.Name == "Byeia 3").NotCollected.Count);
     }
 
     [Fact]

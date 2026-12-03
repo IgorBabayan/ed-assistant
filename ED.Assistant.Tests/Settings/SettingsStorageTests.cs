@@ -41,7 +41,7 @@ public sealed class SettingsStorageTests : IDisposable
         var settings = await new SettingsStorage().LoadAsync(path);
 
         Assert.True(settings.HideExcludedSignals);
-        Assert.False(settings.HidePredictedSignals);
+        Assert.False(settings.HidePartialPredictions);
         Assert.Null(settings.Voice.MutedAnnouncements);
     }
 
@@ -53,12 +53,12 @@ public sealed class SettingsStorageTests : IDisposable
 
         await storage.SaveAsync(path, new AppSettings
         {
-            HidePredictedSignals = true,
+            HidePartialPredictions = true,
             Voice = new VoiceSettings { MutedAnnouncements = [VoiceTemplates.FirstSample, VoiceTemplates.FirstFootfall] }
         });
         var settings = await storage.LoadAsync(path);
 
-        Assert.True(settings.HidePredictedSignals);
+        Assert.True(settings.HidePartialPredictions);
         Assert.Equal(new[] { VoiceTemplates.FirstSample, VoiceTemplates.FirstFootfall }, settings.Voice.MutedAnnouncements);
     }
 
