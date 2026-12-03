@@ -47,7 +47,7 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 	public partial bool HideExcludedSignals { get; private set; }
 
 	[ObservableProperty]
-	public partial bool HidePredictedSignals { get; private set; }
+	public partial bool HidePartialPredictions { get; private set; }
 
 	[ObservableProperty]
 	public partial string SearchText { get; set; } = string.Empty;
@@ -204,7 +204,7 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 			ApplyFilters();
 	}
 
-	partial void OnHidePredictedSignalsChanged(bool value)
+	partial void OnHidePartialPredictionsChanged(bool value)
 	{
 		if (!_applyingSettings)
 			ApplyFilters();
@@ -214,7 +214,7 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 	{
 		var cards = ExobiologyFilter.Apply(_previousPlanets, SearchText, SelectedStatus,
 			SelectedGenus ?? ExobiologyFilter.All, SelectedSort, HideExcludedSignals,
-			HidePredictedSignals);
+			HidePartialPredictions);
 
 		foreach (var card in cards)
 		{
@@ -292,14 +292,14 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 	/// <summary>Both flags at once: the cards are rebuilt once per change, not once per flag.</summary>
 	internal void ApplySettings(AppSettings settings)
 	{
-		if (HideExcludedSignals == settings.HideExcludedSignals && HidePredictedSignals == settings.HidePredictedSignals)
+		if (HideExcludedSignals == settings.HideExcludedSignals && HidePartialPredictions == settings.HidePartialPredictions)
 			return;
 
 		_applyingSettings = true;
 		try
 		{
 			HideExcludedSignals = settings.HideExcludedSignals;
-			HidePredictedSignals = settings.HidePredictedSignals;
+			HidePartialPredictions = settings.HidePartialPredictions;
 		}
 		finally
 		{

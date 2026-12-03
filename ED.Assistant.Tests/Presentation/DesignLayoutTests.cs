@@ -343,12 +343,12 @@ public sealed partial class DesignLayoutTests
     }
 
     [Fact]
-    public void Settings_GeneralPage_CanHidePredictedSpecies()
+    public void Settings_GeneralPage_CanHidePartialPredictions()
     {
         var window = Load("Presentation/Views/Settings/SettingsWindow.axaml");
 
         Assert.Contains(window.Descendants(Avalonia + "ToggleSwitch"),
-            e => (string?)e.Attribute("IsChecked") == "{Binding HidePredictedSignals, Mode=TwoWay}");
+            e => (string?)e.Attribute("IsChecked") == "{Binding HidePartialPredictions, Mode=TwoWay}");
     }
 
     [Fact]

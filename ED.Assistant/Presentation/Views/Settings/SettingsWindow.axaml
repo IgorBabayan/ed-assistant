@@ -465,8 +465,8 @@
 									<StackPanel Orientation="Horizontal" Spacing="12">
 										<ToggleSwitch OnContent="" OffContent=""
 										              VerticalAlignment="Center"
-										              IsChecked="{Binding HidePredictedSignals, Mode=TwoWay}"/>
-										<TextBlock Classes="ed-label" Text="Hide predicted species in Exobiology"/>
+										              IsChecked="{Binding HidePartialPredictions, Mode=TwoWay}"/>
+										<TextBlock Classes="ed-label" Text="Hide partial predictions in Exobiology"/>
 									</StackPanel>
 
 									<StackPanel Spacing="2">

@@ -27,7 +27,7 @@ public partial class SettingsViewModel : BaseViewModel
 	public partial bool HideExcludedSignals { get; set; }
 
 	[ObservableProperty]
-	public partial bool HidePredictedSignals { get; set; }
+	public partial bool HidePartialPredictions { get; set; }
 	
 	[ObservableProperty]
 	public partial decimal? ReadLogsForDays { get; set; } = AppSettings.DefaultReadLogsForDays;
@@ -92,7 +92,7 @@ public partial class SettingsViewModel : BaseViewModel
 		LogFolder = string.IsNullOrWhiteSpace(settings.LogFolder) ? _pathFinder.GetPathToLogs() : settings.LogFolder;
 		EnableAutoWatch = settings.IsAutoWatchEnable;
 		HideExcludedSignals = settings.HideExcludedSignals;
-		HidePredictedSignals = settings.HidePredictedSignals;
+		HidePartialPredictions = settings.HidePartialPredictions;
 		ReadLogsForDays = settings.ReadLogsForDays;
 		AutoUpdate = settings.AutoUpdate;
 
@@ -119,7 +119,7 @@ public partial class SettingsViewModel : BaseViewModel
 			LogFolder = LogFolder,
 			IsAutoWatchEnable = EnableAutoWatch,
 			HideExcludedSignals = HideExcludedSignals,
-			HidePredictedSignals = HidePredictedSignals,
+			HidePartialPredictions = HidePartialPredictions,
 			ReadLogsForDays = ReadLogsForDays is { } days
 				? (int)Math.Clamp(days, 0, int.MaxValue)
 				: AppSettings.DefaultReadLogsForDays,

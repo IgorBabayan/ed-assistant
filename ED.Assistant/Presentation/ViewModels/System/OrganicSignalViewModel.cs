@@ -4,6 +4,11 @@ public sealed partial class OrganicSignalViewModel : ObservableObject
 {
 	public const int SamplesPerSpecies = 3;
 
+	public const string PredictedType = "Predicted";
+
+	/// <summary>A prediction the body only possibly matches: more scan data is needed to confirm it.</summary>
+	public const string PartialPredictionType = "Predicted (partial)";
+
 	public bool IsFirstUncollected { get; set; }
 	
 	public string Type { get; init; } = string.Empty;
@@ -16,6 +21,9 @@ public sealed partial class OrganicSignalViewModel : ObservableObject
 
 	public bool IsPrediction { get; init; }
 	public bool IsExcluded { get; init; }
+
+	/// <summary>Shown as "Predicted (partial)": not excluded, and no genus detected for it yet.</summary>
+	public bool IsPartialPrediction => IsPrediction && !IsExcluded && Type == PartialPredictionType;
 
 	public string SpeciesId { get; init; } = string.Empty;
 	public string GenusId { get; init; } = string.Empty;
