@@ -441,6 +441,31 @@ public sealed partial class DesignLayoutTests
         Assert.Contains(view.Descendants(Avalonia + "Button"), e => (string?)e.Attribute("Command") == "{Binding NextPageCommand}");
     }
 
+    [Fact]
+    public void Explorer_Table_LeavesAGapBeforeTheScrollBar()
+    {
+        var path = Path.Combine(Path.GetDirectoryName(ProjectFolder)!, "Plugins", "ED.Assistant.Plugins.Explorer", "Views", "ExplorerView.axaml");
+        var view = XDocument.Load(path).Root!;
+
+        // The rows stop short of the scroll bar, with the same gap as the host's scrolling pages
+        var table = Assert.Single(view.Descendants(Avalonia + "ListBox"), e => (string?)e.Attribute("ItemsSource") == "{Binding Items}");
+        Assert.Equal("{DynamicResource EdScrollContentPadding}", (string?)table.Attribute("Padding"));
+
+        var gap = Load("Presentation/Styles/Theme.axaml").Elements(Avalonia + "Thickness")
+            .Single(e => (string?)e.Attribute(Xaml + "Key") == "EdScrollContentPadding").Value;
+        var gapRight = double.Parse(gap.Split(',')[2], System.Globalization.CultureInfo.InvariantCulture);
+        Assert.True(gapRight > 0);
+
+        // Column titles stay above their cells: header right margin = gap + row border (1) + row content margin
+        var row = Assert.Single(table.Descendants(Avalonia + "DataTemplate")).Element(Avalonia + "Grid")!;
+        var header = table.ElementsBeforeSelf(Avalonia + "Grid").Single();
+        Assert.Equal((string?)row.Attribute("ColumnDefinitions"), (string?)header.Attribute("ColumnDefinitions"));
+        Assert.Equal(gapRight + 1 + RightOf(row), RightOf(header));
+    }
+
+    private static double RightOf(XElement element)
+        => double.Parse(((string)element.Attribute("Margin")!).Split(',')[2], System.Globalization.CultureInfo.InvariantCulture);
+
     private static void AssertTexts(XElement root, params string[] texts)
     {
         var shown = root.Descendants(Avalonia + "TextBlock").Select(e => (string?)e.Attribute("Text")).ToHashSet();
