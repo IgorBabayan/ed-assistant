@@ -502,6 +502,88 @@ public sealed partial class DesignLayoutTests
         }, commands);
     }
 
+    private static readonly XNamespace Controls = "using:ED.Assistant.Presentation.Controls";
+
+    [Fact]
+    public void SystemNames_AreCopyableEverywhere()
+    {
+        // Every system name on screen is a click-to-copy link, never a plain TextBlock
+        var shown = Directory.EnumerateFiles(ProjectFolder, "*.axaml", SearchOption.AllDirectories)
+            .Where(file => !file.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
+            .SelectMany(file => XDocument.Load(file).Root!.Descendants())
+            .Where(e => ((string?)e.Attribute("Text"))?.Contains("SystemName}", StringComparison.Ordinal) == true)
+            .ToArray();
+
+        Assert.Equal(3, shown.Length); // header, current system card, CMDR profile location
+        Assert.All(shown, e => Assert.Equal(Controls + "CopyableTextBlock", e.Name));
+    }
+
+    [Fact]
+    public void MainWindow_HeaderSystemNameTakesTheClick()
+    {
+        // The header is a native drag region: without role "User" a click would move the window
+        var window = Load("Presentation/Views/Shell/MainWindow.axaml");
+        var name = Assert.Single(window.Descendants(Controls + "CopyableTextBlock"));
+
+        Assert.Equal("{Binding Summary.SystemName}", (string?)name.Attribute("Text"));
+        Assert.Equal("User", (string?)name.Attribute("WindowDecorationProperties.ElementRole"));
+    }
+
+    [Fact]
+    public void Shell_CopyableTextLooksLikeALink()
+    {
+        var styles = Load("Presentation/Styles/Shell.axaml").Elements(Avalonia + "Style").ToArray();
+
+        string? Setter(string selector, string property) => styles
+            .Single(e => (string?)e.Attribute("Selector") == selector)
+            .Elements(Avalonia + "Setter")
+            .Where(e => (string?)e.Attribute("Property") == property)
+            .Select(e => (string?)e.Attribute("Value"))
+            .SingleOrDefault();
+
+        Assert.Equal("Hand", Setter("TextBlock:copyable", "Cursor"));
+        Assert.Equal("Transparent", Setter("TextBlock:copyable", "Background"));
+        Assert.Equal("Underline", Setter("TextBlock:copyable:pointerover", "TextDecorations"));
+        Assert.NotNull(Setter("TextBlock:copyable:copied", "Foreground"));
+
+        // Last in the file, so the text roles can't override the link look
+        var selectors = styles.Select(e => (string?)e.Attribute("Selector")).ToArray();
+        Assert.Equal(new[] { "TextBlock:copyable", "TextBlock:copyable:pointerover", "TextBlock:copyable:copied" }, selectors[^3..]);
+    }
+
+    [Theory]
+    [InlineData("Presentation/Views/Shell/MainWindow.axaml")]
+    [InlineData("Presentation/Views/Dashboard/DashboardView.axaml")]
+    public void CommanderName_IsShownInFull(string view)
+    {
+        // No ellipsis: a long name scales down inside a Viewbox, short ones keep the design size
+        var name = Assert.Single(Load(view).Descendants(Avalonia + "TextBlock"),
+            e => ((string?)e.Attribute("Text"))?.Contains("Summary.CommanderName", StringComparison.Ordinal) == true);
+
+        Assert.Equal("None", (string?)name.Attribute("TextTrimming"));
+
+        var box = name.Parent!;
+        Assert.Equal(Avalonia + "Viewbox", box.Name);
+        Assert.Equal("DownOnly", (string?)box.Attribute("StretchDirection"));
+        Assert.Equal("Uniform", (string?)box.Attribute("Stretch"));
+    }
+
+    [Fact]
+    public void MainWindow_CommanderColumnGrowsWithTheName()
+    {
+        var window = Load("Presentation/Views/Shell/MainWindow.axaml");
+        var header = window.Descendants(Avalonia + "Grid").First(e => e.Element(Avalonia + "Grid.ColumnDefinitions") is not null);
+        var columns = header.Element(Avalonia + "Grid.ColumnDefinitions")!.Elements(Avalonia + "ColumnDefinition").ToArray();
+
+        Assert.Equal(new[] { "267", "1", "Auto", "1", "202", "1", "*", "Auto", "Auto" },
+            columns.Select(e => (string?)e.Attribute("Width")).ToArray());
+        Assert.Equal("256", (string?)columns[2].Attribute("MinWidth"));
+        Assert.NotNull((string?)columns[2].Attribute("MaxWidth"));
+
+        var box = Assert.Single(header.Elements(Avalonia + "Viewbox"));
+        Assert.Equal("2", (string?)box.Attribute("Grid.Column"));
+    }
+
     private static XElement Load(string relativePath) => XDocument.Load(Path.Combine(ProjectFolder, relativePath)).Root!;
 
     private static string FindProjectFolder()
