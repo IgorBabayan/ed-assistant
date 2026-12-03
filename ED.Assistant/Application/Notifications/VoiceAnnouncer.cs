@@ -83,6 +83,19 @@ public sealed class VoiceAnnouncer(ISpeechService speech, Func<VoiceSettings?> s
 
     private async Task SampleAsync(SampleAlert alert, string? systemName)
     {
+        var samples = Math.Clamp(alert.Samples, 1, 3);
+        var key = samples switch
+        {
+            1 => VoiceTemplates.FirstSample,
+            2 => VoiceTemplates.SecondSample,
+            _ => VoiceTemplates.SampleComplete
+        };
+
+        // Muted or silenced: skip the catalog lookup too
+        var template = VoiceTemplates.SpokenTextOf(settings(), key);
+        if (string.IsNullOrWhiteSpace(template))
+            return;
+
         // Seed data: read from the database once, then from memory
         var genus = catalog is null || string.IsNullOrWhiteSpace(alert.SpeciesId)
             ? null
@@ -90,14 +103,8 @@ public sealed class VoiceAnnouncer(ISpeechService speech, Func<VoiceSettings?> s
                 string.Equals(g.CodexName, alert.SpeciesId, StringComparison.OrdinalIgnoreCase));
 
         var value = genus is null ? (decimal?)null : genus.Value * (alert.FirstFootfall ? FirstFootfallMultiplier : 1);
-        var samples = Math.Clamp(alert.Samples, 1, 3);
 
-        Say(samples switch
-            {
-                1 => VoiceTemplates.FirstSample,
-                2 => VoiceTemplates.SecondSample,
-                _ => VoiceTemplates.SampleComplete
-            },
+        SayTemplate(template,
             new Dictionary<string, string>
             {
                 ["species"] = alert.Species,
@@ -111,9 +118,12 @@ public sealed class VoiceAnnouncer(ISpeechService speech, Func<VoiceSettings?> s
             samples >= 3 ? SpeechPriority.High : SpeechPriority.Normal);
     }
 
-    private void Say(string key, IReadOnlyDictionary<string, string> values, SpeechPriority priority)
+    private void Say(string key, IReadOnlyDictionary<string, string> values, SpeechPriority priority) =>
+        SayTemplate(VoiceTemplates.SpokenTextOf(settings(), key), values, priority);
+
+    /// <summary>Says <paramref name="template"/>; empty (muted or silenced) says nothing.</summary>
+    private void SayTemplate(string template, IReadOnlyDictionary<string, string> values, SpeechPriority priority)
     {
-        var template = VoiceTemplates.TextOf(settings(), key);
         if (string.IsNullOrWhiteSpace(template))
             return;
 

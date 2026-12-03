@@ -332,6 +332,60 @@ public sealed partial class DesignLayoutTests
     }
 
     [Fact]
+    public void Settings_VoicePage_EachAnnouncementHasAMuteSwitch()
+    {
+        var window = Load("Presentation/Views/Settings/SettingsWindow.axaml");
+
+        var templates = Assert.Single(window.Descendants(Avalonia + "ItemsControl"),
+            e => (string?)e.Attribute("ItemsSource") == "{Binding Voice.Templates}");
+        Assert.Contains(templates.Descendants(Avalonia + "ToggleSwitch"),
+            e => (string?)e.Attribute("IsChecked") == "{Binding IsEnabled, Mode=TwoWay}");
+    }
+
+    [Fact]
+    public void Settings_GeneralPage_CanHidePredictedSpecies()
+    {
+        var window = Load("Presentation/Views/Settings/SettingsWindow.axaml");
+
+        Assert.Contains(window.Descendants(Avalonia + "ToggleSwitch"),
+            e => (string?)e.Attribute("IsChecked") == "{Binding HidePredictedSignals, Mode=TwoWay}");
+    }
+
+    [Fact]
+    public void Theme_ScrollBar_IsAlwaysTheThinBar()
+    {
+        var theme = Load("Presentation/Styles/Theme.axaml");
+
+        var scrollBar = Assert.Single(theme.Elements(Avalonia + "ControlTheme"),
+            e => (string?)e.Attribute(Xaml + "Key") == "{x:Type ScrollBar}");
+
+        // No hover / expanded state, and no arrow buttons to appear on hover
+        var selectors = scrollBar.Descendants(Avalonia + "Style").Select(e => (string?)e.Attribute("Selector")).ToArray();
+        Assert.Equal(new[] { "^:vertical", "^:horizontal" }, selectors);
+        Assert.DoesNotContain(scrollBar.Descendants(), e =>
+            ((string?)e.Attribute("Name"))?.Contains("Line", StringComparison.Ordinal) == true);
+        Assert.Equal(2, scrollBar.Descendants(Avalonia + "Thumb").Count());
+    }
+
+    [Fact]
+    public void PageScrollViewers_LeaveAGapBeforeTheScrollBar()
+    {
+        var pages = Load("Presentation/Styles/Pages.axaml");
+        var style = Assert.Single(pages.Elements(Avalonia + "Style"), e => (string?)e.Attribute("Selector") == "ScrollViewer.ed-scroll");
+        Assert.Contains(style.Elements(Avalonia + "Setter"), e => (string?)e.Attribute("Property") == "Padding");
+
+        // Every scrolling page list, except the sidebar of the main window, uses it
+        var views = Directory.EnumerateFiles(Path.Combine(ProjectFolder, "Presentation", "Views"), "*.axaml", SearchOption.AllDirectories)
+            .Where(file => !file.EndsWith("MainWindow.axaml", StringComparison.Ordinal));
+
+        foreach (var file in views)
+        {
+            var scrollViewers = XDocument.Load(file).Root!.Descendants(Avalonia + "ScrollViewer");
+            Assert.All(scrollViewers, e => Assert.Contains("ed-scroll", ((string?)e.Attribute("Classes") ?? string.Empty).Split(' ')));
+        }
+    }
+
+    [Fact]
     public void Exobiology_HasTheDesignLayout()
     {
         var view = Load("Presentation/Views/Exobiology/ExobiologyView.axaml");

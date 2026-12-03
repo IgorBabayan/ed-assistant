@@ -12,6 +12,10 @@ public class AppSettings
 
 	[JsonPropertyName(nameof(HideExcludedSignals))]
 	public bool HideExcludedSignals { get; set; }
+
+	/// <summary>Exobiology: hides the species predicted from the body's scan (not sampled yet).</summary>
+	[JsonPropertyName(nameof(HidePredictedSignals))]
+	public bool HidePredictedSignals { get; set; }
 	
 	[JsonPropertyName(nameof(ReadLogsForDays))]
 	public int ReadLogsForDays { get; set; } = DefaultReadLogsForDays;

@@ -49,7 +49,7 @@
 								           IsVisible="{Binding HasError}"
 								           Classes="plugin-error"/>
 								<!-- Disabled when loading failed: such a page is never saved -->
-								<ScrollViewer Grid.Row="1" IsEnabled="{Binding IsLoaded}">
+								<ScrollViewer Grid.Row="1" Classes="ed-scroll" IsEnabled="{Binding IsLoaded}">
 									<ContentControl Content="{Binding View}"/>
 								</ScrollViewer>
 							</Grid>

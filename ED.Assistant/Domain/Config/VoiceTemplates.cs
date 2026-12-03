@@ -71,6 +71,14 @@ public static partial class VoiceTemplates
     public static string TextOf(VoiceSettings? settings, string key) =>
         settings?.Templates is { } saved && saved.TryGetValue(key, out var text) ? text ?? string.Empty : Get(key).Default;
 
+    /// <summary>True when <paramref name="key"/> is turned off in Settings → Voice.</summary>
+    public static bool IsMuted(VoiceSettings? settings, string key) =>
+        settings?.MutedAnnouncements is { Count: > 0 } muted && muted.Contains(key, StringComparer.Ordinal);
+
+    /// <summary>The wording to say, or empty when the announcement is muted or silenced.</summary>
+    public static string SpokenTextOf(VoiceSettings? settings, string key) =>
+        IsMuted(settings, key) ? string.Empty : TextOf(settings, key);
+
     /// <summary>Replaces {name} with its value (any case). Unknown names are left as they are.</summary>
     public static string Render(string template, IReadOnlyDictionary<string, string> values) =>
         Placeholder().Replace(template, match =>

@@ -406,10 +406,11 @@
 
         <!-- Planets -->
         <ScrollViewer Grid.Row="3"
+                      Classes="ed-scroll"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled"
                       IsVisible="{Binding HasBiologicalSignals}">
-            <ItemsControl ItemsSource="{Binding Planets}" Margin="0,0,6,0">
+            <ItemsControl ItemsSource="{Binding Planets}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <StackPanel Spacing="14"/>

@@ -111,6 +111,74 @@ public sealed class ExobiologyPageTests
     }
 
     [Fact]
+    public void Filter_HidesPredictedSpecies()
+    {
+        var cards = ExobiologyFilter.Apply(Planets(), null, null, null, null, hideExcluded: false, hidePredicted: true);
+
+        // Sampled species stay; the planet with predictions only keeps its card, with nothing listed
+        Assert.Equal(new[] { "Byeia 2", "Byeia 3" }, cards.Select(c => c.Name));
+        Assert.Equal(new[] { "Bacterium Aurasus", "Stratum Tectonicas" }, Names(cards[0].Collected));
+        Assert.Empty(cards[1].Collected);
+        Assert.Empty(cards[1].NotCollected);
+    }
+
+    [Fact]
+    public void Filter_ShowsPredictedSpeciesByDefault()
+    {
+        var cards = ExobiologyFilter.Apply(Planets(), null, null, null, null, hideExcluded: false);
+
+        Assert.Equal(new[] { "Bacterium Cerbrus", "Osseus Discus" }, Names(cards[1].NotCollected));
+    }
+
+    [Fact]
+    public void Filter_HidePredicted_WithAFilter_DropsPlanetsLeftEmpty()
+    {
+        var cards = ExobiologyFilter.Apply(Planets(), null, null, "Bacterium", null, hideExcluded: false, hidePredicted: true);
+
+        var card = Assert.Single(cards);
+        Assert.Equal("Byeia 2", card.Name);
+    }
+
+    [Fact]
+    public void Page_HidesPredictionsWhenTheSettingIsOn()
+    {
+        using var vm = CreateViewModel(new AppSettings { HidePredictedSignals = true });
+
+        vm.Apply(Planets());
+
+        Assert.True(vm.HidePredictedSignals);
+        Assert.Empty(vm.Planets.Single(c => c.Name == "Byeia 3").NotCollected);
+        // The stat tiles count the whole system, before the page's filters
+        Assert.Equal(3, vm.SpeciesCount);
+    }
+
+    [Fact]
+    public void Page_SavedSettings_ShowAndHidePredictions()
+    {
+        using var vm = CreateViewModel();
+        vm.Apply(Planets());
+        Assert.Equal(2, vm.Planets.Single(c => c.Name == "Byeia 3").NotCollected.Count);
+
+        vm.ApplySettings(new AppSettings { HidePredictedSignals = true });
+        Assert.Empty(vm.Planets.Single(c => c.Name == "Byeia 3").NotCollected);
+
+        vm.ApplySettings(new AppSettings { HidePredictedSignals = false, HideExcludedSignals = true });
+        Assert.Equal(new[] { "Bacterium Cerbrus" }, Names(vm.Planets.Single(c => c.Name == "Byeia 3").NotCollected));
+    }
+
+    [Fact]
+    public void Page_UnchangedSettings_DoNotRebuildTheCards()
+    {
+        using var vm = CreateViewModel();
+        vm.Apply(Planets());
+        var before = vm.Planets.ToArray();
+
+        vm.ApplySettings(new AppSettings());
+
+        Assert.Equal(before, vm.Planets);
+    }
+
+    [Fact]
     public void Filter_ByStatusTypeAndSearch()
     {
         var notCollected = ExobiologyFilter.Apply(Planets(), null, ExobiologyFilter.StatusNotCollected, null, null, false);
@@ -235,8 +303,8 @@ public sealed class ExobiologyPageTests
         Assert.True(vm.HasNoResults);
     }
 
-    private static ExobiologyViewModel CreateViewModel() => new(new NoopLoader(), PageServices.StateStore(),
-        PageServices.Cache(), new EmptyCatalog(), new Settings(), new Paths());
+    private static ExobiologyViewModel CreateViewModel(AppSettings? settings = null) => new(new NoopLoader(),
+        PageServices.StateStore(), PageServices.Cache(), new EmptyCatalog(), new Settings(settings ?? new AppSettings()), new Paths());
 
     private sealed class EmptyCatalog : IGenusCatalog
     {
@@ -247,12 +315,12 @@ public sealed class ExobiologyPageTests
             => Task.FromResult<IReadOnlyDictionary<string, Genus>>(new Dictionary<string, Genus>());
     }
 
-    private sealed class Settings : ISettingsStorage
+    private sealed class Settings(AppSettings saved) : ISettingsStorage
     {
         public event Action<AppSettings>? SettingsSaved { add { } remove { } }
         public Task SaveAsync(string filePath, AppSettings settings, CancellationToken cancellationToken = default) => Task.CompletedTask;
-        public Task<AppSettings> LoadAsync(string filePath, CancellationToken cancellationToken = default) => Task.FromResult(new AppSettings());
-        public AppSettings Load(string filePath) => new();
+        public Task<AppSettings> LoadAsync(string filePath, CancellationToken cancellationToken = default) => Task.FromResult(saved);
+        public AppSettings Load(string filePath) => saved;
     }
 
     private sealed class Paths : IPathFinder

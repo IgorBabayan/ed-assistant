@@ -1,4 +1,5 @@
 using ED.Assistant.Application.Settings;
+using ED.Assistant.Domain.Config;
 
 namespace ED.Assistant.Tests.Settings;
 
@@ -27,6 +28,38 @@ public sealed class SettingsStorageTests : IDisposable
         Assert.Equal("C:\\Journals", settings.LogFolder);
         Assert.True(settings.IsAutoWatchEnable);
         Assert.Equal(7, settings.ReadLogsForDays);
+    }
+
+    [Fact]
+    public async Task Load_OlderConfig_ShowsPredictionsAndMutesNothing()
+    {
+        var path = Path.Combine(_folder, "config.json");
+        await File.WriteAllTextAsync(path, """
+            { "HideExcludedSignals": true, "Voice": { "Enabled": true } }
+            """);
+
+        var settings = await new SettingsStorage().LoadAsync(path);
+
+        Assert.True(settings.HideExcludedSignals);
+        Assert.False(settings.HidePredictedSignals);
+        Assert.Null(settings.Voice.MutedAnnouncements);
+    }
+
+    [Fact]
+    public async Task SaveAndLoad_KeepHiddenPredictionsAndMutedAnnouncements()
+    {
+        var path = Path.Combine(_folder, "config.json");
+        var storage = new SettingsStorage();
+
+        await storage.SaveAsync(path, new AppSettings
+        {
+            HidePredictedSignals = true,
+            Voice = new VoiceSettings { MutedAnnouncements = [VoiceTemplates.FirstSample, VoiceTemplates.FirstFootfall] }
+        });
+        var settings = await storage.LoadAsync(path);
+
+        Assert.True(settings.HidePredictedSignals);
+        Assert.Equal(new[] { VoiceTemplates.FirstSample, VoiceTemplates.FirstFootfall }, settings.Voice.MutedAnnouncements);
     }
 
     [Fact]

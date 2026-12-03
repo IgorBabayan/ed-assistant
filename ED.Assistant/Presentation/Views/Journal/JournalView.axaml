@@ -286,10 +286,11 @@
 					           IsVisible="{Binding !HasSelection}"
 					           Text="Select a line to see its details."/>
 
-					<ScrollViewer IsVisible="{Binding HasSelection}"
+					<ScrollViewer Classes="ed-scroll"
+					              IsVisible="{Binding HasSelection}"
 					              VerticalScrollBarVisibility="Auto"
 					              HorizontalScrollBarVisibility="Disabled">
-						<StackPanel Spacing="12" Margin="0,0,6,0">
+						<StackPanel Spacing="12">
 							<Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="10">
 								<materialIcons:MaterialIcon Kind="{Binding SelectedEntry.Icon}" Width="28" Height="28"
 								                            Foreground="{StaticResource PrimaryAccentBrush}"/>

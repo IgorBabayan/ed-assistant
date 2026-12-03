@@ -107,7 +107,10 @@ public sealed partial class VoiceSettingsViewModel : ObservableObject, IDisposab
 		_wantedVoiceId = settings.VoiceId;
 
 		foreach (var template in Templates)
+		{
 			template.Text = VoiceTemplates.TextOf(settings, template.Key);
+			template.IsEnabled = !VoiceTemplates.IsMuted(settings, template.Key);
+		}
 
 		var engine = Engines.FirstOrDefault(e => string.Equals(e.Engine.Id, settings.EngineId, StringComparison.Ordinal))
 		             ?? Engines.FirstOrDefault();
@@ -136,6 +139,9 @@ public sealed partial class VoiceSettingsViewModel : ObservableObject, IDisposab
 		// Only reworded announcements are stored: a default improved by an update reaches everyone else
 		Templates = Templates.Any(t => !t.IsDefault)
 			? Templates.Where(t => !t.IsDefault).ToDictionary(t => t.Key, t => t.Text.Trim())
+			: null,
+		MutedAnnouncements = Templates.Any(t => !t.IsEnabled)
+			? Templates.Where(t => !t.IsEnabled).Select(t => t.Key).ToList()
 			: null
 	};
 

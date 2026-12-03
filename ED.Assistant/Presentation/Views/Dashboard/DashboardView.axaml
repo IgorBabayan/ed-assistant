@@ -303,7 +303,8 @@
 						</Button>
 					</StackPanel>
 
-					<ScrollViewer Margin="29,64,21,12"
+					<ScrollViewer Classes="ed-scroll"
+					              Margin="29,64,21,12"
 					              IsVisible="{Binding HasSignals}">
 						<ItemsControl ItemsSource="{Binding Signals}">
 							<ItemsControl.ItemTemplate>

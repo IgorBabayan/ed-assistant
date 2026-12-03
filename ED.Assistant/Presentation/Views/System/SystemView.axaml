@@ -68,6 +68,7 @@
 				</Grid>
 
 				<ScrollViewer Grid.Row="2"
+				              Classes="ed-scroll"
 				              VerticalScrollBarVisibility="Auto"
 				              HorizontalScrollBarVisibility="Disabled">
 					<TreeView Classes="ed-tree"
@@ -316,6 +317,7 @@
 					<Border Grid.Row="1" Classes="ed-divider" Margin="20,0"/>
 
 					<ScrollViewer Grid.Row="2"
+					              Classes="ed-scroll"
 					              Margin="16,12,16,12"
 					              VerticalScrollBarVisibility="Auto"
 					              IsVisible="{Binding SelectedBody.HasSignals, FallbackValue=False}">
