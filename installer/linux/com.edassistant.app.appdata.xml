@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppStream metadata for the AppImage (build.yml copies it to usr/share/metainfo/).
+     Its file name, <id> and <launchable> must match the AppImage's com.edassistant.app.desktop. -->
+<component type="desktop-application">
+  <id>com.edassistant.app</id>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <name>ED Assistant</name>
+  <summary>Exobiology and mining assistant for Elite Dangerous</summary>
+  <description>
+    <p>
+      ED Assistant reads the Elite Dangerous journal while you play and shows the current system,
+      its bodies and their exobiology and mining value, your inventory and recent events.
+    </p>
+  </description>
+  <developer id="io.github.igorbabayan">
+    <name>Igor Babayan</name>
+  </developer>
+  <url type="homepage">https://github.com/IgorBabayan/ed-assistant</url>
+  <url type="bugtracker">https://github.com/IgorBabayan/ed-assistant/issues</url>
+  <launchable type="desktop-id">com.edassistant.app.desktop</launchable>
+  <provides>
+    <binary>ED.Assistant</binary>
+  </provides>
+  <categories>
+    <category>Game</category>
+    <category>Utility</category>
+  </categories>
+  <content_rating type="oars-1.1"/>
+</component>
