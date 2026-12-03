@@ -169,7 +169,7 @@
 			<!-- Materials table -->
 			<Border Grid.Column="1" Classes="ed-panel" Padding="12,8,12,12">
 				<Grid RowDefinitions="Auto,*" RowSpacing="6">
-					<Grid Grid.Row="0" ColumnDefinitions="2*,140,64,110,*,40" ColumnSpacing="10" Margin="13,0,7,0">
+					<Grid Grid.Row="0" ColumnDefinitions="2*,140,64,110,*,40" ColumnSpacing="10" Margin="13,0,23,0">
 						<Button Grid.Column="0" Classes="ed-column" Command="{Binding SortByCommand}" CommandParameter="Name">
 							<StackPanel Orientation="Horizontal" Spacing="6">
 								<TextBlock Classes="ed-column-title" Text="MATERIAL"/>
