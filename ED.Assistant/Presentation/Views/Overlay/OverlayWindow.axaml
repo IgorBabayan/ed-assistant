@@ -3,6 +3,8 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+        xmlns:controls="using:ED.Assistant.Presentation.Controls"
+        xmlns:plugins="using:ED.Assistant.Plugins"
         xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Overlay"
         mc:Ignorable="d" d:DesignWidth="340" d:DesignHeight="300"
         x:Class="ED.Assistant.Presentation.Views.Overlay.OverlayWindow"
@@ -67,6 +69,36 @@
 				             Classes.too-close="{Binding Sample.IsTooClose}"
 				             Value="{Binding Sample.Percent}"/>
 			</StackPanel>
+
+			<!-- Blocks added by plugins (IPluginOverlaySection) -->
+			<ItemsControl ItemsSource="{Binding PluginSections}"
+			              IsVisible="{Binding HasPluginSections}">
+				<ItemsControl.ItemsPanel>
+					<ItemsPanelTemplate>
+						<StackPanel Spacing="10"/>
+					</ItemsPanelTemplate>
+				</ItemsControl.ItemsPanel>
+				<ItemsControl.ItemTemplate>
+					<DataTemplate x:DataType="plugins:PluginOverlayContent">
+						<StackPanel Spacing="1">
+							<TextBlock Classes="ed-column-title" Text="{Binding Title}"/>
+							<controls:CopyableTextBlock Classes="ed-text s15 bold" TextTrimming="CharacterEllipsis"
+							                            IsVisible="{Binding CopyHeadline}"
+							                            Text="{Binding Headline}"/>
+							<TextBlock Classes="ed-text s15 bold" TextTrimming="CharacterEllipsis"
+							           IsVisible="{Binding !CopyHeadline}"
+							           Text="{Binding Headline}"/>
+							<ItemsControl ItemsSource="{Binding Lines}">
+								<ItemsControl.ItemTemplate>
+									<DataTemplate x:DataType="x:String">
+										<TextBlock Classes="ed-text s13 muted" TextTrimming="CharacterEllipsis" Text="{Binding}"/>
+									</DataTemplate>
+								</ItemsControl.ItemTemplate>
+							</ItemsControl>
+						</StackPanel>
+					</DataTemplate>
+				</ItemsControl.ItemTemplate>
+			</ItemsControl>
 
 			<!-- This session: earnings and the unsold data a death would lose -->
 			<Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding Session.IsVisible}">

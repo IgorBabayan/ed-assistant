@@ -618,6 +618,10 @@ public sealed partial class DesignLayoutTests
         Assert.Contains("{Binding Route.IsVisible}", sections);
         Assert.Contains("{Binding Sample.IsVisible}", sections);
         Assert.Contains("{Binding Session.IsVisible}", sections);
+
+        // Plugins' blocks (IPluginOverlaySection)
+        var plugins = Assert.Single(window.Descendants(Avalonia + "ItemsControl"), e => (string?)e.Attribute("ItemsSource") == "{Binding PluginSections}");
+        Assert.Equal("{Binding HasPluginSections}", (string?)plugins.Attribute("IsVisible"));
     }
 
     [Fact]

@@ -7,6 +7,7 @@ using ED.Assistant.Domain.Events;
 using ED.Assistant.Domain.Route;
 using ED.Assistant.Domain.Session;
 using ED.Assistant.Domain.Types;
+using ED.Assistant.Plugins;
 using ED.Assistant.Presentation.Helpers.Overlay;
 using ED.Assistant.Presentation.ViewModels.Overlay;
 
@@ -49,14 +50,26 @@ public sealed class OverlayViewModelTests
         public Task RefreshAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
+    private sealed class FakeSection : IPluginOverlaySection
+    {
+        public PluginOverlayContent? Current { get; set; }
+        public bool Throws { get; set; }
+        public event EventHandler? Changed;
+        public int Listeners => Changed?.GetInvocationList().Length ?? 0;
+        PluginOverlayContent? IPluginOverlaySection.Current => Throws ? throw new InvalidOperationException("broken plugin") : Current;
+        public void Publish(PluginOverlayContent? content) { Current = content; Changed?.Invoke(this, EventArgs.Empty); }
+    }
+
     private readonly JournalStateStore _state = new();
     private readonly MemoryOverlayStore _store = new();
     private readonly FakeRoute _route = new();
     private readonly FakeSample _sample = new();
     private readonly FakeUnsold _unsold = new();
+    private readonly FakeSection _section = new();
+    private readonly FakeSection _broken = new() { Throws = true };
 
     private OverlayViewModel Create() =>
-        new(_state, _store, _route, _sample, _unsold) { OnUIThread = action => action() };
+        new(_state, _store, _route, _sample, _unsold, [_section, _broken]) { OnUIThread = action => action() };
 
     private static JournalState InSystem(string name, params (int Body, int Fss, int Saa)[] bodies)
     {
@@ -161,5 +174,35 @@ public sealed class OverlayViewModelTests
 
         Assert.Equal((0.75, 0.75), (vm.Opacity, _store.State.Opacity));
         Assert.Equal("Opacity 75%", vm.OpacityText);
+    }
+
+    [Fact]
+    public void PluginSections_ShownWhileOpen_ABrokenPluginOnlyLosesItsOwn()
+    {
+        var block = new PluginOverlayContent("EXPEDITION", "Sirius", ["2 jumps", "1 / 2 systems"], CopyHeadline: true);
+        _section.Current = block;
+        using var vm = Create();
+        Assert.False(vm.HasPluginSections);
+
+        vm.Activate();
+        Assert.Same(block, Assert.Single(vm.PluginSections));
+        Assert.True(vm.HasPluginSections);
+
+        _section.Publish(null);
+        Assert.Empty(vm.PluginSections);
+        Assert.False(vm.HasPluginSections);
+
+        vm.Deactivate();
+        Assert.Equal((0, 0), (_section.Listeners, _broken.Listeners));
+        _section.Publish(block);
+        Assert.Empty(vm.PluginSections);
+    }
+
+    [Fact]
+    public void PluginSections_NoneRegistered()
+    {
+        using var vm = new OverlayViewModel(_state, _store) { OnUIThread = action => action() };
+        vm.Activate();
+        Assert.Empty(vm.PluginSections);
     }
 }
