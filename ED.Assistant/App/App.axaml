@@ -26,6 +26,10 @@
              xmlns:missions="using:ED.Assistant.Presentation.Views.Missions"
              xmlns:miningVm="using:ED.Assistant.Presentation.ViewModels.Mining"
              xmlns:mining="using:ED.Assistant.Presentation.Views.Mining"
+             xmlns:carriersVm="using:ED.Assistant.Presentation.ViewModels.Carriers"
+             xmlns:carriers="using:ED.Assistant.Presentation.Views.Carriers"
+             xmlns:historyVm="using:ED.Assistant.Presentation.ViewModels.History"
+             xmlns:history="using:ED.Assistant.Presentation.Views.History"
              RequestedThemeVariant="Default">
 	<!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
 
@@ -98,6 +102,14 @@
 
 		<DataTemplate DataType="{x:Type miningVm:MiningViewModel}">
 			<mining:MiningView />
+		</DataTemplate>
+
+		<DataTemplate DataType="{x:Type carriersVm:CarrierViewModel}">
+			<carriers:CarrierView />
+		</DataTemplate>
+
+		<DataTemplate DataType="{x:Type historyVm:SessionsViewModel}">
+			<history:SessionsView />
 		</DataTemplate>
 		
 		<DataTemplate DataType="plugin:PluginPageHostViewModel">

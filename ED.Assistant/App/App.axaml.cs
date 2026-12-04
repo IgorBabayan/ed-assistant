@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using ED.Assistant.Application.History;
 using ED.Assistant.Application.Overlay;
 using ED.Assistant.Application.Path;
 using ED.Assistant.Application.Plugins;
@@ -90,6 +91,16 @@ public class App : Avalonia.Application
             {
                 DataContext = _mainViewModel = provider.GetRequiredService<MainWindowViewModel>()
             };
+
+			// Records game sessions as they end, whatever page is open
+			try
+			{
+				provider.GetRequiredService<ISessionHistory>();
+			}
+			catch (Exception ex)
+			{
+				Trace.WriteLine($"Starting the session history failed: {ex}");
+			}
 
 			// The overlay comes back if it was open when the app last closed
 			try

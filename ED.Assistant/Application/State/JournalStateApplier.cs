@@ -1,5 +1,6 @@
 ﻿using System.IO;
 using System.Runtime.CompilerServices;
+using ED.Assistant.Domain.Carriers;
 using ED.Assistant.Domain.Engineering;
 using ED.Assistant.Domain.Exploration;
 using ED.Assistant.Domain.Mining;
@@ -64,7 +65,18 @@ internal class JournalStateApplier : IJournalStateApplier
 		EjectCargoEvent.EventName,
 		// Safety alerts
 		ApproachBodyEvent.EventName,
-		InterdictedEvent.EventName
+		InterdictedEvent.EventName,
+		// Session earnings
+		RedeemVoucherEvent.EventName,
+		MarketSellEvent.EventName,
+		// Carrier page
+		CarrierStatsEvent.EventName,
+		CarrierJumpRequestEvent.EventName,
+		CarrierUpdateEvent.LocationEventName,
+		CarrierUpdateEvent.CancelledEventName,
+		CarrierUpdateEvent.FuelEventName,
+		CarrierFinance.EventName,
+		CarrierBankTransferEvent.EventName
 	};
 
 	/// <summary>The limpets' name in the cargo hold.</summary>
@@ -172,6 +184,9 @@ internal class JournalStateApplier : IJournalStateApplier
 			e =>
 			{
 				state.LoadGame = e;
+				// The session before ends here (at its last line when the game crashed without a Shutdown)
+				if (state.Session is { } previous)
+					state.PastSessions = [.. state.PastSessions, previous.End is null ? previous with { End = LastTime(state, previous) } : previous];
 				// A login starts a new session
 				state.Session = new SessionStats(e.Timestamp);
 				state.Missions = state.Missions.ResetCounters();
@@ -191,6 +206,7 @@ internal class JournalStateApplier : IJournalStateApplier
 		RegisterMissionEvents(dispatcher, state);
 		RegisterMiningEvents(dispatcher, state);
 		RegisterSafetyEvents(dispatcher, state);
+		RegisterCarrierEvents(dispatcher, state);
 
 		aggregator.RegisterLast<RankEvent>(
 			RankEvent.EventName,
@@ -309,6 +325,15 @@ internal class JournalStateApplier : IJournalStateApplier
 		dispatcher.On<SellExplorationDataEvent>(SellExplorationDataEvent.MultiEventName, Sold);
 		dispatcher.On<SaaScanCompleteEvent>(SaaScanCompleteEvent.EventName,
 			_ => Count(s => s with { BodiesMapped = s.BodiesMapped + 1 }));
+		dispatcher.On<MissionEndedEvent>(MissionEndedEvent.CompletedEventName,
+			e => Count(s => s with { MissionEarnings = s.MissionEarnings + Math.Max(0, e.Reward ?? 0) }));
+		dispatcher.On<RedeemVoucherEvent>(RedeemVoucherEvent.EventName, e =>
+		{
+			if (e.IsCombat)
+				Count(s => s with { CombatEarnings = s.CombatEarnings + Math.Max(0, e.Amount) });
+		});
+		dispatcher.On<MarketSellEvent>(MarketSellEvent.EventName,
+			e => Count(s => s with { TradeEarnings = s.TradeEarnings + e.Profit }));
 		dispatcher.On<DiedEvent>(DiedEvent.EventName, e =>
 		{
 			// Every unsold sample is gone
@@ -446,6 +471,56 @@ internal class JournalStateApplier : IJournalStateApplier
 		});
 	}
 
+	/// <summary>
+	/// The commander's own fleet carrier (squadron carriers write the same events and are left out):
+	/// its stats, jumps, location, tritium and bank.
+	/// </summary>
+	private static void RegisterCarrierEvents(IJournalEventDispatcher dispatcher, JournalState state)
+	{
+		dispatcher.On<CarrierStatsEvent>(CarrierStatsEvent.EventName, e =>
+		{
+			if (FleetCarrier.IsOwn(e.CarrierType))
+				state.Carrier = FleetCarrier.From(e, state.Carrier).Settle(e.Timestamp);
+		});
+		dispatcher.On<CarrierJumpRequestEvent>(CarrierJumpRequestEvent.EventName, e =>
+		{
+			if (FleetCarrier.IsOwn(e.CarrierType))
+				state.Carrier = Own(e.CarrierId).WithJump(e);
+		});
+		dispatcher.On<CarrierUpdateEvent>(CarrierUpdateEvent.LocationEventName, e =>
+		{
+			if (FleetCarrier.IsOwn(e.CarrierType))
+				state.Carrier = Own(e.CarrierId).WithLocation(e);
+		});
+		// The rest name the carrier by id only: they change the carrier already known, or nothing
+		dispatcher.On<CarrierUpdateEvent>(CarrierUpdateEvent.CancelledEventName, e =>
+		{
+			if (Known(e.CarrierId) is { } carrier)
+				state.Carrier = carrier.WithJumpCancelled(e.Timestamp);
+		});
+		dispatcher.On<CarrierUpdateEvent>(CarrierUpdateEvent.FuelEventName, e =>
+		{
+			if (Known(e.CarrierId) is { } carrier && e.Total is { } total)
+				state.Carrier = carrier.WithFuel(total);
+		});
+		dispatcher.On<CarrierFinance>(CarrierFinance.EventName, e =>
+		{
+			if (Known(e.CarrierId) is { } carrier)
+				state.Carrier = carrier.WithFinance(e);
+		});
+		dispatcher.On<CarrierBankTransferEvent>(CarrierBankTransferEvent.EventName, e =>
+		{
+			if (Known(e.CarrierId) is { } carrier)
+				state.Carrier = carrier.WithBalance(e.CarrierBalance);
+		});
+		return;
+
+		// A request or location of a carrier not seen yet (no CarrierStats in the journals read) starts it
+		FleetCarrier Own(long id) => state.Carrier is { } carrier && carrier.Id == id ? carrier : new FleetCarrier { Id = id };
+
+		FleetCarrier? Known(long id) => state.Carrier is { } carrier && carrier.Id == id ? carrier : null;
+	}
+
 	/// <summary>A player interdiction (who did it), and the approach to a high-gravity body.</summary>
 	private static void RegisterSafetyEvents(IJournalEventDispatcher dispatcher, JournalState state)
 	{
@@ -507,6 +582,10 @@ internal class JournalStateApplier : IJournalStateApplier
 			yield return line;
 		}
 	}
+
+	/// <summary>When a session without a Shutdown ended: its last journal line (never before its login).</summary>
+	private static DateTime LastTime(JournalState state, SessionStats session) =>
+		state.LastEvent is { } last && last.Timestamp > session.Start ? last.Timestamp : session.Start;
 
 	private static void ClearSystemData(JournalState state)
 	{

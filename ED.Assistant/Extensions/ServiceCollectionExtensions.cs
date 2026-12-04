@@ -5,6 +5,7 @@ using ED.Assistant.Application.Engineering;
 using ED.Assistant.Application.Evaluation;
 using ED.Assistant.Application.Exobiology;
 using ED.Assistant.Application.Favorites;
+using ED.Assistant.Application.History;
 using ED.Assistant.Application.Linux;
 using ED.Assistant.Application.Missions;
 using ED.Assistant.Application.Safety;
@@ -22,10 +23,12 @@ using ED.Assistant.Data.Repository;
 using ED.Assistant.Data.Storage;
 using ED.Assistant.Domain.System;
 using ED.Assistant.Presentation.ViewModels.ConfirmDialog;
+using ED.Assistant.Presentation.ViewModels.Carriers;
 using ED.Assistant.Presentation.ViewModels.Dashboard;
 using ED.Assistant.Presentation.ViewModels.Engineering;
 using ED.Assistant.Presentation.ViewModels.Evaluator;
 using ED.Assistant.Presentation.ViewModels.Exobiology;
+using ED.Assistant.Presentation.ViewModels.History;
 using ED.Assistant.Presentation.ViewModels.Journal;
 using ED.Assistant.Presentation.ViewModels.Material;
 using ED.Assistant.Presentation.ViewModels.Mining;
@@ -77,7 +80,9 @@ internal static class ServiceCollectionExtensions
 				.AddSingleton<ShipLockerViewModel>()
 				.AddSingleton<ShipViewModel>()
 				.AddSingleton<MissionsViewModel>()
-				.AddSingleton<MiningViewModel>();
+				.AddSingleton<MiningViewModel>()
+				.AddSingleton<CarrierViewModel>()
+				.AddSingleton<SessionsViewModel>();
 			return services;
 		}
 
@@ -91,12 +96,14 @@ internal static class ServiceCollectionExtensions
 				// The app's own overlay blocks, before the plugins' (they're registered later)
 				.AddSingleton<IPluginOverlaySection, MissionsOverlaySection>()
 				.AddSingleton<IPluginOverlaySection, MiningOverlaySection>()
+				.AddSingleton<IPluginOverlaySection, CarrierOverlaySection>()
 				.AddSingleton<OverlayViewModel>()
 				.AddSingleton<IOverlayService, OverlayService>()
 				.AddSingleton<ILogStorage, LogStorage>()
 				.AddSingleton<IDialogService, DialogService>()
 				.AddSingleton<IFolderPickerService, FolderPickerService>()
 				.AddSingleton<IUrlLauncher, UrlLauncher>()
+				.AddSingleton<ISessionHistory, SessionHistory>()
 				.AddSingleton<IJournalStateStore, JournalStateStore>()
 				.AddSingleton<IJournalLoaderService, JournalLoaderService>()
 				.AddSingleton<INavigationStore, NavigationStore>()

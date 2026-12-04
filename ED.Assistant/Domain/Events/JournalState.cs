@@ -1,4 +1,5 @@
-﻿using ED.Assistant.Domain.Engineering;
+﻿using ED.Assistant.Domain.Carriers;
+using ED.Assistant.Domain.Engineering;
 using ED.Assistant.Domain.Mining;
 using ED.Assistant.Domain.Missions;
 using ED.Assistant.Domain.Session;
@@ -28,6 +29,12 @@ public sealed class JournalState
 
     /// <summary>Counters since the last game login; null before one. Immutable, shared by snapshots.</summary>
     public SessionStats? Session { get; set; }
+
+    /// <summary>
+    /// The sessions before <see cref="Session"/> in the journals read, oldest first, each ended.
+    /// Replaced (never changed) when one ends, so snapshots share it.
+    /// </summary>
+    public IReadOnlyList<SessionStats> PastSessions { get; set; } = [];
     public RankEvent? Ranks { get; set; }
     public FSDJumpEvent? FSDJump { get; set; }
     public ShipLockerEvent? ShipLocker { get; set; }
@@ -43,6 +50,9 @@ public sealed class JournalState
 
     /// <summary>Prospects, refined tons and limpets since the last login. Immutable, shared by snapshots.</summary>
     public MiningStats Mining { get; set; } = MiningStats.Empty;
+
+    /// <summary>The commander's fleet carrier; null before one is seen. Immutable, shared by snapshots.</summary>
+    public FleetCarrier? Carrier { get; set; }
 
     public List<ScanOrganicEvent> Organics { get; } = [];
     public List<EvaluatorChange> PendingEvaluatorChanges { get; } = [];
@@ -84,9 +94,10 @@ public sealed class JournalState
         var copy = new JournalState
         {
             FileName = FileName, LastEvent = LastEvent, Commander = Commander,
-            LoadGame = LoadGame, Materials = Materials, Inventory = Inventory, Session = Session, Ranks = Ranks, FSDJump = FSDJump,
+            LoadGame = LoadGame, Materials = Materials, Inventory = Inventory, Session = Session, PastSessions = PastSessions,
+            Ranks = Ranks, FSDJump = FSDJump,
             ShipLocker = ShipLocker, Location = Location, Log = Log,
-            Ship = Ship, Fleet = Fleet, Missions = Missions, Mining = Mining
+            Ship = Ship, Fleet = Fleet, Missions = Missions, Mining = Mining, Carrier = Carrier
         };
         copy.Organics.AddRange(Organics);
         copy.Footfalls.UnionWith(Footfalls);
