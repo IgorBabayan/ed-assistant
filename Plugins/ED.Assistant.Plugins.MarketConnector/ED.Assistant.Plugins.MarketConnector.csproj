@@ -9,7 +9,7 @@
         <!-- Shown in Settings > Addons (read without loading the assembly) -->
         <AssemblyTitle>Market Connector</AssemblyTitle>
         <Description>Sends market, outfitting and exploration data to EDDN, EDSM and Inara.</Description>
-        <Version>0.1.0</Version>
+        <Version>0.2.0</Version>
         <!-- Ships inside the app and is installed on first start (installer/bundle-plugins.sh);
              plugins without it are only offered for download -->
         <EdPluginBundled>true</EdPluginBundled>
@@ -33,6 +33,10 @@
 
     <ItemGroup>
         <None Update="addon.json" CopyToOutputDirectory="PreserveNewest"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="ED.Assistant.Tests"/>
     </ItemGroup>
 
     <!-- Debug builds copy themselves into the app's plugins folder:

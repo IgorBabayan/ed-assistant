@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="using:ED.Assistant.Plugins.MarketConnector.Settings"
+             x:Class="ED.Assistant.Plugins.MarketConnector.Settings.FrontierSettingsView"
+             x:DataType="s:FrontierSettingsViewModel">
+    <StackPanel Spacing="10">
+        <TextBlock Text="{Binding AccountText}" TextWrapping="Wrap"/>
+
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="Sign in to Frontier…" Command="{Binding SignInCommand}"/>
+            <Button Content="Cancel" Command="{Binding SignInCancelCommand}" IsVisible="{Binding IsBusy}"/>
+            <Button Content="Sign out" Command="{Binding SignOutCommand}"/>
+        </StackPanel>
+
+        <TextBlock Text="{Binding ErrorText}" TextWrapping="Wrap" Foreground="#E57373"
+                   IsVisible="{Binding ErrorText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+
+        <TextBlock Text="{Binding LastResult}" TextWrapping="Wrap" Opacity="0.8"
+                   IsVisible="{Binding LastResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+    </StackPanel>
+</UserControl>

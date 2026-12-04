@@ -28,6 +28,7 @@
         <ProjectReference Include="..\ED.Assistant.Plugins.Abstractions\ED.Assistant.Plugins.Abstractions.csproj"/>
         <ProjectReference Include="..\Plugins\ED.Assistant.Plugins.Explorer\ED.Assistant.Plugins.Explorer.csproj"/>
         <ProjectReference Include="..\Plugins\ED.Assistant.Plugins.Spansh\ED.Assistant.Plugins.Spansh.csproj"/>
+        <ProjectReference Include="..\Plugins\ED.Assistant.Plugins.MarketConnector\ED.Assistant.Plugins.MarketConnector.csproj"/>
         <ProjectReference Include="..\Plugins\ED.Assistant.Plugins.WindowsTextToSpeech\ED.Assistant.Plugins.WindowsTextToSpeech.csproj"/>
         <ProjectReference Include="..\Plugins\ED.Assistant.Plugins.MacTextToSpeech\ED.Assistant.Plugins.MacTextToSpeech.csproj"/>
         <ProjectReference Include="..\Plugins\ED.Assistant.Plugins.LinuxTextToSpeech\ED.Assistant.Plugins.LinuxTextToSpeech.csproj"/>

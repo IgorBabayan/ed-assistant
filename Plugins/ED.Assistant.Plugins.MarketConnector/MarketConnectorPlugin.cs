@@ -1,3 +1,6 @@
+using ED.Assistant.Plugins.MarketConnector.Eddn;
+using ED.Assistant.Plugins.MarketConnector.Frontier;
+using ED.Assistant.Plugins.MarketConnector.Services;
 using ED.Assistant.Plugins.MarketConnector.Settings;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -15,17 +18,31 @@ public sealed class MarketConnectorPlugin : IPlugin
         services.AddSingleton(context.GetSettings<EddnSettings>());
         services.AddSingleton(context.GetSettings<EdsmSettings>());
 
+        // Frontier account (EDMC's "Frontier" sign-in) and its Companion API
+        services.AddSingleton<IFrontierTokenStore>(new FrontierTokenStore(context));
+        services.AddSingleton<IFrontierAuthApi, FrontierAuthApi>();
+        services.AddSingleton<IFrontierSession, FrontierSession>();
+        services.AddSingleton<ICapiClient, CapiClient>();
+        services.AddSingleton<IEddnSender, EddnClient>();
+
+        // Created at startup: listens for Docked whether or not Settings is ever opened
+        services.AddSingleton<StationDataService>();
+        services.AddSingleton<IStationDataStatus>(sp => sp.GetRequiredService<StationDataService>());
+        services.AddSingleton<IPluginBackgroundService>(sp => sp.GetRequiredService<StationDataService>());
+
         // Transient: the host resolves a fresh one each time Settings opens
+        services.AddTransient<FrontierSettingsViewModel>();
         services.AddTransient<EddnSettingsViewModel>();
         services.AddTransient<EdsmSettingsViewModel>();
 
-        // Next: EDDN/EDSM/Inara senders as IPluginBackgroundService, subscribed to settings.Changed
+        // Next: EDDN system/scan data and EDSM/Inara senders as IPluginBackgroundService, subscribed to settings.Changed
     }
 
     public IEnumerable<PluginPage> GetPages() => [];
 
     public IEnumerable<PluginSettingsPage> GetSettingsPages() =>
     [
+        new PluginSettingsPage("Frontier", typeof(FrontierSettingsViewModel), () => new FrontierSettingsView()),
         new PluginSettingsPage("EDDN", typeof(EddnSettingsViewModel), () => new EddnSettingsView()),
         new PluginSettingsPage("EDSM", typeof(EdsmSettingsViewModel), () => new EdsmSettingsView())
     ];
