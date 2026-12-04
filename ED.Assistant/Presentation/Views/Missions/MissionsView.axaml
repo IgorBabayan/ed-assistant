@@ -1,0 +1,143 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:controls="using:ED.Assistant.Presentation.Controls"
+             xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Missions"
+             xmlns:missions="using:ED.Assistant.Presentation.Helpers.Missions"
+             mc:Ignorable="d" d:DesignWidth="1402" d:DesignHeight="780"
+             x:Class="ED.Assistant.Presentation.Views.Missions.MissionsView"
+             x:DataType="vm:MissionsViewModel">
+	<!-- Missions page: header, stat tiles and the active missions, soonest expiry first
+	     (at most 20: a plain list, no virtualization needed) -->
+	<Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
+
+		<!-- Header -->
+		<Grid Grid.Row="0" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+			<materialIcons:MaterialIcon Grid.Column="0" Kind="ClipboardListOutline" Width="44" Height="44"
+			                            VerticalAlignment="Center"
+			                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+
+			<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+				<TextBlock Classes="ed-page-title" Text="Missions"/>
+				<TextBlock Classes="ed-page-subtitle" Text="Active missions, where to go and how long is left. Click a destination to copy it."/>
+			</StackPanel>
+		</Grid>
+
+		<!-- Stat tiles -->
+		<Grid Grid.Row="1" ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
+			<Border Grid.Column="0" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="FormatListBulleted" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Active"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding ActiveText}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+
+			<Border Grid.Column="1" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="Cash" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Rewards on offer"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding RewardText}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+
+			<Border Grid.Column="2" Classes="ed-stat" Classes.warning="{Binding IsNextExpiryUrgent}">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="ProgressClock" Width="36" Height="36"
+					                            Foreground="{StaticResource SecondaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Next expiry"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding NextExpiryText}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+
+			<Border Grid.Column="3" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="CheckCircleOutline" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Completed this session"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding CompletedText}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+		</Grid>
+
+		<!-- Missions table -->
+		<Border Grid.Row="2" Classes="ed-panel" Padding="12,8,12,12">
+			<Grid RowDefinitions="Auto,*" RowSpacing="6">
+				<Grid Grid.Row="0" ColumnDefinitions="2*,1.5*,110,120,110" ColumnSpacing="10" Margin="13,0,13,0">
+					<TextBlock Grid.Column="0" Classes="ed-column-title" Text="MISSION"/>
+					<TextBlock Grid.Column="1" Classes="ed-column-title" Text="DESTINATION"/>
+					<TextBlock Grid.Column="2" Classes="ed-column-title" Text="REWARD"/>
+					<TextBlock Grid.Column="3" Classes="ed-column-title" Text="TIME LEFT"/>
+					<TextBlock Grid.Column="4" Classes="ed-column-title" Text="EXPIRES"/>
+				</Grid>
+
+				<ScrollViewer Grid.Row="1" Classes="ed-scroll"
+				              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+					<ItemsControl ItemsSource="{Binding Missions}">
+						<ItemsControl.ItemsPanel>
+							<ItemsPanelTemplate>
+								<StackPanel Spacing="4"/>
+							</ItemsPanelTemplate>
+						</ItemsControl.ItemsPanel>
+						<ItemsControl.ItemTemplate>
+							<DataTemplate x:DataType="missions:MissionRow">
+								<Border Classes="ed-tile" MinHeight="56" Padding="12,6">
+									<Grid ColumnDefinitions="2*,1.5*,110,120,110" ColumnSpacing="10">
+										<StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+											<StackPanel Orientation="Horizontal" Spacing="8">
+												<TextBlock Classes="ed-text s15 bold" TextTrimming="CharacterEllipsis" Text="{Binding Name}"/>
+												<Border Classes="ed-status" Height="22" IsVisible="{Binding HasStatus}">
+													<TextBlock Text="{Binding Status}"/>
+												</Border>
+											</StackPanel>
+											<TextBlock Classes="ed-text s13 muted" TextTrimming="CharacterEllipsis"
+											           IsVisible="{Binding HasFaction}" Text="{Binding Faction}"/>
+										</StackPanel>
+
+										<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+											<controls:CopyableTextBlock Classes="ed-text s14 bold"
+											                            HorizontalAlignment="Left"
+											                            TextTrimming="CharacterEllipsis"
+											                            Text="{Binding DestinationSystem}"/>
+											<TextBlock Classes="ed-text s13 muted" TextTrimming="CharacterEllipsis"
+											           IsVisible="{Binding HasStation}" Text="{Binding DestinationStation}"/>
+										</StackPanel>
+
+										<TextBlock Grid.Column="2" Classes="ed-text s15 bold"
+										           VerticalAlignment="Center" Text="{Binding Reward}"/>
+
+										<Border Grid.Column="3" Classes="ed-status" Height="26"
+										        Classes.error="{Binding IsUrgent}"
+										        Classes.pending="{Binding IsSoon}">
+											<TextBlock Text="{Binding TimeLeft}"/>
+										</Border>
+
+										<TextBlock Grid.Column="4" Classes="ed-text s14 muted"
+										           VerticalAlignment="Center" Text="{Binding Expires}"/>
+									</Grid>
+								</Border>
+							</DataTemplate>
+						</ItemsControl.ItemTemplate>
+					</ItemsControl>
+				</ScrollViewer>
+
+				<TextBlock Grid.Row="1" Classes="ed-text s15 muted"
+				           HorizontalAlignment="Center" VerticalAlignment="Center"
+				           IsVisible="{Binding HasNoMissions}"
+				           Text="No active missions. Accept one from a mission board in the game."/>
+			</Grid>
+		</Border>
+	</Grid>
+</UserControl>

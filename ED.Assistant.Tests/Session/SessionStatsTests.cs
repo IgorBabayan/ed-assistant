@@ -31,6 +31,14 @@ public sealed class SessionStatsTests
     }
 
     [Fact]
+    public void Earnings_AddEveryActivity_TradeLossesIncluded()
+    {
+        var session = Played() with { MissionEarnings = 4_000_000, CombatEarnings = 2_500_000, TradeEarnings = -500_000 };
+
+        Assert.Equal(312_500_000 + 4_000_000 + 2_500_000 - 500_000, session.Earnings);
+    }
+
+    [Fact]
     public void CreditsPerHour_AfterTheFirstMinutes()
     {
         var session = Played();

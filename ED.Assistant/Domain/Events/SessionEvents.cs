@@ -50,3 +50,63 @@ public sealed class HullDamageEvent : BaseJournalEvent
 	[JsonPropertyName("Fighter")]
 	public bool Fighter { get; set; }
 }
+
+/// <summary>Bounty vouchers, combat bonds and other vouchers cashed in.</summary>
+public sealed class RedeemVoucherEvent : BaseJournalEvent
+{
+	internal const string EventName = "RedeemVoucher";
+
+	/// <summary>"bounty", "CombatBond", "settlement", "scannable", "codex"...</summary>
+	[JsonPropertyName("Type")]
+	public string Type { get; set; } = string.Empty;
+
+	[JsonPropertyName("Amount")]
+	public long Amount { get; set; }
+
+	/// <summary>Combat bonds: the faction that paid.</summary>
+	[JsonPropertyName("Faction")]
+	public string? Faction { get; set; }
+
+	/// <summary>Bounties: the factions that paid, each with its part.</summary>
+	[JsonPropertyName("Factions")]
+	public List<VoucherFaction>? Factions { get; set; }
+
+	[JsonIgnore]
+	public bool IsBounty => string.Equals(Type, "bounty", StringComparison.OrdinalIgnoreCase);
+
+	[JsonIgnore]
+	public bool IsCombatBond => string.Equals(Type, "CombatBond", StringComparison.OrdinalIgnoreCase);
+
+	/// <summary>Combat vouchers count as combat earnings; the others (data, settlements) don't.</summary>
+	[JsonIgnore]
+	public bool IsCombat => IsBounty || IsCombatBond;
+}
+
+public sealed class VoucherFaction
+{
+	[JsonPropertyName("Faction")]
+	public string? Faction { get; set; }
+
+	[JsonPropertyName("Amount")]
+	public long Amount { get; set; }
+}
+
+/// <summary>Goods sold at a market.</summary>
+public sealed class MarketSellEvent : BaseJournalEvent
+{
+	internal const string EventName = "MarketSell";
+
+	[JsonPropertyName("Count")]
+	public int Count { get; set; }
+
+	[JsonPropertyName("TotalSale")]
+	public long TotalSale { get; set; }
+
+	/// <summary>What the commander paid per unit; 0 for mined or collected goods.</summary>
+	[JsonPropertyName("AvgPricePaid")]
+	public long AvgPricePaid { get; set; }
+
+	/// <summary>The profit: the sale minus what the goods cost.</summary>
+	[JsonIgnore]
+	public long Profit => TotalSale - AvgPricePaid * Count;
+}

@@ -1,7 +1,12 @@
 ﻿using System.IO;
 using System.Runtime.CompilerServices;
+using ED.Assistant.Domain.Carriers;
+using ED.Assistant.Domain.Combat;
 using ED.Assistant.Domain.Engineering;
+using ED.Assistant.Domain.Exploration;
+using ED.Assistant.Domain.Mining;
 using ED.Assistant.Domain.Session;
+using ED.Assistant.Domain.Ships;
 using ED.Assistant.Domain.Types;
 
 namespace ED.Assistant.Application.State;
@@ -34,11 +39,74 @@ internal class JournalStateApplier : IJournalStateApplier
 		SaaScanCompleteEvent.EventName,
 		DiedEvent.EventName,
 		ShutdownEvent.EventName,
-		HullDamageEvent.EventName
+		HullDamageEvent.EventName,
+		// Ship page: the fitted ship and the stored ones
+		LoadoutEvent.EventName,
+		StoredShipsEvent.EventName,
+		ShipyardEvent.SwapEventName,
+		ShipyardEvent.BuyEventName,
+		ShipyardEvent.SellEventName,
+		ShipyardEvent.TransferEventName,
+		ShipyardEvent.SellOnRebuyEventName,
+		// Missions page
+		MissionsEvent.EventName,
+		MissionAcceptedEvent.EventName,
+		MissionEndedEvent.CompletedEventName,
+		MissionEndedEvent.FailedEventName,
+		MissionEndedEvent.AbandonedEventName,
+		MissionRedirectedEvent.EventName,
+		// Mining page
+		ProspectedAsteroidEvent.EventName,
+		MiningRefinedEvent.EventName,
+		LaunchDroneEvent.EventName,
+		AsteroidCrackedEvent.EventName,
+		CargoEvent.EventName,
+		DronesTradeEvent.BuyEventName,
+		DronesTradeEvent.SellEventName,
+		EjectCargoEvent.EventName,
+		// Safety alerts
+		ApproachBodyEvent.EventName,
+		InterdictedEvent.EventName,
+		// Session earnings
+		RedeemVoucherEvent.EventName,
+		MarketSellEvent.EventName,
+		// Carrier page
+		CarrierStatsEvent.EventName,
+		CarrierJumpRequestEvent.EventName,
+		CarrierUpdateEvent.LocationEventName,
+		CarrierUpdateEvent.CancelledEventName,
+		CarrierUpdateEvent.FuelEventName,
+		CarrierFinance.EventName,
+		CarrierBankTransferEvent.EventName,
+		// Colonisation page
+		DockedEvent.EventName,
+		ColonisationConstructionDepotEvent.EventName,
+		ColonisationContributionEvent.EventName,
+		ColonisationClaimEvent.ClaimEventName,
+		ColonisationClaimEvent.ReleaseEventName,
+		// Combat page
+		BountyEvent.EventName,
+		FactionKillBondEvent.EventName,
+		// Powerplay page
+		PowerplayEvent.StatusEventName,
+		PowerplayEvent.MeritsEventName,
+		PowerplayEvent.RankEventName,
+		PowerplayEvent.JoinEventName,
+		PowerplayEvent.LeaveEventName,
+		PowerplayEvent.DefectEventName,
+		PowerplayEvent.SalaryEventName
 	};
+
+	/// <summary>The limpets' name in the cargo hold.</summary>
+	private const string LimpetCargo = "drones";
 
 	/// <summary>The hull warning is said from this health down (0…1).</summary>
 	internal const double HullWarningHealth = 0.5;
+
+	/// <summary>Surface gravity (in g) from which an approach is announced: landing gets risky.</summary>
+	internal const double HighGravity = 1.5;
+
+	private const double StandardGravity = 9.80665;
 
 	public Task ApplyFromFilesAsync(JournalState state, IEnumerable<string> filePaths,
 		CancellationToken cancellationToken = default) => ApplyFromLinesAsync(state,
@@ -134,8 +202,15 @@ internal class JournalStateApplier : IJournalStateApplier
 			e =>
 			{
 				state.LoadGame = e;
+				// The session before ends here (at its last line when the game crashed without a Shutdown)
+				if (state.Session is { } previous)
+					state.PastSessions = [.. state.PastSessions, previous.End is null ? previous with { End = LastTime(state, previous) } : previous];
 				// A login starts a new session
 				state.Session = new SessionStats(e.Timestamp);
+				state.Missions = state.Missions.ResetCounters();
+				state.Mining = state.Mining.Restart();
+				state.Combat = state.Combat.ResetKills();
+				state.Powerplay = state.Powerplay.ResetSession();
 			});
 
 		aggregator.RegisterLast<MaterialsEvent>(
@@ -147,6 +222,14 @@ internal class JournalStateApplier : IJournalStateApplier
 			});
 
 		RegisterMaterialChanges(dispatcher, state);
+		RegisterShipEvents(dispatcher, state);
+		RegisterMissionEvents(dispatcher, state);
+		RegisterMiningEvents(dispatcher, state);
+		RegisterSafetyEvents(dispatcher, state);
+		RegisterCarrierEvents(dispatcher, state);
+		RegisterColonisationEvents(dispatcher, state);
+		RegisterCombatEvents(dispatcher, state);
+		RegisterPowerplayEvents(dispatcher, state);
 
 		aggregator.RegisterLast<RankEvent>(
 			RankEvent.EventName,
@@ -164,6 +247,7 @@ internal class JournalStateApplier : IJournalStateApplier
 
 				state.Location = null;
 				state.FSDJump = e;
+				state.Powerplay = state.Powerplay.WithSystem(e, e.StarSystem);
 				Count(s => s with { Jumps = s.Jumps + 1, Distance = s.Distance + e.JumpDist });
 			});
 
@@ -178,6 +262,10 @@ internal class JournalStateApplier : IJournalStateApplier
 				// The arrival star is scanned on arrival: never discovered means nobody was here before
 				if (IsUndiscoveredArrivalStar(state, e))
 					state.PendingAnnouncements.Add(new UndiscoveredSystemAlert(e.SystemAddress, e.StarSystem, e.StarType));
+
+				// A planet worth mapping, said on its first scan of the visit
+				if (ValuableBody(state, e) is { } valuable)
+					state.PendingAnnouncements.Add(valuable);
 
 				return e.BodyId;
 			},
@@ -251,6 +339,7 @@ internal class JournalStateApplier : IJournalStateApplier
 			}
 
 			state.Location = e;
+			state.Powerplay = state.Powerplay.WithSystem(e, e.StarSystem);
 		}
 	}
 	
@@ -261,6 +350,15 @@ internal class JournalStateApplier : IJournalStateApplier
 		dispatcher.On<SellExplorationDataEvent>(SellExplorationDataEvent.MultiEventName, Sold);
 		dispatcher.On<SaaScanCompleteEvent>(SaaScanCompleteEvent.EventName,
 			_ => Count(s => s with { BodiesMapped = s.BodiesMapped + 1 }));
+		dispatcher.On<MissionEndedEvent>(MissionEndedEvent.CompletedEventName,
+			e => Count(s => s with { MissionEarnings = s.MissionEarnings + Math.Max(0, e.Reward ?? 0) }));
+		dispatcher.On<RedeemVoucherEvent>(RedeemVoucherEvent.EventName, e =>
+		{
+			if (e.IsCombat)
+				Count(s => s with { CombatEarnings = s.CombatEarnings + Math.Max(0, e.Amount) });
+		});
+		dispatcher.On<MarketSellEvent>(MarketSellEvent.EventName,
+			e => Count(s => s with { TradeEarnings = s.TradeEarnings + e.Profit }));
 		dispatcher.On<DiedEvent>(DiedEvent.EventName, e =>
 		{
 			// Every unsold sample is gone
@@ -329,6 +427,214 @@ internal class JournalStateApplier : IJournalStateApplier
 		}
 	}
 
+	/// <summary>The ship flown (Loadout) and the stored ones (StoredShips and the shipyard events after it).</summary>
+	private static void RegisterShipEvents(IJournalEventDispatcher dispatcher, JournalState state)
+	{
+		dispatcher.On<LoadoutEvent>(LoadoutEvent.EventName, e => state.Ship = ShipLoadout.From(e));
+		dispatcher.On<StoredShipsEvent>(StoredShipsEvent.EventName, e => state.Fleet = ShipFleet.From(e));
+		// Swap: the ship taken out leaves the fleet, the one flown until now stays at the shipyard
+		dispatcher.On<ShipyardEvent>(ShipyardEvent.SwapEventName,
+			e => state.Fleet = state.Fleet.Store(e.StoreShipId, e.StoreOldShip, e.ShipId, state.Ship));
+		// Buy: the old ship is kept (StoreOldShip) or sold (SellOldShip, nothing to keep)
+		dispatcher.On<ShipyardEvent>(ShipyardEvent.BuyEventName,
+			e => state.Fleet = state.Fleet.Store(e.StoreShipId, e.StoreOldShip, null, state.Ship));
+		dispatcher.On<ShipyardEvent>(ShipyardEvent.SellEventName, e => state.Fleet = state.Fleet.Remove(e.SellShipId));
+		dispatcher.On<ShipyardEvent>(ShipyardEvent.SellOnRebuyEventName, e => state.Fleet = state.Fleet.Remove(e.SellShipId));
+		dispatcher.On<ShipyardEvent>(ShipyardEvent.TransferEventName,
+			e => state.Fleet = state.Fleet.Transfer(e.ShipId, e.Timestamp, e.TransferTime));
+	}
+
+	/// <summary>Accepted, handed in, failed, abandoned, redirected; the login list sets them straight.</summary>
+	private static void RegisterMissionEvents(IJournalEventDispatcher dispatcher, JournalState state)
+	{
+		dispatcher.On<MissionsEvent>(MissionsEvent.EventName, e => state.Missions = state.Missions.Reconcile(e));
+		dispatcher.On<MissionAcceptedEvent>(MissionAcceptedEvent.EventName, e => state.Missions = state.Missions.Accept(e));
+		dispatcher.On<MissionEndedEvent>(MissionEndedEvent.CompletedEventName, e => state.Missions = state.Missions.End(e));
+		dispatcher.On<MissionEndedEvent>(MissionEndedEvent.FailedEventName, e => state.Missions = state.Missions.End(e));
+		dispatcher.On<MissionEndedEvent>(MissionEndedEvent.AbandonedEventName, e => state.Missions = state.Missions.End(e));
+		dispatcher.On<MissionRedirectedEvent>(MissionRedirectedEvent.EventName, e => state.Missions = state.Missions.Redirect(e));
+	}
+
+	/// <summary>Prospects (announced when worth it), refined tons, cracked cores and the limpets in the hold.</summary>
+	private static void RegisterMiningEvents(IJournalEventDispatcher dispatcher, JournalState state)
+	{
+		dispatcher.On<ProspectedAsteroidEvent>(ProspectedAsteroidEvent.EventName, e =>
+		{
+			var prospect = Prospect.From(e);
+			state.Mining = state.Mining.WithProspect(prospect);
+			if (prospect.IsWorthAnnouncing)
+				state.PendingAnnouncements.Add(new ProspectAlert(state.CurrentSystemAddress ?? 0, prospect));
+		});
+		dispatcher.On<MiningRefinedEvent>(MiningRefinedEvent.EventName,
+			e => state.Mining = state.Mining.WithRefined(e.Timestamp, MiningMaterials.Display(e.Type, e.TypeLocalised)));
+		dispatcher.On<AsteroidCrackedEvent>(AsteroidCrackedEvent.EventName,
+			e => state.Mining = state.Mining.WithCracked(e.Timestamp));
+		dispatcher.On<LaunchDroneEvent>(LaunchDroneEvent.EventName,
+			e => state.Mining = state.Mining.WithLaunch(e.Type));
+		dispatcher.On<CargoEvent>(CargoEvent.EventName, e =>
+		{
+			// Only the ship's hold, and only the lines that list it (login): later lines just give a total
+			if (e.Inventory is null || !string.Equals(e.Vessel ?? "Ship", "Ship", StringComparison.OrdinalIgnoreCase))
+				return;
+
+			var limpets = 0;
+			foreach (var item in e.Inventory)
+			{
+				if (string.Equals(item.Name, LimpetCargo, StringComparison.OrdinalIgnoreCase))
+					limpets += item.Count;
+			}
+			state.Mining = state.Mining.WithLimpets(limpets);
+		});
+		dispatcher.On<DronesTradeEvent>(DronesTradeEvent.BuyEventName,
+			e => state.Mining = state.Mining.WithLimpetChange(e.Count));
+		dispatcher.On<DronesTradeEvent>(DronesTradeEvent.SellEventName,
+			e => state.Mining = state.Mining.WithLimpetChange(-e.Count));
+		dispatcher.On<EjectCargoEvent>(EjectCargoEvent.EventName, e =>
+		{
+			if (string.Equals(e.Type, LimpetCargo, StringComparison.OrdinalIgnoreCase))
+				state.Mining = state.Mining.WithLimpetChange(-e.Count);
+		});
+	}
+
+	/// <summary>The pledge (status at login, joins, defections), merits, rank and salary.</summary>
+	private static void RegisterPowerplayEvents(IJournalEventDispatcher dispatcher, JournalState state)
+	{
+		dispatcher.On<PowerplayEvent>(PowerplayEvent.StatusEventName, e => state.Powerplay = state.Powerplay.WithStatus(e));
+		dispatcher.On<PowerplayEvent>(PowerplayEvent.MeritsEventName, e => state.Powerplay = state.Powerplay.WithMerits(e));
+		dispatcher.On<PowerplayEvent>(PowerplayEvent.RankEventName, e => state.Powerplay = state.Powerplay.WithRank(e));
+		dispatcher.On<PowerplayEvent>(PowerplayEvent.JoinEventName, e => state.Powerplay = state.Powerplay.WithJoin(e.Power, e.Timestamp));
+		dispatcher.On<PowerplayEvent>(PowerplayEvent.DefectEventName, e => state.Powerplay = state.Powerplay.WithJoin(e.ToPower, e.Timestamp));
+		dispatcher.On<PowerplayEvent>(PowerplayEvent.LeaveEventName, _ => state.Powerplay = state.Powerplay.WithLeave());
+		dispatcher.On<PowerplayEvent>(PowerplayEvent.SalaryEventName, e => state.Powerplay = state.Powerplay.WithSalary(e.Amount ?? 0));
+	}
+
+	/// <summary>Vouchers earned (with the system they were earned in), cashed in, or lost with the ship.</summary>
+	private static void RegisterCombatEvents(IJournalEventDispatcher dispatcher, JournalState state)
+	{
+		dispatcher.On<BountyEvent>(BountyEvent.EventName,
+			e => state.Combat = state.Combat.WithBounty(e, CurrentSystemName(state)));
+		dispatcher.On<FactionKillBondEvent>(FactionKillBondEvent.EventName,
+			e => state.Combat = state.Combat.WithBond(e, CurrentSystemName(state)));
+		dispatcher.On<RedeemVoucherEvent>(RedeemVoucherEvent.EventName,
+			e => state.Combat = state.Combat.WithRedeemed(e));
+		dispatcher.On<DiedEvent>(DiedEvent.EventName, _ => state.Combat = state.Combat.WithDeath());
+	}
+
+	private static string? CurrentSystemName(JournalState state) => state.Location?.StarSystem ?? state.FSDJump?.StarSystem;
+
+	/// <summary>Construction sites (depot, deliveries, named by the station docked at) and claimed systems.</summary>
+	private static void RegisterColonisationEvents(IJournalEventDispatcher dispatcher, JournalState state)
+	{
+		dispatcher.On<DockedEvent>(DockedEvent.EventName, e => state.Colonisation = state.Colonisation.WithDocked(e));
+		dispatcher.On<ColonisationConstructionDepotEvent>(ColonisationConstructionDepotEvent.EventName,
+			e => state.Colonisation = state.Colonisation.WithDepot(e));
+		dispatcher.On<ColonisationContributionEvent>(ColonisationContributionEvent.EventName,
+			e => state.Colonisation = state.Colonisation.WithContribution(e));
+		dispatcher.On<ColonisationClaimEvent>(ColonisationClaimEvent.ClaimEventName,
+			e => state.Colonisation = state.Colonisation.WithClaim(e));
+		dispatcher.On<ColonisationClaimEvent>(ColonisationClaimEvent.ReleaseEventName,
+			e => state.Colonisation = state.Colonisation.WithRelease(e));
+	}
+
+	/// <summary>
+	/// The commander's own fleet carrier (squadron carriers write the same events and are left out):
+	/// its stats, jumps, location, tritium and bank.
+	/// </summary>
+	private static void RegisterCarrierEvents(IJournalEventDispatcher dispatcher, JournalState state)
+	{
+		dispatcher.On<CarrierStatsEvent>(CarrierStatsEvent.EventName, e =>
+		{
+			if (FleetCarrier.IsOwn(e.CarrierType))
+				state.Carrier = FleetCarrier.From(e, state.Carrier).Settle(e.Timestamp);
+		});
+		dispatcher.On<CarrierJumpRequestEvent>(CarrierJumpRequestEvent.EventName, e =>
+		{
+			if (FleetCarrier.IsOwn(e.CarrierType))
+				state.Carrier = Own(e.CarrierId).WithJump(e);
+		});
+		dispatcher.On<CarrierUpdateEvent>(CarrierUpdateEvent.LocationEventName, e =>
+		{
+			if (FleetCarrier.IsOwn(e.CarrierType))
+				state.Carrier = Own(e.CarrierId).WithLocation(e);
+		});
+		// The rest name the carrier by id only: they change the carrier already known, or nothing
+		dispatcher.On<CarrierUpdateEvent>(CarrierUpdateEvent.CancelledEventName, e =>
+		{
+			if (Known(e.CarrierId) is { } carrier)
+				state.Carrier = carrier.WithJumpCancelled(e.Timestamp);
+		});
+		dispatcher.On<CarrierUpdateEvent>(CarrierUpdateEvent.FuelEventName, e =>
+		{
+			if (Known(e.CarrierId) is { } carrier && e.Total is { } total)
+				state.Carrier = carrier.WithFuel(total);
+		});
+		dispatcher.On<CarrierFinance>(CarrierFinance.EventName, e =>
+		{
+			if (Known(e.CarrierId) is { } carrier)
+				state.Carrier = carrier.WithFinance(e);
+		});
+		dispatcher.On<CarrierBankTransferEvent>(CarrierBankTransferEvent.EventName, e =>
+		{
+			if (Known(e.CarrierId) is { } carrier)
+				state.Carrier = carrier.WithBalance(e.CarrierBalance);
+		});
+		return;
+
+		// A request or location of a carrier not seen yet (no CarrierStats in the journals read) starts it
+		FleetCarrier Own(long id) => state.Carrier is { } carrier && carrier.Id == id ? carrier : new FleetCarrier { Id = id };
+
+		FleetCarrier? Known(long id) => state.Carrier is { } carrier && carrier.Id == id ? carrier : null;
+	}
+
+	/// <summary>A player interdiction (who did it), and the approach to a high-gravity body.</summary>
+	private static void RegisterSafetyEvents(IJournalEventDispatcher dispatcher, JournalState state)
+	{
+		dispatcher.On<InterdictedEvent>(InterdictedEvent.EventName, e =>
+		{
+			// NPC interdictions are routine; another commander may well be back
+			if (!e.IsPlayer)
+				return;
+
+			var name = !string.IsNullOrWhiteSpace(e.InterdictorLocalised) ? e.InterdictorLocalised : e.Interdictor;
+			state.PendingAnnouncements.Add(new PlayerInterdictionAlert(state.CurrentSystemAddress ?? 0,
+				string.IsNullOrWhiteSpace(name) ? "a commander" : name.Trim(), e.Submitted));
+		});
+
+		dispatcher.On<ApproachBodyEvent>(ApproachBodyEvent.EventName, e =>
+		{
+			// Only bodies scanned this visit: the gravity is in their scan
+			if (!state.Scans.TryGetValue(e.BodyId, out var scan) || scan.SystemAddress != e.SystemAddress)
+				return;
+
+			var gravity = scan.SurfaceGravity / StandardGravity;
+			if (gravity >= HighGravity)
+			{
+				state.PendingAnnouncements.Add(new HighGravityAlert(e.SystemAddress, e.BodyId,
+					string.IsNullOrWhiteSpace(e.Body) ? scan.BodyName : e.Body, gravity));
+			}
+		});
+	}
+
+	/// <summary>
+	/// A planet worth mapping (a kind explorers look for, or worth <see cref="BodyValues.NotableValue"/>
+	/// mapped), on its first scan of the visit; nav beacon data, scanned in bulk, isn't announced.
+	/// </summary>
+	private static BodyValueAlert? ValuableBody(JournalState state, ScanEvent e)
+	{
+		if (string.IsNullOrWhiteSpace(e.PlanetClass) || e.ScanType == "NavBeaconDetail" ||
+		    (state.Scans.TryGetValue(e.BodyId, out var known) && known.SystemAddress == e.SystemAddress))
+			return null;
+
+		var terraformable = BodyValues.IsTerraformable(e.TerraformState);
+		var value = BodyValues.Planet(e.PlanetClass, terraformable, e.MassEM,
+			firstDiscoverer: !e.WasDiscovered, mapped: true, firstMapped: !e.WasMapped);
+		if (!BodyValues.IsNotableKind(e.PlanetClass, terraformable) && value < BodyValues.NotableValue)
+			return null;
+
+		return new BodyValueAlert(e.SystemAddress, e.BodyId, e.BodyName,
+			BodyValues.KindName(e.PlanetClass, terraformable), value, !e.WasDiscovered, e.WasMapped);
+	}
+
 	private static async IAsyncEnumerable<string> CaptureAsync(JournalLog log, IAsyncEnumerable<string> lines,
 		[EnumeratorCancellation] CancellationToken cancellationToken = default)
 	{
@@ -341,6 +647,10 @@ internal class JournalStateApplier : IJournalStateApplier
 			yield return line;
 		}
 	}
+
+	/// <summary>When a session without a Shutdown ended: its last journal line (never before its login).</summary>
+	private static DateTime LastTime(JournalState state, SessionStats session) =>
+		state.LastEvent is { } last && last.Timestamp > session.Start ? last.Timestamp : session.Start;
 
 	private static void ClearSystemData(JournalState state)
 	{

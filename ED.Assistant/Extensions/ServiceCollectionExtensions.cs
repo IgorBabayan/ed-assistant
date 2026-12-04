@@ -1,11 +1,16 @@
 ﻿using System.Diagnostics;
 using ED.Assistant.Application.Catalog;
+using ED.Assistant.Application.Colonisation;
 using ED.Assistant.Application.Dialog;
 using ED.Assistant.Application.Engineering;
 using ED.Assistant.Application.Evaluation;
 using ED.Assistant.Application.Exobiology;
 using ED.Assistant.Application.Favorites;
+using ED.Assistant.Application.History;
+using ED.Assistant.Application.Hotkeys;
 using ED.Assistant.Application.Linux;
+using ED.Assistant.Application.Missions;
+using ED.Assistant.Application.Safety;
 using ED.Assistant.Application.Navigation;
 using ED.Assistant.Application.Notifications;
 using ED.Assistant.Application.Overlay;
@@ -20,17 +25,26 @@ using ED.Assistant.Data.Repository;
 using ED.Assistant.Data.Storage;
 using ED.Assistant.Domain.System;
 using ED.Assistant.Presentation.ViewModels.ConfirmDialog;
+using ED.Assistant.Presentation.ViewModels.Carriers;
+using ED.Assistant.Presentation.ViewModels.Colonisation;
+using ED.Assistant.Presentation.ViewModels.Combat;
 using ED.Assistant.Presentation.ViewModels.Dashboard;
 using ED.Assistant.Presentation.ViewModels.Engineering;
 using ED.Assistant.Presentation.ViewModels.Evaluator;
 using ED.Assistant.Presentation.ViewModels.Exobiology;
+using ED.Assistant.Presentation.ViewModels.History;
 using ED.Assistant.Presentation.ViewModels.Journal;
 using ED.Assistant.Presentation.ViewModels.Material;
+using ED.Assistant.Presentation.ViewModels.Mining;
+using ED.Assistant.Presentation.ViewModels.Missions;
 using ED.Assistant.Presentation.ViewModels.Overlay;
+using ED.Assistant.Presentation.ViewModels.Powerplay;
 using ED.Assistant.Presentation.ViewModels.Settings;
 using ED.Assistant.Presentation.ViewModels.Shell;
 using ED.Assistant.Presentation.ViewModels.ShipLocker;
+using ED.Assistant.Presentation.ViewModels.Ships;
 using ED.Assistant.Presentation.ViewModels.System;
+using ED.Assistant.Presentation.Helpers.Overlay;
 using ED.Assistant.Presentation.Views.ConfirmDialog;
 using ED.Assistant.Presentation.Views.Import;
 using ED.Assistant.Presentation.Views.Plugin;
@@ -61,6 +75,7 @@ internal static class ServiceCollectionExtensions
 				.AddSingleton<SettingsViewModel>()
 				.AddSingleton<PluginsSettingsViewModel>()
 				.AddSingleton<VoiceSettingsViewModel>()
+				.AddSingleton<HotkeysSettingsViewModel>()
 				.AddSingleton<DashboardViewModel>()
 				.AddSingleton<SystemViewModel>()
 				.AddSingleton<ExobiologyViewModel>()
@@ -68,7 +83,15 @@ internal static class ServiceCollectionExtensions
 				.AddSingleton<JournalViewModel>()
 				.AddSingleton<MaterialViewModel>()
 				.AddSingleton<EvaluatorViewModel>()
-				.AddSingleton<ShipLockerViewModel>();
+				.AddSingleton<ShipLockerViewModel>()
+				.AddSingleton<ShipViewModel>()
+				.AddSingleton<MissionsViewModel>()
+				.AddSingleton<MiningViewModel>()
+				.AddSingleton<CarrierViewModel>()
+				.AddSingleton<SessionsViewModel>()
+				.AddSingleton<ColonisationViewModel>()
+				.AddSingleton<CombatViewModel>()
+				.AddSingleton<PowerplayViewModel>();
 			return services;
 		}
 
@@ -79,11 +102,20 @@ internal static class ServiceCollectionExtensions
 				.AddSingleton<IFavoritesStore, FavoritesStore>()
 				.AddSingleton<IEngineeringPlanStore, EngineeringPlanStore>()
 				.AddSingleton<IOverlayStateStore, OverlayStateStore>()
+				// The app's own overlay blocks, before the plugins' (they're registered later)
+				.AddSingleton<IPluginOverlaySection, MissionsOverlaySection>()
+				.AddSingleton<IPluginOverlaySection, MiningOverlaySection>()
+				.AddSingleton<IPluginOverlaySection, CarrierOverlaySection>()
+				.AddSingleton<IPluginOverlaySection, ColonisationOverlaySection>()
+				.AddSingleton<IPluginOverlaySection, CombatOverlaySection>()
+				.AddSingleton<IPluginOverlaySection, PowerplayOverlaySection>()
 				.AddSingleton<OverlayViewModel>()
 				.AddSingleton<IOverlayService, OverlayService>()
 				.AddSingleton<ILogStorage, LogStorage>()
 				.AddSingleton<IDialogService, DialogService>()
 				.AddSingleton<IFolderPickerService, FolderPickerService>()
+				.AddSingleton<IUrlLauncher, UrlLauncher>()
+				.AddSingleton<ISessionHistory, SessionHistory>()
 				.AddSingleton<IJournalStateStore, JournalStateStore>()
 				.AddSingleton<IJournalLoaderService, JournalLoaderService>()
 				.AddSingleton<INavigationStore, NavigationStore>()
@@ -104,6 +136,18 @@ internal static class ServiceCollectionExtensions
 					sp.GetRequiredService<IGenusCatalog>(),
 					sp.GetRequiredService<IUnsoldDataService>()))
 				.AddSingleton<BioSignalAlerter>()
+				// Said and shown once per mission with an hour or less left
+				.AddSingleton<IMissionExpiryWatcher>(sp =>
+				{
+					var voice = sp.GetRequiredService<VoiceAnnouncer>();
+					var alerts = sp.GetRequiredService<AlertService>();
+					return new MissionExpiryWatcher((mission, left) =>
+					{
+						alerts.Notify("Mission expiring", MissionExpiryWatcher.Describe(mission, left),
+							global::Material.Icons.MaterialIconKind.ProgressClock);
+						voice.MissionExpiring(mission, left);
+					});
+				})
 				.AddSingleton<IStatusWatchService, StatusWatchService>()
 				.AddSingleton(sp => new SampleDistanceTracker(
 					sp.GetRequiredService<IStatusWatchService>(),
@@ -111,11 +155,22 @@ internal static class ServiceCollectionExtensions
 					sp.GetRequiredService<VoiceAnnouncer>()))
 				.AddSingleton<ISampleDistanceTracker>(sp => sp.GetRequiredService<SampleDistanceTracker>())
 				.AddSingleton<INavRouteWatchService, NavRouteWatchService>()
+				.AddSingleton<IMarketWatchService, MarketWatchService>()
+				.AddSingleton<IHotkeyActions, AppHotkeyActions>()
+				.AddSingleton<HotkeyService>()
 				.AddSingleton(sp => new RouteTracker(
 					sp.GetRequiredService<INavRouteWatchService>(),
 					sp.GetRequiredService<IStatusWatchService>(),
 					sp.GetRequiredService<VoiceAnnouncer>()))
 				.AddSingleton<IRouteTracker>(sp => sp.GetRequiredService<RouteTracker>())
+				// Overheating, interdiction and low fuel off a route, from the live Status.json flags
+				.AddSingleton(sp =>
+				{
+					var voice = sp.GetRequiredService<VoiceAnnouncer>();
+					var route = sp.GetRequiredService<IRouteTracker>();
+					return new ShipSafetyMonitor(sp.GetRequiredService<IStatusWatchService>(), voice.Warn,
+						() => route.Current is not null);
+				})
 				.AddSingleton<IUpdateService, UpdateService>()
 				.AddSingleton<ISystemStructureBuilder, SystemStructureBuilder>()
 				.AddSingleton<IPluginInstaller, PluginInstaller>()

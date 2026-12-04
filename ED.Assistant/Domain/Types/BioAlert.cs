@@ -1,3 +1,5 @@
+using ED.Assistant.Domain.Mining;
+
 namespace ED.Assistant.Domain.Types;
 
 public sealed record BioAlert(
@@ -39,3 +41,27 @@ public sealed record FirstFootfallAlert(
     long SystemAddress,
     int BodyId,
     string BodyName) : Announcement(SystemAddress);
+
+/// <summary>A prospector limpet found a motherlode or a valuable material in a good proportion.</summary>
+public sealed record ProspectAlert(long SystemAddress, Prospect Prospect) : Announcement(SystemAddress);
+
+/// <summary>Another commander pulled the commander out of supercruise.</summary>
+public sealed record PlayerInterdictionAlert(long SystemAddress, string Interdictor, bool Submitted) : Announcement(SystemAddress);
+
+/// <summary>Orbital cruise around a body whose gravity makes landing risky.</summary>
+/// <param name="Gravity">Surface gravity in g.</param>
+public sealed record HighGravityAlert(long SystemAddress, int BodyId, string BodyName, double Gravity) : Announcement(SystemAddress);
+
+/// <summary>A scanned planet worth mapping: a kind explorers look for, or worth a lot.</summary>
+/// <param name="Kind">"Earth-like world", "Terraformable water world".</param>
+/// <param name="MappedValue">Estimated credits once mapped with the surface scanner.</param>
+/// <param name="FirstDiscovery">Nobody had discovered it before.</param>
+/// <param name="AlreadyMapped">Somebody mapped it before.</param>
+public sealed record BodyValueAlert(
+    long SystemAddress,
+    int BodyId,
+    string BodyName,
+    string Kind,
+    long MappedValue,
+    bool FirstDiscovery,
+    bool AlreadyMapped) : Announcement(SystemAddress);

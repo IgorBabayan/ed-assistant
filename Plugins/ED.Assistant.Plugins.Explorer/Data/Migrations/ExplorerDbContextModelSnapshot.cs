@@ -84,6 +84,57 @@ namespace ED.Assistant.Plugins.Explorer.Data.Migrations
                     b.ToTable("ExplorerBody", (string)null);
                 });
 
+            modelBuilder.Entity("ED.Assistant.Plugins.Explorer.Data.ExplorerDiscovery", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("BodyId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Detail")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Region")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("StarSystem")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("SystemAddress")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Value")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Date");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.ToTable("ExplorerDiscovery", (string)null);
+                });
+
             modelBuilder.Entity("ED.Assistant.Plugins.Explorer.Data.ExplorerJournalCursor", b =>
                 {
                     b.Property<int>("Id")
@@ -102,6 +153,20 @@ namespace ED.Assistant.Plugins.Explorer.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("ExplorerJournalCursor", (string)null);
+                });
+
+            modelBuilder.Entity("ED.Assistant.Plugins.Explorer.Data.ExplorerMeta", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("ExplorerMeta", (string)null);
                 });
 #pragma warning restore 612, 618
         }

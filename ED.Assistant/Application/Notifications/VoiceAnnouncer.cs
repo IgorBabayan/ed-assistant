@@ -4,7 +4,10 @@ using ED.Assistant.Application.Catalog;
 using ED.Assistant.Application.Evaluation;
 using ED.Assistant.Application.Exobiology;
 using ED.Assistant.Application.Route;
+using ED.Assistant.Application.Safety;
 using ED.Assistant.Domain.Config;
+using ED.Assistant.Domain.Missions;
+using ED.Assistant.Domain.Mining;
 using ED.Assistant.Domain.Types;
 using ED.Assistant.Plugins;
 
@@ -13,8 +16,9 @@ namespace ED.Assistant.Application.Notifications;
 /// <summary>
 /// Speaks what happens in game through the voice chosen in Settings → Voice: biological signals,
 /// organic samples (with the colony range to the next one), "clear to sample" once the commander is
-/// outside that range, undiscovered systems, first footfalls, and unsold data at risk when the hull
-/// is low.
+/// outside that range, undiscovered systems, first footfalls, unsold data at risk when the hull
+/// is low (or just the hull), missions about to expire, motherlodes or valuable asteroids found by
+/// prospectors, planets worth mapping, overheating, interdictions and high-gravity approaches.
 /// The wording comes from the templates of Settings → Voice. Live journal lines only (the watcher);
 /// loading old journals never speaks. Without a text-to-speech plugin <see cref="ISpeechService.Say"/>
 /// returns at once, so this costs nothing.
@@ -27,6 +31,8 @@ public sealed class VoiceAnnouncer(ISpeechService speech, Func<VoiceSettings?> s
     // One announcement per system / body, even if the journal says it twice
     private readonly HashSet<long> _undiscovered = [];
     private readonly HashSet<(long, int)> _footfalls = [];
+    private readonly HashSet<(long, int)> _valuableBodies = [];
+    private readonly HashSet<(long, int)> _highGravity = [];
     private readonly Lock _lock = new();
 
     public VoiceAnnouncer(ISpeechService speech) : this(speech, () => null) { }
@@ -67,15 +73,63 @@ public sealed class VoiceAnnouncer(ISpeechService speech, Func<VoiceSettings?> s
                     break;
 
                 case HullDamageAlert hull:
-                    // Only worth saying with something to lose: the value is cached, no database read here
-                    if (unsold?.UnsoldOrganicValue is not { } value || value <= 0)
-                        return;
-
-                    Say(VoiceTemplates.DataAtRisk, new Dictionary<string, string>
+                    var hullText = $"{Math.Round(Math.Clamp(hull.Health, 0, 1) * 100).ToString(CultureInfo.InvariantCulture)} percent";
+                    // With something to lose, say what: the value is cached, no database read here
+                    if (unsold?.UnsoldOrganicValue is { } value && value > 0)
                     {
-                        ["hull"] = $"{Math.Round(Math.Clamp(hull.Health, 0, 1) * 100).ToString(CultureInfo.InvariantCulture)} percent",
-                        ["value"] = SpokenCredits(value)
+                        Say(VoiceTemplates.DataAtRisk, new Dictionary<string, string>
+                        {
+                            ["hull"] = hullText,
+                            ["value"] = SpokenCredits(value)
+                        }, SpeechPriority.High);
+                    }
+                    else
+                    {
+                        Say(VoiceTemplates.HullLow, new Dictionary<string, string> { ["hull"] = hullText }, SpeechPriority.High);
+                    }
+                    break;
+
+                case PlayerInterdictionAlert interdiction:
+                    Say(VoiceTemplates.PlayerInterdiction, new Dictionary<string, string>
+                    {
+                        ["interdictor"] = interdiction.Interdictor,
+                        ["submitted"] = interdiction.Submitted ? "submitted" : "fought"
                     }, SpeechPriority.High);
+                    break;
+
+                case HighGravityAlert gravity:
+                    lock (_lock)
+                    {
+                        // Once per body: orbital cruise in and out of the same planet
+                        if (!_highGravity.Add((gravity.SystemAddress, gravity.BodyId)))
+                            return;
+                    }
+
+                    Say(VoiceTemplates.HighGravity, new Dictionary<string, string>
+                    {
+                        ["body"] = SpokenBodyName(gravity.BodyName, systemName),
+                        ["gravity"] = $"{gravity.Gravity.ToString("0.0", CultureInfo.InvariantCulture)} g",
+                        ["system"] = systemName ?? string.Empty
+                    }, SpeechPriority.High);
+                    break;
+
+                case BodyValueAlert body:
+                    lock (_lock)
+                    {
+                        if (!_valuableBodies.Add((body.SystemAddress, body.BodyId)))
+                            return;
+                    }
+
+                    Say(VoiceTemplates.ValuableBody, new Dictionary<string, string>
+                    {
+                        ["body"] = SpokenBodyName(body.BodyName, systemName),
+                        ["type"] = body.Kind,
+                        ["value"] = SpokenCredits(body.MappedValue),
+                        ["discovery"] = body.FirstDiscovery ? "First discovery."
+                            : body.AlreadyMapped ? "Already mapped."
+                            : "Not mapped yet.",
+                        ["system"] = systemName ?? string.Empty
+                    }, SpeechPriority.Normal);
                     break;
 
                 case FirstFootfallAlert footfall:
@@ -90,6 +144,10 @@ public sealed class VoiceAnnouncer(ISpeechService speech, Func<VoiceSettings?> s
                         ["body"] = SpokenBodyName(footfall.BodyName, systemName),
                         ["system"] = systemName ?? string.Empty
                     }, SpeechPriority.High);
+                    break;
+
+                case ProspectAlert prospect:
+                    Prospected(prospect.Prospect);
                     break;
             }
         }
@@ -132,6 +190,71 @@ public sealed class VoiceAnnouncer(ISpeechService speech, Func<VoiceSettings?> s
         }, SpeechPriority.High);
     }
 
+    /// <summary>A danger the ship's status just showed (see <see cref="ShipSafetyMonitor"/>).</summary>
+    public void Warn(SafetyWarning warning)
+    {
+        var key = warning switch
+        {
+            SafetyWarning.Overheating => VoiceTemplates.Overheating,
+            SafetyWarning.Interdiction => VoiceTemplates.Interdiction,
+            _ => VoiceTemplates.FuelQuarter
+        };
+        Say(key, new Dictionary<string, string>(), SpeechPriority.High);
+    }
+
+    /// <summary>A mission has <paramref name="left"/> before it expires.</summary>
+    public void MissionExpiring(Mission mission, TimeSpan left)
+    {
+        Say(VoiceTemplates.MissionExpiring, new Dictionary<string, string>
+        {
+            ["mission"] = mission.Name,
+            ["time"] = SpokenDuration(left),
+            ["destination"] = string.IsNullOrWhiteSpace(mission.DestinationSystem) ? "unknown" : mission.DestinationSystem,
+            ["reward"] = SpokenCredits(mission.Reward)
+        }, SpeechPriority.High);
+    }
+
+    // A motherlode is said even when its other materials are dull: cracking it is the point
+    private void Prospected(Prospect prospect)
+    {
+        var values = new Dictionary<string, string>
+        {
+            ["content"] = string.IsNullOrWhiteSpace(prospect.Content) ? "unknown" : prospect.Content.ToLowerInvariant(),
+            ["remaining"] = $"{Math.Round(prospect.Remaining).ToString(CultureInfo.InvariantCulture)} percent"
+        };
+
+        if (prospect.HasMotherlode)
+        {
+            values["material"] = prospect.Motherlode!;
+            Say(VoiceTemplates.MiningMotherlode, values, SpeechPriority.High);
+            return;
+        }
+
+        if (prospect.BestValuable is not { } best)
+            return;
+
+        values["material"] = best.Name;
+        values["percent"] = $"{Math.Round(best.Percent).ToString(CultureInfo.InvariantCulture)} percent";
+        Say(VoiceTemplates.MiningProspect, values, SpeechPriority.Normal);
+    }
+
+    /// <summary>"45 minutes", "1 hour 5 minutes", "less than a minute".</summary>
+    internal static string SpokenDuration(TimeSpan duration)
+    {
+        var minutes = (int)Math.Round(Math.Max(0, duration.TotalMinutes));
+        if (minutes < 1)
+            return "less than a minute";
+
+        var hours = minutes / 60;
+        minutes %= 60;
+        var parts = new List<string>(2);
+        if (hours > 0)
+            parts.Add(hours == 1 ? "1 hour" : $"{hours.ToString(CultureInfo.InvariantCulture)} hours");
+        if (minutes > 0)
+            parts.Add(minutes == 1 ? "1 minute" : $"{minutes.ToString(CultureInfo.InvariantCulture)} minutes");
+        return string.Join(' ', parts);
+    }
+
     private async Task SampleAsync(SampleAlert alert, string? systemName)
     {
         var samples = Math.Clamp(alert.Samples, 1, 3);
@@ -163,6 +286,7 @@ public sealed class VoiceAnnouncer(ISpeechService speech, Func<VoiceSettings?> s
                 ["distance"] = SpokenDistance(genus?.Distance),
                 ["value"] = SpokenCredits(value),
                 ["body"] = SpokenBodyName(alert.BodyName, systemName),
+                ["system"] = systemName ?? string.Empty,
                 ["samples"] = samples.ToString(CultureInfo.InvariantCulture),
                 ["remaining"] = (3 - samples).ToString(CultureInfo.InvariantCulture)
             },

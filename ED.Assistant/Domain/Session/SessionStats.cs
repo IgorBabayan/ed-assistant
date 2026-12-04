@@ -27,9 +27,19 @@ public sealed record SessionStats(DateTime Start, DateTime? End = null)
 
 	public long ExplorationEarnings { get; init; }
 	public long OrganicEarnings { get; init; }
+
+	/// <summary>Mission rewards handed in.</summary>
+	public long MissionEarnings { get; init; }
+
+	/// <summary>Bounty vouchers and combat bonds redeemed.</summary>
+	public long CombatEarnings { get; init; }
+
+	/// <summary>Market sales minus what the goods cost; mined goods cost nothing. Can be negative.</summary>
+	public long TradeEarnings { get; init; }
+
 	public int Deaths { get; init; }
 
-	public long Earnings => ExplorationEarnings + OrganicEarnings;
+	public long Earnings => ExplorationEarnings + OrganicEarnings + MissionEarnings + CombatEarnings + TradeEarnings;
 
 	/// <summary>Time played: to the Shutdown, or to <paramref name="now"/> while the game runs.</summary>
 	public TimeSpan Duration(DateTime now)

@@ -97,12 +97,17 @@ public sealed class VoiceAnnouncerTests
     [Theory]
     [InlineData(null)]
     [InlineData(0)]
-    public async Task HullDamage_WithNothingToLose_IsSilent(int? value)
+    public async Task HullDamage_WithNothingToLose_SaysOnlyTheHull(int? value)
     {
         await new VoiceAnnouncer(_speech, () => _settings, new Catalog(), new Unsold(value)).AnnounceAsync(new HullDamageAlert(1, 0.2), System);
         await Create().AnnounceAsync(new HullDamageAlert(1, 0.2), System);   // no unsold service at all
 
-        Assert.Empty(_speech.Said);
+        Assert.Equal(2, _speech.Said.Count);
+        Assert.All(_speech.Said, said =>
+        {
+            Assert.Equal("Hull at 20 percent.", said.Text);
+            Assert.Equal(SpeechPriority.High, said.Priority);
+        });
     }
 
     [Fact]
@@ -188,6 +193,24 @@ public sealed class VoiceAnnouncerTests
         await voice.AnnounceAsync(new FirstFootfallAlert(1, 5, "B5"), System);
 
         Assert.Equal(new[] { "Stratum one of three, next in 500 metres" }, _speech.Said.Select(s => s.Text));
+    }
+
+    [Theory]
+    [InlineData(VoiceTemplates.FirstSample)]
+    [InlineData(VoiceTemplates.SecondSample)]
+    [InlineData(VoiceTemplates.SampleComplete)]
+    public async Task SampleTemplates_CanSayTheSystem(string key)
+    {
+        _settings = new VoiceSettings
+        {
+            Templates = new Dictionary<string, string> { [key] = "{species} on {body} in {system}." }
+        };
+        var samples = key == VoiceTemplates.FirstSample ? 1 : key == VoiceTemplates.SecondSample ? 2 : 3;
+
+        await Create().AnnounceAsync(Sample(samples), System);
+
+        Assert.Equal($"Stratum Tectonicas on body 2 a in {System}.", Assert.Single(_speech.Said).Text);
+        Assert.Contains("system", VoiceTemplates.Get(key).Placeholders);
     }
 
     [Fact]

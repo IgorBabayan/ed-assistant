@@ -6,6 +6,7 @@
         xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Settings"
         xmlns:local="clr-namespace:ED.Assistant.Presentation.Views.Settings"
         xmlns:global="clr-namespace:"
+        xmlns:controls="using:ED.Assistant.Presentation.Controls"
         mc:Ignorable="d" d:DesignWidth="1280" d:DesignHeight="820"
 		x:Class="ED.Assistant.Presentation.Views.Settings.SettingsWindow"
 		x:DataType="vm:SettingsViewModel"
@@ -353,6 +354,8 @@
 					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
 						<TextBlock Classes="ed-page-title" Text="{Binding PageTitle}"/>
 						<TextBlock Classes="ed-page-subtitle" Text="{Binding PageSubtitle}"/>
+						<TextBlock Classes="ed-text s13" Foreground="#EF5350" TextWrapping="Wrap"
+						           IsVisible="{Binding HasSaveError}" Text="{Binding SaveError}"/>
 					</StackPanel>
 
 					<StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
@@ -494,6 +497,46 @@
 								</StackPanel>
 							</Border>
 						</Grid>
+
+						<!-- Global hotkeys: work while the game has focus -->
+						<Border Classes="ed-panel" Padding="20,16">
+							<StackPanel Spacing="12">
+								<StackPanel Orientation="Horizontal" Spacing="12">
+									<materialIcons:MaterialIcon Kind="KeyboardOutline" Width="26" Height="26"
+									                            Foreground="{StaticResource HeadingTextBrush}"/>
+									<TextBlock Classes="ed-card-heading" Text="HOTKEYS"/>
+								</StackPanel>
+								<TextBlock Classes="ed-hint" TextWrapping="Wrap"
+								           Text="Click a box and press the keys: Ctrl, Alt or Meta with a letter or digit, or F1–F12. They work while the game has focus. Backspace clears one."/>
+								<TextBlock Classes="ed-hint" TextWrapping="Wrap" IsVisible="{Binding Hotkeys.HasLimitation}"
+								           Text="{Binding Hotkeys.Limitation}"/>
+								<ItemsControl ItemsSource="{Binding Hotkeys.Rows}">
+									<ItemsControl.ItemsPanel>
+										<ItemsPanelTemplate>
+											<StackPanel Spacing="10"/>
+										</ItemsPanelTemplate>
+									</ItemsControl.ItemsPanel>
+									<ItemsControl.ItemTemplate>
+										<DataTemplate x:DataType="vm:HotkeyRowViewModel">
+											<Grid ColumnDefinitions="300,220,Auto,*" ColumnSpacing="12">
+												<TextBlock Classes="ed-label" VerticalAlignment="Center" Text="{Binding Title}"/>
+												<controls:HotkeyBox Grid.Column="1" Classes="ed-search"
+												                    PlaceholderText="Not set"
+												                    Text="{Binding Gesture, Mode=TwoWay}"/>
+												<Button Grid.Column="2" Classes="ed-square" Height="40" Width="44"
+												        ToolTip.Tip="Clear"
+												        Command="{Binding ClearCommand}">
+													<materialIcons:MaterialIcon Kind="Close" Width="18" Height="18"/>
+												</Button>
+												<TextBlock Grid.Column="3" Classes="ed-text s13" Foreground="#EF5350"
+												           VerticalAlignment="Center" TextWrapping="Wrap"
+												           IsVisible="{Binding HasProblem}" Text="{Binding Problem}"/>
+											</Grid>
+										</DataTemplate>
+									</ItemsControl.ItemTemplate>
+								</ItemsControl>
+							</StackPanel>
+						</Border>
 
 						<!-- Installed plugins -->
 						<Border Classes="ed-panel" Padding="20,16">

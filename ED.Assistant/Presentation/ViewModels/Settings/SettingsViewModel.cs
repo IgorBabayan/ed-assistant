@@ -76,11 +76,20 @@ public partial class SettingsViewModel : BaseViewModel
 
 	public VoiceSettingsViewModel Voice { get; }
 
+	public HotkeysSettingsViewModel Hotkeys { get; }
+
+	/// <summary>Why Save didn't close the dialog.</summary>
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(HasSaveError))]
+	public partial string? SaveError { get; private set; }
+
+	public bool HasSaveError => !string.IsNullOrEmpty(SaveError);
+
 	public event Action<bool?>? CloseRequested;
 
 	public SettingsViewModel(IPathFinder pathFinder, IFolderPickerService folderPickerService,
 		ISettingsStorage settingsStorage, IUpdateService updateService,
-		PluginsSettingsViewModel plugins, VoiceSettingsViewModel voice)
+		PluginsSettingsViewModel plugins, VoiceSettingsViewModel voice, HotkeysSettingsViewModel? hotkeys = null)
 	{
 		_pathFinder = pathFinder;
 		_folderPickerService = folderPickerService;
@@ -88,6 +97,7 @@ public partial class SettingsViewModel : BaseViewModel
 		_updateService = updateService;
 		Plugins = plugins;
 		Voice = voice;
+		Hotkeys = hotkeys ?? new HotkeysSettingsViewModel();
 	}
 
 	public async Task InitializeAsync(CancellationToken cancellationToken = default)
@@ -103,6 +113,8 @@ public partial class SettingsViewModel : BaseViewModel
 
 		Plugins.Load(settings);
 		Voice.Load(settings.Voice);
+		Hotkeys.Load(settings.Hotkeys);
+		SaveError = null;
 
 		// Reopened on the plugins page: the catalog request goes out as on a tab change
 		if (SelectedTabIndex == PluginsTab)
@@ -118,6 +130,15 @@ public partial class SettingsViewModel : BaseViewModel
 	[RelayCommand]
 	private async Task Save(CancellationToken cancellationToken = default)
 	{
+		// A hotkey that can't be saved keeps the dialog open, on the page that shows it
+		if (Hotkeys.Validate() is { } error)
+		{
+			SaveError = error;
+			SelectedTabIndex = GeneralTab;
+			return;
+		}
+
+		SaveError = null;
 		var path = _pathFinder.GetConfigPath();
 		await _settingsStorage.SaveAsync(path, new AppSettings
 		{ 
@@ -131,7 +152,8 @@ public partial class SettingsViewModel : BaseViewModel
 			AutoUpdate = AutoUpdate,
 			AutoUpdatePlugins = AutoUpdatePlugins,
 			Addons = Plugins.BuildStates(),
-			Voice = Voice.Build()
+			Voice = Voice.Build(),
+			Hotkeys = Hotkeys.Build()
 		}, cancellationToken);
 
 		CloseRequested?.Invoke(true);

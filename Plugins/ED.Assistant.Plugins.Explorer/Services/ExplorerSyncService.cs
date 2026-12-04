@@ -10,10 +10,10 @@ namespace ED.Assistant.Plugins.Explorer.Services;
 public sealed record ExplorerSyncProgress(int FilesRead, int FilesTotal);
 
 public sealed record ExplorerSyncResult(bool IsInitialImport, string? Folder, int FilesRead,
-    int BodiesAdded, int BodiesChanged, string? Error)
+    int BodiesAdded, int BodiesChanged, string? Error, int DiscoveriesAdded = 0)
 {
     public bool IsSuccess => Error is null;
-    public bool HasChanges => BodiesChanged > 0;
+    public bool HasChanges => BodiesChanged > 0 || DiscoveriesAdded > 0;
 
     public static ExplorerSyncResult Failed(string error, string? folder = null) =>
         new(false, folder, 0, 0, 0, error);
@@ -25,6 +25,8 @@ public sealed record ExplorerSyncResult(bool IsInitialImport, string? Folder, in
 /// watches the journal, its live batches (<see cref="IPluginHost.JournalLinesRead"/>) are applied
 /// directly, with no file listing or reading; any gap between a batch and the cursor (a new
 /// journal file, a missed batch) falls back to reading the files from the cursor.
+/// The same lines feed the discovery log; once, for a database that predates it, every journal
+/// is read again to build the log from the commander's history.
 /// </summary>
 public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
 {
@@ -48,7 +50,9 @@ public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
 
     // In-memory state, reloaded from the DB after any failure
     private ExplorerJournalProcessor? _processor;
+    private DiscoveryRecorder? _discoveries;
     private ExplorerJournalCursor? _cursor;
+    private bool _backfillChecked;
 
     /// <summary>Completes once the plugin's tables exist.</summary>
     public Task Ready => _ready.Task;
@@ -181,9 +185,13 @@ public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
             {
                 // The DB still matches its saved cursor; the in-memory copy may not
                 _processor = null;
+                _discoveries = null;
                 _cursor = null;
                 result = ExplorerSyncResult.Failed(ex.Message);
             }
+
+            if (result.IsSuccess && !_backfillChecked)
+                result = await BackfillDiscoveriesAsync(result, cancellationToken);
 
             if (result.IsInitialImport || !result.IsSuccess || result.HasChanges)
                 Synced?.Invoke(this, result);
@@ -201,7 +209,8 @@ public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
     private async Task<ExplorerSyncResult> ApplyBatchesAsync(CancellationToken cancellationToken)
     {
         var processor = _processor!;
-        int added = 0, changed = 0, filesRead = 0;
+        var discoveries = _discoveries!;
+        int added = 0, changed = 0, filesRead = 0, found = 0;
         string? pendingFile = null;
         long pendingPosition = 0;
 
@@ -219,14 +228,17 @@ public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
 
                 case JournalBatchAction.Apply:
                     foreach (var entry in batch.Entries)
+                    {
                         processor.Apply(entry.Event, entry.Line);
+                        discoveries.Apply(entry.Event, entry.Line);
+                    }
                     pendingFile = batch.FileName;
                     pendingPosition = batch.EndPosition;
                     continue;
 
                 case JournalBatchAction.CatchUp:
                     if (pendingFile is not null)
-                        (added, changed) = Add((added, changed), await FlushAsync(processor, pendingFile, pendingPosition, cancellationToken));
+                        (added, changed, found) = Add((added, changed, found), await FlushAsync(processor, pendingFile, pendingPosition, cancellationToken));
                     pendingFile = null;
 
                     // The files from the cursor include this batch's lines
@@ -235,19 +247,22 @@ public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
                         return caughtUp;
                     added += caughtUp.BodiesAdded;
                     changed += caughtUp.BodiesChanged;
+                    found += caughtUp.DiscoveriesAdded;
                     filesRead += caughtUp.FilesRead;
                     processor = _processor!;
+                    discoveries = _discoveries!;
                     continue;
             }
         }
 
         if (pendingFile is not null)
-            (added, changed) = Add((added, changed), await FlushAsync(processor, pendingFile, pendingPosition, cancellationToken));
+            (added, changed, found) = Add((added, changed, found), await FlushAsync(processor, pendingFile, pendingPosition, cancellationToken));
 
-        return new ExplorerSyncResult(false, _folder, filesRead, added, changed, null);
+        return new ExplorerSyncResult(false, _folder, filesRead, added, changed, null, found);
 
-        static (int Added, int Changed) Add((int Added, int Changed) total, (int Added, int Updated) flushed) =>
-            (total.Added + flushed.Added, total.Changed + flushed.Added + flushed.Updated);
+        static (int Added, int Changed, int Found) Add((int Added, int Changed, int Found) total,
+            (int Added, int Updated, int Discoveries) flushed) =>
+            (total.Added + flushed.Added, total.Changed + flushed.Added + flushed.Updated, total.Found + flushed.Discoveries);
     }
 
     private async Task<ExplorerSyncResult> CatchUpAsync(CancellationToken cancellationToken)
@@ -264,9 +279,11 @@ public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
                 .SingleOrDefaultAsync(c => c.Id == ExplorerJournalCursor.SingletonId, cancellationToken);
             var existing = await db.Bodies.AsNoTracking().ToListAsync(cancellationToken);
             _processor = new ExplorerJournalProcessor(existing);
+            _discoveries = new DiscoveryRecorder(await db.Discoveries.Select(d => d.Key).ToListAsync(cancellationToken));
         }
 
         var processor = _processor;
+        var discoveries = _discoveries!;
         var isInitial = _cursor is null;
 
         var files = JournalFiles.List(folder)
@@ -277,7 +294,7 @@ public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
         if (isInitial)
             Progress?.Invoke(this, new ExplorerSyncProgress(0, files.Count));
 
-        int filesRead = 0, added = 0, changed = 0, filesSinceFlush = 0;
+        int filesRead = 0, added = 0, changed = 0, found = 0, filesSinceFlush = 0;
         string? lastFile = null;
         long lastPosition = 0;
 
@@ -292,7 +309,10 @@ public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
             if (position != start)
             {
                 foreach (var line in lines)
+                {
                     processor.Apply(line);
+                    discoveries.Apply(line);
+                }
 
                 lastFile = name;
                 lastPosition = position;
@@ -302,11 +322,13 @@ public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
 
             var isLast = i == files.Count - 1;
             if (lastFile is not null &&
-                (isLast || processor.PendingChanges >= FlushEveryChanges || filesSinceFlush >= FlushEveryFiles))
+                (isLast || processor.PendingChanges + discoveries.PendingChanges >= FlushEveryChanges ||
+                 filesSinceFlush >= FlushEveryFiles))
             {
-                var (newRows, updatedRows) = await FlushAsync(processor, lastFile, lastPosition, cancellationToken);
+                var (newRows, updatedRows, newDiscoveries) = await FlushAsync(processor, lastFile, lastPosition, cancellationToken);
                 added += newRows;
                 changed += newRows + updatedRows;
+                found += newDiscoveries;
                 filesSinceFlush = 0;
                 lastFile = null;
             }
@@ -315,18 +337,20 @@ public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
                 Progress?.Invoke(this, new ExplorerSyncProgress(i + 1, files.Count));
         }
 
-        return new ExplorerSyncResult(isInitial, folder, filesRead, added, changed, null);
+        return new ExplorerSyncResult(isInitial, folder, filesRead, added, changed, null, found);
     }
 
-    /// <summary>Saves the changed rows and the cursor in one SaveChanges (one transaction).</summary>
-    private async Task<(int Added, int Updated)> FlushAsync(ExplorerJournalProcessor processor,
+    /// <summary>Saves the changed rows, new discoveries and the cursor in one SaveChanges (one transaction).</summary>
+    private async Task<(int Added, int Updated, int Discoveries)> FlushAsync(ExplorerJournalProcessor processor,
         string fileName, long position, CancellationToken cancellationToken)
     {
         var (newRows, updatedRows) = processor.GetChanges();
+        var discoveries = _discoveries!.TakeNew();
 
         await using var db = _dbFactory.Create();
         db.Bodies.AddRange(newRows);
         db.Bodies.UpdateRange(updatedRows);
+        db.Discoveries.AddRange(discoveries);
 
         var cursor = await db.Cursors.FindAsync(new object[] { ExplorerJournalCursor.SingletonId }, cancellationToken);
         if (cursor is null)
@@ -350,6 +374,49 @@ public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
             DateUpdated = cursor.DateUpdated
         };
 
-        return (newRows.Count, updatedRows.Count);
+        return (newRows.Count, updatedRows.Count, discoveries.Count);
+    }
+
+    /// <summary>
+    /// Once per database: an installation older than the discovery log reads every journal again
+    /// so the log shows the commander's whole history. The initial import has just read them all,
+    /// so it only notes that. A failure is retried at the next start and never fails the sync.
+    /// </summary>
+    private async Task<ExplorerSyncResult> BackfillDiscoveriesAsync(ExplorerSyncResult result, CancellationToken cancellationToken)
+    {
+        _backfillChecked = true;
+        try
+        {
+            await using var db = _dbFactory.Create();
+            if (await db.Meta.AnyAsync(m => m.Key == ExplorerMeta.DiscoveriesBackfilled, cancellationToken))
+                return result;
+
+            var found = new List<ExplorerDiscovery>();
+            if (!result.IsInitialImport && _folder is { } folder && Directory.Exists(folder))
+            {
+                // Its own recorder: the system it tracks while reading old files must not leak into the live one
+                var recorder = new DiscoveryRecorder(await db.Discoveries.Select(d => d.Key).ToListAsync(cancellationToken));
+                foreach (var file in JournalFiles.List(folder))
+                {
+                    var (lines, _) = await JournalFiles.ReadCompleteLinesAsync(file, 0, cancellationToken);
+                    foreach (var line in lines)
+                        recorder.Apply(line);
+                    found.AddRange(recorder.TakeNew());
+                }
+            }
+
+            db.Discoveries.AddRange(found);
+            db.Meta.Add(new ExplorerMeta { Key = ExplorerMeta.DiscoveriesBackfilled, Value = DateTime.UtcNow.ToString("O") });
+            await db.SaveChangesAsync(cancellationToken);
+
+            // Lines past the cursor were read too: the live recorder must not store them again
+            _discoveries?.Remember(found.Select(d => d.Key));
+            return found.Count == 0 ? result : result with { DiscoveriesAdded = result.DiscoveriesAdded + found.Count };
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Trace.WriteLine($"Explorer discovery backfill failed: {ex}");
+            return result;
+        }
     }
 }

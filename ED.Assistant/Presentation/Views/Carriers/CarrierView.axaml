@@ -1,0 +1,121 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:controls="using:ED.Assistant.Presentation.Controls"
+             xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Carriers"
+             mc:Ignorable="d" d:DesignWidth="1402" d:DesignHeight="780"
+             x:Class="ED.Assistant.Presentation.Views.Carriers.CarrierView"
+             x:DataType="vm:CarrierViewModel">
+	<!-- Carrier page: header, stat tiles, the jump (with its countdown) and the tank and hold -->
+	<Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
+
+		<!-- Header -->
+		<Grid Grid.Row="0" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+			<materialIcons:MaterialIcon Grid.Column="0" Kind="Anchor" Width="44" Height="44"
+			                            VerticalAlignment="Center"
+			                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+
+			<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+				<TextBlock Classes="ed-page-title" Text="{Binding Display.Title}"/>
+				<TextBlock Classes="ed-page-subtitle" Text="{Binding Display.Subtitle}"/>
+			</StackPanel>
+		</Grid>
+
+		<!-- Stat tiles -->
+		<Grid Grid.Row="1" ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
+			<Border Grid.Column="0" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="MapMarker" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Location"/>
+						<controls:CopyableTextBlock Classes="ed-stat-value" HorizontalAlignment="Left"
+						                            TextTrimming="CharacterEllipsis"
+						                            Text="{Binding Display.Location}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+
+			<Border Grid.Column="1" Classes="ed-stat" Classes.warning="{Binding Display.IsFuelLow}">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="GasStation" Width="36" Height="36"
+					                            Foreground="{StaticResource SecondaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Tritium"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding Display.Fuel}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+
+			<Border Grid.Column="2" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="Bank" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Balance"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding Display.Balance}"/>
+						<TextBlock Classes="ed-text s12 muted" Text="{Binding Display.BalanceDetails}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+
+			<Border Grid.Column="3" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="PackageVariantClosed" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Space"/>
+						<TextBlock Classes="ed-text s16 bold" Text="{Binding Display.Space}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+		</Grid>
+
+		<Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="16" VerticalAlignment="Top">
+
+			<!-- Jump -->
+			<Border Grid.Column="0" Classes="ed-panel" Padding="16">
+				<StackPanel Spacing="8">
+					<TextBlock Classes="ed-heading" Text="JUMP"/>
+					<StackPanel Orientation="Horizontal" Spacing="10">
+						<materialIcons:MaterialIcon Kind="RocketLaunch" Width="26" Height="26"
+						                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+						<TextBlock Classes="ed-text s21 bold" VerticalAlignment="Center" Text="{Binding Display.JumpStatus}"/>
+					</StackPanel>
+					<TextBlock Classes="ed-text s15" Text="{Binding Display.JumpDetails}"/>
+					<StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Display.HasPendingJump}">
+						<TextBlock Classes="ed-text s14 muted" VerticalAlignment="Center" Text="Destination"/>
+						<controls:CopyableTextBlock Classes="ed-text s15 bold" Text="{Binding Display.JumpTarget}"/>
+					</StackPanel>
+					<Border Classes="ed-status pending" HorizontalAlignment="Left" Height="26"
+					        IsVisible="{Binding Display.HasNotes}">
+						<TextBlock Text="{Binding Display.Notes}"/>
+					</Border>
+				</StackPanel>
+			</Border>
+
+			<!-- Tank and hold -->
+			<Border Grid.Column="1" Classes="ed-panel" Padding="16">
+				<StackPanel Spacing="14">
+					<TextBlock Classes="ed-heading" Text="TANK AND HOLD"/>
+					<StackPanel Spacing="4">
+						<Grid ColumnDefinitions="*,Auto">
+							<TextBlock Classes="ed-text s15" Text="Tritium"/>
+							<TextBlock Grid.Column="1" Classes="ed-text s15 bold" Text="{Binding Display.Fuel}"/>
+						</Grid>
+						<ProgressBar Classes="ed-meter" Value="{Binding Display.FuelPercent}"/>
+					</StackPanel>
+					<StackPanel Spacing="4">
+						<Grid ColumnDefinitions="*,Auto">
+							<TextBlock Classes="ed-text s15" Text="Space used"/>
+							<TextBlock Grid.Column="1" Classes="ed-text s15 bold" Text="{Binding Display.Space}"/>
+						</Grid>
+						<ProgressBar Classes="ed-meter" Value="{Binding Display.SpaceUsedPercent}"/>
+					</StackPanel>
+				</StackPanel>
+			</Border>
+		</Grid>
+	</Grid>
+</UserControl>

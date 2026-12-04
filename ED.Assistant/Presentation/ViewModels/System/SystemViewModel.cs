@@ -1,4 +1,6 @@
-﻿using ED.Assistant.Domain.System;
+﻿using ED.Assistant.Domain.Exploration;
+using ED.Assistant.Domain.System;
+using ED.Assistant.Extensions;
 using ED.Assistant.Presentation.Collections;
 
 namespace ED.Assistant.Presentation.ViewModels.System;
@@ -32,6 +34,10 @@ public partial class SystemViewModel : LoadableViewModel
     [ObservableProperty]
     public partial bool HasNoBodies { get; private set; } = true;
 
+    /// <summary>"Worth 1.2 M scanned · 6.8 M mapped": every scanned body, whatever the filters.</summary>
+    [ObservableProperty]
+    public partial string SystemValue { get; private set; } = string.Empty;
+
     public BulkObservableCollection<SystemBodyNodeViewModel> Bodies { get; } = [];
 
     public SystemViewModel(IJournalLoaderService journalLoader, IJournalStateStore stateStore,
@@ -63,6 +69,7 @@ public partial class SystemViewModel : LoadableViewModel
     internal void ApplyStructure(IReadOnlyList<SystemBodyNode> roots, bool keepSelection)
     {
         _roots = roots;
+        SystemValue = ValueOf(roots);
         RebuildTree(keepSelection ? SelectedBody?.BodyId : null);
     }
 
@@ -71,6 +78,35 @@ public partial class SystemViewModel : LoadableViewModel
     partial void OnOnlyWithSignalsChanged(bool value) => RebuildTree(SelectedBody?.BodyId);
 
     partial void OnSortByDistanceChanged(bool value) => RebuildTree(SelectedBody?.BodyId);
+
+    /// <summary>The system's scanned bodies as sold now and once every planet is mapped; empty without values.</summary>
+    internal static string ValueOf(IEnumerable<SystemBodyNode> roots)
+    {
+        long scanned = 0, mapped = 0;
+        var stack = new Stack<SystemBodyNode>(roots);
+        while (stack.Count > 0)
+        {
+            var node = stack.Pop();
+            foreach (var child in node.Children)
+                stack.Push(child);
+
+            if (BodyValues.Estimate(node.Scan) is not { } estimate)
+                continue;
+            scanned += estimate.ScanValue;
+            mapped += estimate.BestValue;
+        }
+
+        if (scanned == 0)
+            return string.Empty;
+        return mapped > scanned
+            ? $"Worth {Compact(scanned)} scanned · {Compact(mapped)} mapped"
+            : $"Worth {Compact(scanned)}";
+    }
+
+    /// <summary>"4.43 M"; small amounts in credits, where millions would read "0 M".</summary>
+    private static string Compact(long credits) => credits >= 100_000
+        ? ((decimal)credits).ToCompact()
+        : $"{credits.ToString("#,0", global::System.Globalization.CultureInfo.InvariantCulture)} cr";
 
     private void RebuildTree(int? selectedId)
     {

@@ -1,6 +1,10 @@
 using ED.Assistant.Plugins;
 using ED.Assistant.Plugins.MarketConnector;
+using ED.Assistant.Plugins.MarketConnector.Carrier;
+using ED.Assistant.Plugins.MarketConnector.Edsm;
 using ED.Assistant.Plugins.MarketConnector.Frontier;
+using ED.Assistant.Plugins.MarketConnector.Inara;
+using ED.Assistant.Plugins.MarketConnector.Pages;
 using ED.Assistant.Plugins.MarketConnector.Services;
 using ED.Assistant.Plugins.MarketConnector.Settings;
 using Microsoft.Extensions.DependencyInjection;
@@ -108,20 +112,36 @@ public sealed class FrontierSettingsViewModelTests : IDisposable
     {
         var titles = new MarketConnectorPlugin().GetSettingsPages().Select(p => p.Title);
 
-        Assert.Equal(["Frontier", "EDDN", "EDSM"], titles);
+        Assert.Equal(["Frontier", "EDDN", "EDSM", "Inara"], titles);
     }
 
     [Fact]
-    public void Plugin_ResolvesItsServices_WithOneDockingService()
+    public void Plugin_ResolvesItsServices_DockingEdsmInaraAndCarrier()
     {
         var services = new ServiceCollection();
         services.AddSingleton<IPluginHost>(new FakeJournalHost());
         new MarketConnectorPlugin().ConfigureServices(services, new Context(_folder.FullName));
         using var provider = services.BuildServiceProvider();
 
-        var background = Assert.Single(provider.GetServices<IPluginBackgroundService>());
-        Assert.Same(background, provider.GetRequiredService<IStationDataStatus>());
+        var background = provider.GetServices<IPluginBackgroundService>().ToArray();
+        Assert.Equal(4, background.Length);
+        Assert.Contains(provider.GetRequiredService<IStationDataStatus>(), background.Cast<object>());
+        Assert.Contains(provider.GetRequiredService<IEdsmStatus>(), background.Cast<object>());
+        Assert.Contains(provider.GetRequiredService<IInaraStatus>(), background.Cast<object>());
+        Assert.Contains(provider.GetRequiredService<ICarrierData>(), background.Cast<object>());
         Assert.False(provider.GetRequiredService<IFrontierSession>().IsSignedIn);
         Assert.NotNull(provider.GetRequiredService<FrontierSettingsViewModel>());
+        Assert.NotNull(provider.GetRequiredService<EdsmSettingsViewModel>());
+        Assert.NotNull(provider.GetRequiredService<InaraSettingsViewModel>());
+        Assert.NotNull(provider.GetRequiredService<CarrierPageViewModel>());
+    }
+
+    [Fact]
+    public void Plugin_AddsTheCarrierCargoPage()
+    {
+        var page = Assert.Single(new MarketConnectorPlugin().GetPages());
+
+        Assert.Equal("Carrier Cargo", page.Title);
+        Assert.Equal(typeof(CarrierPageViewModel), page.ViewModelType);
     }
 }

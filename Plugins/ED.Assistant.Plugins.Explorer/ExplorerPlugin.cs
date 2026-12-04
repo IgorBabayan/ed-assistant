@@ -21,10 +21,12 @@ public sealed class ExplorerPlugin : IPlugin
         services.AddSingleton<IPluginBackgroundService>(sp => sp.GetRequiredService<ExplorerSyncService>());
 
         services.AddSingleton<ExplorerViewModel>();
+        services.AddSingleton<DiscoveriesViewModel>();
     }
 
     public IEnumerable<PluginPage> GetPages() =>
     [
-        new PluginPage("Explorer", MaterialIconKind.Telescope, typeof(ExplorerViewModel), () => new ExplorerView())
+        new PluginPage("Explorer", MaterialIconKind.Telescope, typeof(ExplorerViewModel), () => new ExplorerView()),
+        new PluginPage("Discoveries", MaterialIconKind.CompassRose, typeof(DiscoveriesViewModel), () => new DiscoveriesView())
     ];
 }

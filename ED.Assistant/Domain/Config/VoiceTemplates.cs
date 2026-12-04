@@ -28,8 +28,18 @@ public static partial class VoiceTemplates
     public const string DataAtRisk = "DataAtRisk";
     public const string UndiscoveredSystem = "UndiscoveredSystem";
     public const string FirstFootfall = "FirstFootfall";
+    public const string MissionExpiring = "MissionExpiring";
+    public const string MiningMotherlode = "MiningMotherlode";
+    public const string MiningProspect = "MiningProspect";
+    public const string ValuableBody = "ValuableBody";
+    public const string Overheating = "Overheating";
+    public const string Interdiction = "Interdiction";
+    public const string PlayerInterdiction = "PlayerInterdiction";
+    public const string FuelQuarter = "FuelQuarter";
+    public const string HullLow = "HullLow";
+    public const string HighGravity = "HighGravity";
 
-    private static readonly string[] SamplePlaceholders = ["species", "genus", "distance", "value", "body", "samples", "remaining"];
+    private static readonly string[] SamplePlaceholders = ["species", "genus", "distance", "value", "body", "system", "samples", "remaining"];
 
     private static readonly Dictionary<string, string> SampleExample = new()
     {
@@ -38,6 +48,7 @@ public static partial class VoiceTemplates
         ["distance"] = "500 metres",
         ["value"] = "95 million credits",
         ["body"] = "body 2 a",
+        ["system"] = "Byeia Aod ZB-F c11-8",
         ["samples"] = "1",
         ["remaining"] = "2"
     };
@@ -97,7 +108,76 @@ public static partial class VoiceTemplates
             "Stepped onto a body nobody has walked on before.",
             "First footfall on {body}. Biological samples here are worth five times more.",
             ["body", "system"],
-            new Dictionary<string, string> { ["body"] = "body 2 a", ["system"] = "Byeia Aod ZB-F c11-8" })
+            new Dictionary<string, string> { ["body"] = "body 2 a", ["system"] = "Byeia Aod ZB-F c11-8" }),
+        new(MissionExpiring, "Mission expiring",
+            "An active mission has an hour or less left; said once per mission.",
+            "{mission} expires in {time}. Destination {destination}.",
+            ["mission", "time", "destination", "reward"],
+            new Dictionary<string, string>
+            {
+                ["mission"] = "Deliver 12 units of Gold",
+                ["time"] = "45 minutes",
+                ["destination"] = "Sol",
+                ["reward"] = "1.2 million credits"
+            }),
+        new(MiningMotherlode, "Motherlode found",
+            "A prospector limpet found an asteroid with a core to crack.",
+            "Motherlode. {material} core, material content {content}.",
+            ["material", "content", "remaining"],
+            new Dictionary<string, string> { ["material"] = "Alexandrite", ["content"] = "high", ["remaining"] = "100 percent" }),
+        new(MiningProspect, "Valuable asteroid",
+            "A prospector limpet found a valuable material (platinum, painite, low temperature diamonds...) at 15 percent or more.",
+            "{material} {percent}. Material content {content}.",
+            ["material", "percent", "content", "remaining"],
+            new Dictionary<string, string>
+            {
+                ["material"] = "Platinum",
+                ["percent"] = "32 percent",
+                ["content"] = "high",
+                ["remaining"] = "100 percent"
+            }),
+        new(ValuableBody, "Valuable planet",
+            "A scanned planet worth mapping: Earth-like, water or ammonia world, terraformable, or worth a million credits or more mapped. Values are estimates.",
+            "{body}, {type}. About {value} if mapped. {discovery}",
+            ["body", "type", "value", "discovery", "system"],
+            new Dictionary<string, string>
+            {
+                ["body"] = "body 2 a",
+                ["type"] = "Earth-like world",
+                ["value"] = "4.4 million credits",
+                ["discovery"] = "First discovery.",
+                ["system"] = "Byeia Aod ZB-F c11-8"
+            }),
+        new(Overheating, "Overheating",
+            "The ship's heat went over 100 percent: modules are taking damage. At most once a minute.",
+            "Warning: overheating.",
+            [],
+            new Dictionary<string, string>()),
+        new(Interdiction, "Interdiction attempt",
+            "Another ship is trying to pull you out of supercruise.",
+            "Interdiction attempt.",
+            [],
+            new Dictionary<string, string>()),
+        new(PlayerInterdiction, "Player interdiction",
+            "Another commander, not an NPC, interdicted you: they may be back.",
+            "Interdicted by commander {interdictor}.",
+            ["interdictor", "submitted"],
+            new Dictionary<string, string> { ["interdictor"] = "Jameson", ["submitted"] = "submitted" }),
+        new(FuelQuarter, "Fuel below a quarter",
+            "The main tank dropped below 25 percent with no route plotted (on a route, the low fuel warning knows the next scoopable star).",
+            "Fuel below 25 percent.",
+            [],
+            new Dictionary<string, string>()),
+        new(HullLow, "Hull damage",
+            "The hull dropped to half or less (with unsold organic data on board, the data at risk warning is said instead).",
+            "Hull at {hull}.",
+            ["hull"],
+            new Dictionary<string, string> { ["hull"] = "40 percent" }),
+        new(HighGravity, "High gravity",
+            "Approaching a body with 1.5 g or more surface gravity: land slowly, it's easy to crash.",
+            "High gravity. {body} is {gravity}.",
+            ["body", "gravity", "system"],
+            new Dictionary<string, string> { ["body"] = "body 2 a", ["gravity"] = "2.4 g", ["system"] = "Byeia Aod ZB-F c11-8" })
     ];
 
     public static VoiceTemplate Get(string key) => All.First(t => t.Key == key);

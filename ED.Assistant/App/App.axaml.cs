@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.IO;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using ED.Assistant.Application.History;
+using ED.Assistant.Application.Hotkeys;
 using ED.Assistant.Application.Overlay;
 using ED.Assistant.Application.Path;
 using ED.Assistant.Application.Plugins;
@@ -91,6 +93,16 @@ public class App : Avalonia.Application
                 DataContext = _mainViewModel = provider.GetRequiredService<MainWindowViewModel>()
             };
 
+			// Records game sessions as they end, whatever page is open
+			try
+			{
+				provider.GetRequiredService<ISessionHistory>();
+			}
+			catch (Exception ex)
+			{
+				Trace.WriteLine($"Starting the session history failed: {ex}");
+			}
+
 			// The overlay comes back if it was open when the app last closed
 			try
 			{
@@ -99,6 +111,16 @@ public class App : Avalonia.Application
 			catch (Exception ex)
 			{
 				Trace.WriteLine($"Restoring the overlay failed: {ex}");
+			}
+
+			// Global hotkeys set in Settings (nothing starts while none is set)
+			try
+			{
+				_ = provider.GetRequiredService<HotkeyService>().StartAsync();
+			}
+			catch (Exception ex)
+			{
+				Trace.WriteLine($"Starting the hotkeys failed: {ex}");
 			}
 
             // After the host migration, so plugins can add their tables to an up-to-date database

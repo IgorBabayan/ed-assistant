@@ -45,13 +45,13 @@ public static class ExobiologyFilter
 			if (filtering && collected.Length == 0 && notCollected.Length == 0)
 				continue;
 
-			cards.Add(new ExobiologyPlanetCardViewModel(planet, collected, notCollected));
+			cards.Add(new ExobiologyPlanetCardViewModel(planet, collected, notCollected, hidePartialPredictions));
 		}
 
 		var byName = StringComparer.CurrentCultureIgnoreCase;
 		return sort switch
 		{
-			SortValue => [.. cards.OrderByDescending(c => MaxValue(c.Planet)).ThenBy(c => c.Name, byName)],
+			SortValue => [.. cards.OrderByDescending(c => MaxValue(c.Planet, hidePartialPredictions)).ThenBy(c => c.Name, byName)],
 			SortSignals => [.. cards.OrderByDescending(c => c.SignalCount).ThenBy(c => c.Name, byName)],
 			SortCompletion => [.. cards.OrderByDescending(c => Completion(c.Planet)).ThenBy(c => c.Name, byName)],
 			_ => [.. cards.OrderBy(c => c.Name, byName)]
@@ -70,8 +70,25 @@ public static class ExobiologyFilter
 			.Order(StringComparer.CurrentCultureIgnoreCase)
 	];
 
-	private static decimal MaxValue(OrganicPlanetViewModel planet) =>
-		planet.Signals.Where(s => !s.IsExcluded).Select(s => s.Value).DefaultIfEmpty(0).Max();
+	/// <summary>
+	/// Species named on the body: sampled ones and predictions still possible. Hidden partial predictions
+	/// are left out, as they are of the value.
+	/// </summary>
+	public static int CountSpecies(OrganicPlanetViewModel planet, bool hidePartialPredictions)
+	{
+		var count = 0;
+		foreach (var s in planet.Signals)
+		{
+			if (s.IsCollected || (s is { IsPrediction: true, IsExcluded: false } && !(hidePartialPredictions && s.IsPartialPrediction)))
+				count++;
+		}
+
+		return count;
+	}
+
+	private static decimal MaxValue(OrganicPlanetViewModel planet, bool hidePartialPredictions) =>
+		planet.Signals.Where(s => !s.IsExcluded && !(hidePartialPredictions && s.IsPartialPrediction))
+			.Select(s => s.Value).DefaultIfEmpty(0).Max();
 
 	private static double Completion(OrganicPlanetViewModel planet) =>
 		planet.SignalCount <= 0 ? 0 : (double)planet.CompletedCount / planet.SignalCount;

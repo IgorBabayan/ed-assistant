@@ -1,0 +1,161 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Mining"
+             xmlns:mining="using:ED.Assistant.Presentation.Helpers.Mining"
+             mc:Ignorable="d" d:DesignWidth="1402" d:DesignHeight="780"
+             x:Class="ED.Assistant.Presentation.Views.Mining.MiningView"
+             x:DataType="vm:MiningViewModel">
+	<!-- Mining page: header, stat tiles, the last prospect and the tons refined this session -->
+	<Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
+
+		<!-- Header -->
+		<Grid Grid.Row="0" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+			<materialIcons:MaterialIcon Grid.Column="0" Kind="Pickaxe" Width="44" Height="44"
+			                            VerticalAlignment="Center"
+			                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+
+			<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+				<TextBlock Classes="ed-page-title" Text="Mining"/>
+				<TextBlock Classes="ed-page-subtitle" Text="Prospector results, refined tons and limpets since you logged in."/>
+			</StackPanel>
+		</Grid>
+
+		<!-- Stat tiles -->
+		<Grid Grid.Row="1" ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
+			<Border Grid.Column="0" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="Gold" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Refined"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding Display.Refined}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+
+			<Border Grid.Column="1" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="ProgressClock" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Rate"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding Display.Rate}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+
+			<Border Grid.Column="2" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="Radar" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Prospected"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding Display.Prospected}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+
+			<Border Grid.Column="3" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="CubeOutline" Width="36" Height="36"
+					                            Foreground="{StaticResource SecondaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Limpets in hold"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding Display.Limpets}"/>
+						<TextBlock Classes="ed-text s12 muted" Text="{Binding Display.Launched}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+		</Grid>
+
+		<Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="16">
+
+			<!-- Last prospect -->
+			<Border Grid.Column="0" Classes="ed-panel" Padding="16">
+				<Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="8">
+					<TextBlock Classes="ed-heading" Text="LAST PROSPECT"/>
+					<TextBlock Grid.Row="1" Classes="ed-text s21 bold"
+					           Foreground="{StaticResource PrimaryAccentBrush}"
+					           IsVisible="{Binding Display.LastProspectIsGood}"
+					           Text="{Binding Display.LastProspectHeadline}"/>
+					<TextBlock Grid.Row="1" Classes="ed-text s21 bold"
+					           IsVisible="{Binding !Display.LastProspectIsGood}"
+					           Text="{Binding Display.LastProspectHeadline}"/>
+					<TextBlock Grid.Row="2" Classes="ed-text s14 muted" Text="{Binding Display.LastProspectDetails}"/>
+
+					<ScrollViewer Grid.Row="3" Classes="ed-scroll"
+					              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+						<ItemsControl ItemsSource="{Binding Display.ProspectMaterials}">
+							<ItemsControl.ItemsPanel>
+								<ItemsPanelTemplate>
+									<StackPanel Spacing="8"/>
+								</ItemsPanelTemplate>
+							</ItemsControl.ItemsPanel>
+							<ItemsControl.ItemTemplate>
+								<DataTemplate x:DataType="mining:ProspectRow">
+									<Grid ColumnDefinitions="200,*,56" ColumnSpacing="12">
+										<StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+											<materialIcons:MaterialIcon Kind="Star" Width="14" Height="14"
+											                            Foreground="{StaticResource FavoriteBrush}"
+											                            ToolTip.Tip="A valuable material"
+											                            IsVisible="{Binding IsValuable}"/>
+											<TextBlock Classes="ed-text s15" Classes.bold="{Binding IsValuable}"
+											           TextTrimming="CharacterEllipsis" Text="{Binding Name}"/>
+										</StackPanel>
+										<ProgressBar Grid.Column="1" Classes="ed-meter" Value="{Binding Percent}"/>
+										<TextBlock Grid.Column="2" Classes="ed-text s14"
+										           HorizontalAlignment="Right" VerticalAlignment="Center"
+										           Text="{Binding PercentText}"/>
+									</Grid>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+					</ScrollViewer>
+
+					<TextBlock Grid.Row="3" Classes="ed-text s15 muted" TextWrapping="Wrap"
+					           HorizontalAlignment="Center" VerticalAlignment="Center"
+					           IsVisible="{Binding !Display.HasProspect}"
+					           Text="Launch a prospector limpet at an asteroid: its materials show here, and motherlodes or valuable finds are announced."/>
+				</Grid>
+			</Border>
+
+			<!-- Refined -->
+			<Border Grid.Column="1" Classes="ed-panel" Padding="16">
+				<Grid RowDefinitions="Auto,*" RowSpacing="12">
+					<TextBlock Classes="ed-heading" Text="REFINED THIS SESSION"/>
+
+					<ScrollViewer Grid.Row="1" Classes="ed-scroll"
+					              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+						<ItemsControl ItemsSource="{Binding Display.RefinedMaterials}">
+							<ItemsControl.ItemsPanel>
+								<ItemsPanelTemplate>
+									<StackPanel Spacing="8"/>
+								</ItemsPanelTemplate>
+							</ItemsControl.ItemsPanel>
+							<ItemsControl.ItemTemplate>
+								<DataTemplate x:DataType="mining:RefinedRow">
+									<Grid ColumnDefinitions="200,*,64" ColumnSpacing="12">
+										<TextBlock Classes="ed-text s15" VerticalAlignment="Center"
+										           TextTrimming="CharacterEllipsis" Text="{Binding Name}"/>
+										<ProgressBar Grid.Column="1" Classes="ed-meter" Value="{Binding Share}"/>
+										<TextBlock Grid.Column="2" Classes="ed-text s15 bold"
+										           HorizontalAlignment="Right" VerticalAlignment="Center"
+										           Text="{Binding TonsText}"/>
+									</Grid>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+					</ScrollViewer>
+
+					<TextBlock Grid.Row="1" Classes="ed-text s15 muted"
+					           HorizontalAlignment="Center" VerticalAlignment="Center"
+					           IsVisible="{Binding !Display.HasRefined}"
+					           Text="Nothing refined yet this session."/>
+				</Grid>
+			</Border>
+		</Grid>
+	</Grid>
+</UserControl>

@@ -1,0 +1,223 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:materialIcons="using:Material.Icons.Avalonia"
+             xmlns:vm="using:ED.Assistant.Plugins.Explorer.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="1402" d:DesignHeight="780"
+             x:Class="ED.Assistant.Plugins.Explorer.Views.DiscoveriesView"
+             x:DataType="vm:DiscoveriesViewModel">
+    <!-- Same layout as the Explorer page; the ed-* classes and brushes come from the host theme -->
+    <UserControl.Styles>
+        <Style Selector="Border.kind-pill">
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="CornerRadius" Value="13"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource BadgeBackgroundBrush}"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.kind-pill.codex">
+            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryAccentBrush}"/>
+        </Style>
+
+        <Style Selector="Button.page">
+            <Setter Property="Width" Value="40"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.page:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource NavHoverBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorderBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+        </Style>
+        <Style Selector="Button.page.current /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource NavSelectedBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryAccentBrush}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
+
+        <!-- Header -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+            <materialIcons:MaterialIcon Kind="CompassRose" Width="46" Height="46" VerticalAlignment="Center"
+                                        Foreground="{DynamicResource PrimaryAccentBrush}"/>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Classes="ed-page-title" Text="Discoveries"/>
+                <TextBlock Classes="ed-page-subtitle" Text="Where you were first: discovered and mapped bodies, footfalls and new codex entries."/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Summary tiles -->
+        <Grid Grid.Row="1" ColumnDefinitions="*,*,*,1.3*" ColumnSpacing="12">
+            <Border Grid.Column="0" Classes="ed-stat">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <materialIcons:MaterialIcon Kind="StarFourPointsOutline" Width="38" Height="38" Foreground="{DynamicResource PrimaryAccentBrush}"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Classes="ed-text s14 muted" Text="First discovered"/>
+                        <TextBlock Classes="ed-stat-value" Text="{Binding FirstDiscoveredCount, StringFormat='{}{0:N0}'}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Border Grid.Column="1" Classes="ed-stat">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <materialIcons:MaterialIcon Kind="MapSearchOutline" Width="38" Height="38" Foreground="{DynamicResource PrimaryAccentBrush}"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Classes="ed-text s14 muted" Text="First mapped"/>
+                        <TextBlock Classes="ed-stat-value" Text="{Binding FirstMappedCount, StringFormat='{}{0:N0}'}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Border Grid.Column="2" Classes="ed-stat">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <materialIcons:MaterialIcon Kind="ShoePrint" Width="38" Height="38" Foreground="{DynamicResource PrimaryAccentBrush}"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Classes="ed-text s14 muted" Text="First footfalls"/>
+                        <TextBlock Classes="ed-stat-value" Text="{Binding FirstFootfallCount, StringFormat='{}{0:N0}'}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Border Grid.Column="3" Classes="ed-stat">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <materialIcons:MaterialIcon Kind="BookOpenVariant" Width="38" Height="38" Foreground="{DynamicResource PrimaryAccentBrush}"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Classes="ed-text s14 muted" Text="Codex entries"/>
+                        <TextBlock Classes="ed-stat-value" Text="{Binding CodexCount, StringFormat='{}{0:N0}'}"/>
+                        <TextBlock Classes="ed-text s13 muted" Text="{Binding CodexValue}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Grid Grid.Row="2" ColumnDefinitions="250,*" ColumnSpacing="16">
+
+            <!-- Kind filter -->
+            <Border Grid.Column="0" Classes="ed-panel" Padding="10,12">
+                <ItemsControl ItemsSource="{Binding Kinds}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Spacing="4"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DiscoveryKindViewModel">
+                            <Button Classes="ed-filter"
+                                    Classes.active="{Binding IsSelected}"
+                                    Command="{Binding $parent[UserControl].((vm:DiscoveriesViewModel)DataContext).SelectKindCommand}"
+                                    CommandParameter="{Binding Kind}">
+                                <Grid ColumnDefinitions="24,*,Auto" ColumnSpacing="12">
+                                    <materialIcons:MaterialIcon Kind="{Binding Icon}" Width="20" Height="20"
+                                                                Foreground="{DynamicResource PrimaryAccentBrush}"/>
+                                    <TextBlock Grid.Column="1" Classes="ed-text s15" VerticalAlignment="Center" Text="{Binding Title}"/>
+                                    <TextBlock Grid.Column="2" Classes="ed-text s14 muted" VerticalAlignment="Center"
+                                               Text="{Binding Count, StringFormat='{}{0:N0}'}"/>
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+
+            <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="12">
+                <Border Grid.Row="0" Classes="ed-panel" Padding="14,10">
+                    <TextBox Classes="ed-search" PlaceholderText="Search names, systems, types, regions..." Text="{Binding SearchText}">
+                        <TextBox.InnerLeftContent>
+                            <materialIcons:MaterialIcon Kind="Magnify" Width="20" Height="20" Margin="10,0,4,0"
+                                                        Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        </TextBox.InnerLeftContent>
+                    </TextBox>
+                </Border>
+
+                <Border Grid.Row="1" Classes="ed-panel" Padding="12,8,12,12">
+                    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="6">
+                        <!-- Right margin: the ed-table scroll gap (16) + row border (1) + row margin (6) -->
+                        <Grid ColumnDefinitions="2*,1.6*,1.5*,140,160,110" ColumnSpacing="10" Margin="13,0,23,0" Height="32">
+                            <TextBlock Classes="ed-column-title" Text="NAME"/>
+                            <TextBlock Grid.Column="1" Classes="ed-column-title" Text="TYPE"/>
+                            <TextBlock Grid.Column="2" Classes="ed-column-title" Text="SYSTEM"/>
+                            <TextBlock Grid.Column="3" Classes="ed-column-title" Text="DATE"/>
+                            <TextBlock Grid.Column="4" Classes="ed-column-title" Text="FIRST"/>
+                            <TextBlock Grid.Column="5" Classes="ed-column-title" HorizontalAlignment="Right" Text="VOUCHER"/>
+                        </Grid>
+
+                        <ListBox Grid.Row="1" Classes="ed-table" ItemsSource="{Binding Items}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:DiscoveryItemViewModel">
+                                    <Grid ColumnDefinitions="2*,1.6*,1.5*,140,160,110" ColumnSpacing="10" Margin="12,0,6,0">
+                                        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                                            <materialIcons:MaterialIcon Kind="{Binding Icon}" Width="22" Height="22"
+                                                                        Foreground="{DynamicResource PrimaryAccentBrush}"/>
+                                            <TextBlock Classes="ed-text s15 bold" VerticalAlignment="Center"
+                                                       ToolTip.Tip="{Binding Name}" Text="{Binding Name}"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Classes="ed-text s14" VerticalAlignment="Center"
+                                                   ToolTip.Tip="{Binding Detail}" Text="{Binding Detail}"/>
+                                        <TextBlock Grid.Column="2" Classes="ed-text s14 muted" VerticalAlignment="Center"
+                                                   ToolTip.Tip="{Binding Where}" Text="{Binding Where}"/>
+                                        <TextBlock Grid.Column="3" Classes="ed-text s14" VerticalAlignment="Center" Text="{Binding Date}"/>
+                                        <Border Grid.Column="4" Classes="kind-pill" Classes.codex="{Binding IsCodex}">
+                                            <TextBlock Classes="ed-text s13" VerticalAlignment="Center" Text="{Binding KindText}"/>
+                                        </Border>
+                                        <TextBlock Grid.Column="5" Classes="ed-text s15 bold"
+                                                   HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                   Text="{Binding Value}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <TextBlock Grid.Row="1"
+                                   Classes="ed-text s15 muted"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   IsVisible="{Binding !HasItems}"
+                                   Text="No discoveries yet. Fly somewhere nobody has been."/>
+
+                        <Grid Grid.Row="2" ColumnDefinitions="Auto,*" Margin="4,6,4,0">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Classes="page" ToolTip.Tip="Previous page"
+                                        IsEnabled="{Binding HasPreviousPage}"
+                                        Command="{Binding PreviousPageCommand}">
+                                    <materialIcons:MaterialIcon Kind="ChevronLeft" Width="20" Height="20"/>
+                                </Button>
+                                <ItemsControl ItemsSource="{Binding Pages}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" Spacing="8"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ExplorerPageButton">
+                                            <Button Classes="page" Classes.current="{Binding IsCurrent}"
+                                                    Content="{Binding Number}"
+                                                    Command="{Binding $parent[UserControl].((vm:DiscoveriesViewModel)DataContext).GoToPageCommand}"
+                                                    CommandParameter="{Binding Number}"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button Classes="page" ToolTip.Tip="Next page"
+                                        IsEnabled="{Binding HasNextPage}"
+                                        Command="{Binding NextPageCommand}">
+                                    <materialIcons:MaterialIcon Kind="ChevronRight" Width="20" Height="20"/>
+                                </Button>
+                            </StackPanel>
+                            <TextBlock Grid.Column="1" Classes="ed-text s14 muted"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center"
+                                       Text="{Binding RangeText}"/>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

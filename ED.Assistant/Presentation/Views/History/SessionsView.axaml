@@ -1,0 +1,157 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:vm="using:ED.Assistant.Presentation.ViewModels.History"
+             xmlns:history="using:ED.Assistant.Presentation.Helpers.History"
+             mc:Ignorable="d" d:DesignWidth="1402" d:DesignHeight="780"
+             x:Class="ED.Assistant.Presentation.Views.History.SessionsView"
+             x:DataType="vm:SessionsViewModel">
+	<UserControl.Styles>
+		<!-- The session being played stands out -->
+		<Style Selector="TextBlock.ed-text.current">
+			<Setter Property="Foreground" Value="{StaticResource PrimaryAccentBrush}"/>
+		</Style>
+	</UserControl.Styles>
+
+	<!-- Sessions page: header, totals, every session (a virtualized table: years of play stay
+	     smooth) and the share of each activity in everything earned -->
+	<Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
+
+		<!-- Header -->
+		<Grid Grid.Row="0" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+			<materialIcons:MaterialIcon Grid.Column="0" Kind="History" Width="44" Height="44"
+			                            VerticalAlignment="Center"
+			                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+
+			<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+				<TextBlock Classes="ed-page-title" Text="Sessions"/>
+				<TextBlock Classes="ed-page-subtitle" Text="Every game session: time played, credits earned by activity and per hour."/>
+			</StackPanel>
+		</Grid>
+
+		<!-- Totals -->
+		<Grid Grid.Row="1" ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
+			<Border Grid.Column="0" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="ClockOutline" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Time played"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding Display.TimePlayed}"/>
+						<TextBlock Classes="ed-text s12 muted" Text="{Binding Display.Count, StringFormat='{}{0} sessions'}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+
+			<Border Grid.Column="1" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="Cash" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Earned"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding Display.Earned}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+
+			<Border Grid.Column="2" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="Speedometer" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Average"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding Display.AverageRate}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+
+			<Border Grid.Column="3" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="Star" Width="36" Height="36"
+					                            Foreground="{StaticResource FavoriteBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Best session"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding Display.BestRate}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+		</Grid>
+
+		<Grid Grid.Row="2" ColumnDefinitions="*,320" ColumnSpacing="16">
+
+			<!-- Sessions table -->
+			<Border Grid.Column="0" Classes="ed-panel" Padding="12,8,12,12">
+				<Grid RowDefinitions="Auto,*" RowSpacing="6">
+					<Grid ColumnDefinitions="150,90,*,90,90,90,90,90,90" ColumnSpacing="10" Margin="12,0,18,0">
+						<TextBlock Grid.Column="0" Classes="ed-column-title" Text="SESSION"/>
+						<TextBlock Grid.Column="1" Classes="ed-column-title" Text="TIME"/>
+						<TextBlock Grid.Column="2" Classes="ed-column-title" Text="PER HOUR"/>
+						<TextBlock Grid.Column="3" Classes="ed-column-title" Text="EARNED"/>
+						<TextBlock Grid.Column="4" Classes="ed-column-title" Text="EXPLORE"/>
+						<TextBlock Grid.Column="5" Classes="ed-column-title" Text="EXOBIO"/>
+						<TextBlock Grid.Column="6" Classes="ed-column-title" Text="MISSIONS"/>
+						<TextBlock Grid.Column="7" Classes="ed-column-title" Text="COMBAT"/>
+						<TextBlock Grid.Column="8" Classes="ed-column-title" Text="TRADE"/>
+					</Grid>
+
+					<ListBox Grid.Row="1" Classes="ed-table" ItemsSource="{Binding Display.Rows}">
+						<ListBox.ItemTemplate>
+							<DataTemplate x:DataType="history:SessionRow">
+								<Grid ColumnDefinitions="150,90,*,90,90,90,90,90,90" ColumnSpacing="10" Margin="12,0,6,0">
+									<StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
+										<TextBlock Classes="ed-text s15 bold" Classes.current="{Binding IsCurrent}" Text="{Binding When}"/>
+										<TextBlock Classes="ed-text s12 muted" Text="{Binding Travel}"/>
+									</StackPanel>
+									<TextBlock Grid.Column="1" Classes="ed-text s14" VerticalAlignment="Center" Text="{Binding Duration}"/>
+									<Grid Grid.Column="2" ColumnDefinitions="*,80" ColumnSpacing="8" VerticalAlignment="Center">
+										<ProgressBar Classes="ed-meter" Value="{Binding RateShare}"/>
+										<TextBlock Grid.Column="1" Classes="ed-text s14 bold" HorizontalAlignment="Right" Text="{Binding Rate}"/>
+									</Grid>
+									<TextBlock Grid.Column="3" Classes="ed-text s15 bold" VerticalAlignment="Center" Text="{Binding Earned}"/>
+									<TextBlock Grid.Column="4" Classes="ed-text s14 muted" VerticalAlignment="Center" Text="{Binding Exploration}"/>
+									<TextBlock Grid.Column="5" Classes="ed-text s14 muted" VerticalAlignment="Center" Text="{Binding Organic}"/>
+									<TextBlock Grid.Column="6" Classes="ed-text s14 muted" VerticalAlignment="Center" Text="{Binding Missions}"/>
+									<TextBlock Grid.Column="7" Classes="ed-text s14 muted" VerticalAlignment="Center" Text="{Binding Combat}"/>
+									<TextBlock Grid.Column="8" Classes="ed-text s14 muted" VerticalAlignment="Center" Text="{Binding Trade}"/>
+								</Grid>
+							</DataTemplate>
+						</ListBox.ItemTemplate>
+					</ListBox>
+
+					<TextBlock Grid.Row="1" Classes="ed-text s15 muted" TextWrapping="Wrap"
+					           HorizontalAlignment="Center" VerticalAlignment="Center"
+					           IsVisible="{Binding !Display.HasSessions}"
+					           Text="No sessions yet. They're recorded as the game logs in and out."/>
+				</Grid>
+			</Border>
+
+			<!-- By activity -->
+			<Border Grid.Column="1" Classes="ed-panel" Padding="16">
+				<Grid RowDefinitions="Auto,*" RowSpacing="12">
+					<TextBlock Classes="ed-heading" Text="BY ACTIVITY"/>
+					<ItemsControl Grid.Row="1" ItemsSource="{Binding Display.Activities}">
+						<ItemsControl.ItemsPanel>
+							<ItemsPanelTemplate>
+								<StackPanel Spacing="12"/>
+							</ItemsPanelTemplate>
+						</ItemsControl.ItemsPanel>
+						<ItemsControl.ItemTemplate>
+							<DataTemplate x:DataType="history:ActivityRow">
+								<StackPanel Spacing="4">
+									<Grid ColumnDefinitions="*,Auto,56" ColumnSpacing="8">
+										<TextBlock Classes="ed-text s15" Text="{Binding Name}"/>
+										<TextBlock Grid.Column="1" Classes="ed-text s15 bold" Text="{Binding Total}"/>
+										<TextBlock Grid.Column="2" Classes="ed-text s14 muted" HorizontalAlignment="Right" Text="{Binding ShareText}"/>
+									</Grid>
+									<ProgressBar Classes="ed-meter" Value="{Binding Share}"/>
+								</StackPanel>
+							</DataTemplate>
+						</ItemsControl.ItemTemplate>
+					</ItemsControl>
+				</Grid>
+			</Border>
+		</Grid>
+	</Grid>
+</UserControl>

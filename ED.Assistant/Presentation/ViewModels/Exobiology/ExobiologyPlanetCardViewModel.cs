@@ -1,3 +1,4 @@
+using ED.Assistant.Presentation.Helpers.Exobiology;
 using ED.Assistant.Presentation.ViewModels.System;
 
 namespace ED.Assistant.Presentation.ViewModels.Exobiology;
@@ -9,12 +10,17 @@ namespace ED.Assistant.Presentation.ViewModels.Exobiology;
 public sealed partial class ExobiologyPlanetCardViewModel : ObservableObject
 {
 	public ExobiologyPlanetCardViewModel(OrganicPlanetViewModel planet,
-		IReadOnlyList<OrganicSignalViewModel> collected, IReadOnlyList<OrganicSignalViewModel> notCollected)
+		IReadOnlyList<OrganicSignalViewModel> collected, IReadOnlyList<OrganicSignalViewModel> notCollected,
+		bool hidePartialPredictions = false)
 	{
 		Planet = planet;
 		Collected = collected;
 		NotCollected = notCollected;
+		HidePartialPredictions = hidePartialPredictions;
 	}
+
+	/// <summary>Partial predictions are hidden: they count neither in the species nor in the value.</summary>
+	public bool HidePartialPredictions { get; }
 
 	public OrganicPlanetViewModel Planet { get; }
 
@@ -43,11 +49,18 @@ public sealed partial class ExobiologyPlanetCardViewModel : ObservableObject
 	public int SignalCount => Planet.SignalCount;
 
 	/// <summary>Species named on the body: sampled ones and predictions still possible.</summary>
-	public int SpeciesCount => Planet.Signals.Count(s => s.IsCollected || s is { IsPrediction: true, IsExcluded: false });
+	public int SpeciesCount => ExobiologyFilter.CountSpecies(Planet, HidePartialPredictions);
 
 	public string SamplesText => $"{Planet.CompletedCount} / {Planet.SignalCount}";
 
-	public string ValueText => Planet.IsComplete ? $"Value: {Planet.ValueText}" : $"Range: {Planet.ValueText}";
+	public string ValueText
+	{
+		get
+		{
+			var value = Planet.ValueTextFor(HidePartialPredictions);
+			return Planet.IsComplete ? $"Value: {value}" : $"Range: {value}";
+		}
+	}
 
 	public int CollectedCount => Collected.Count;
 
