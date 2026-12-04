@@ -106,6 +106,39 @@ public sealed class SpanshFormatTests
     }
 
     [Fact]
+    public void Results_EarthLikeRoute_KeepsBodyNames()
+    {
+        // The shape Spansh's "earth" plotter answers with: no landmarks, landmark_value null
+        const string json = """
+            {"job":"955EAB02-EFB7-11F1-86F3-E6C52B81B4CB","state":"completed","status":"ok","result":[
+              {"name":"Sol","id64":10477373803,"jumps":1,"x":0,"y":0,"z":0,"bodies":[]},
+              {"name":"137 G. Carinae","id64":1,"jumps":3,"x":217.72,"y":-40.5,"z":52.56,"bodies":[
+                {"id":1080864032142910644,"id64":1080864032142910644,"name":"137 G. Carinae C 6","type":"Planet","subtype":"Earth-like world",
+                 "distance_to_arrival":33208.75,"estimated_mapping_value":1299863,"estimated_scan_value":299968,"is_terraformable":false,"landmark_value":null}]}]}
+            """;
+
+        Assert.True(SpanshFormat.TryParseLink("https://www.spansh.co.uk/earth/results/955EAB02-EFB7-11F1-86F3-E6C52B81B4CB?from=10477373803&radius=500", out var job, out var hint));
+        Assert.Equal(("955EAB02-EFB7-11F1-86F3-E6C52B81B4CB", ExpeditionKind.RoadToRiches), (job, hint));
+        Assert.True(SpanshFormat.TryParseResults(json, hint, out var kind, out var stops, out _));
+
+        Assert.Equal(ExpeditionKind.RoadToRiches, kind);
+        var body = Assert.Single(stops[1].Bodies);
+        Assert.Equal(("137 G. Carinae C 6", "Earth-like world", 1_299_863L), (body.Name, body.Subtype, body.Value));
+    }
+
+    [Fact]
+    public void EarthLikeCsv_KeepsBodyNames()
+    {
+        const string csv = "\"System Name\",\"Body Name\",\"Body Subtype\",\"Is Terraformable\",\"Distance To Arrival\",\"Estimated Scan Value\",\"Estimated Mapping Value\",\"Jumps\"\n" +
+                           "\"137 G. Carinae\",\"137 G. Carinae C 6\",\"Earth-like world\",\"No\",\"33209\",\"299968\",\"1299863\",\"3\"\n";
+
+        Assert.True(SpanshFormat.TryParseCsv(csv, out _, out var stops, out _));
+
+        var body = Assert.Single(Assert.Single(stops).Bodies);
+        Assert.Equal(("137 G. Carinae C 6", "Earth-like world"), (body.Name, body.Subtype));
+    }
+
+    [Fact]
     public void Results_Exomastery_SpeciesMostValuableFirst()
     {
         const string json = """

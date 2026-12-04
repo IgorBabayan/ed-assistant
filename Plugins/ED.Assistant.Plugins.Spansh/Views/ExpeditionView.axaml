@@ -40,6 +40,20 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
         </Style>
+        <Style Selector="Button.expedition-sort">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.expedition-sort:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Button.expedition-sort:pointerover TextBlock, Button.expedition-sort.active TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryAccentBrush}"/>
+        </Style>
         <Style Selector="TextBlock.expedition-message">
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
         </Style>
@@ -135,12 +149,19 @@
         <!-- Stops -->
         <Border Grid.Row="3" Classes="ed-panel" Padding="16,12">
             <Grid RowDefinitions="Auto,*" RowSpacing="8">
-                <Grid Grid.Row="0" ColumnDefinitions="40,*,90,120,44" ColumnSpacing="12" Margin="12,0"
+                <Grid Grid.Row="0" ColumnDefinitions="40,*,*,90,120,44" ColumnSpacing="12" Margin="12,0"
                       IsVisible="{Binding HasRoute}">
                     <TextBlock Grid.Column="0" Classes="ed-column-title" Text="#"/>
                     <TextBlock Grid.Column="1" Classes="ed-column-title" Text="SYSTEM"/>
-                    <TextBlock Grid.Column="2" Classes="ed-column-title" Text="JUMPS"/>
-                    <TextBlock Grid.Column="3" Classes="ed-column-title" Text="VALUE"/>
+                    <TextBlock Grid.Column="2" Classes="ed-column-title" Text="BODY"/>
+                    <TextBlock Grid.Column="3" Classes="ed-column-title" Text="JUMPS"/>
+                    <!-- Click to sort by value; the route itself is still flown in route order -->
+                    <Button Grid.Column="4" Classes="expedition-sort"
+                            Classes.active="{Binding IsSortedByValue}"
+                            ToolTip.Tip="{Binding ValueHeaderTip}"
+                            Command="{Binding SortByValueCommand}">
+                        <TextBlock Classes="ed-column-title" Text="{Binding ValueHeader}"/>
+                    </Button>
                 </Grid>
 
                 <Panel Grid.Row="1">
@@ -162,22 +183,37 @@
                                     <Border Classes="expedition-stop"
                                             Classes.visited="{Binding IsVisited}"
                                             Classes.next="{Binding IsNext}">
-                                        <Grid ColumnDefinitions="40,*,90,120,44" ColumnSpacing="12">
+                                        <Grid ColumnDefinitions="40,*,*,90,120,44" ColumnSpacing="12">
                                             <TextBlock Grid.Column="0" Classes="ed-text s14 muted" VerticalAlignment="Center"
                                                        Text="{Binding Number}"/>
-                                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                                                <views:CopyableText Classes="ed-text s15 bold" Text="{Binding System}"
-                                                                            TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock Classes="ed-text s13 muted" IsVisible="{Binding HasBodies}"
-                                                           TextTrimming="CharacterEllipsis"
-                                                           ToolTip.Tip="{Binding Bodies}"
-                                                           Text="{Binding Bodies}"/>
-                                            </StackPanel>
-                                            <TextBlock Grid.Column="2" Classes="ed-text s14" VerticalAlignment="Center"
-                                                       Text="{Binding Jumps}"/>
+                                            <views:CopyableText Grid.Column="1" Classes="ed-text s15 bold" VerticalAlignment="Center"
+                                                                Text="{Binding System}"
+                                                                TextTrimming="CharacterEllipsis"/>
+                                            <!-- Every body Spansh lists for the stop: full name, then its type or species -->
+                                            <ItemsControl Grid.Column="2" VerticalAlignment="Center"
+                                                          ItemsSource="{Binding Bodies}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <StackPanel Spacing="4"/>
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="expeditions:ExpeditionBodyRow">
+                                                        <StackPanel Spacing="0">
+                                                            <TextBlock Classes="ed-text s14" TextTrimming="CharacterEllipsis"
+                                                                       ToolTip.Tip="{Binding Name}"
+                                                                       Text="{Binding Name}"/>
+                                                            <TextBlock Classes="ed-text s13 muted" TextTrimming="CharacterEllipsis"
+                                                                       Text="{Binding Detail}"/>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
                                             <TextBlock Grid.Column="3" Classes="ed-text s14" VerticalAlignment="Center"
+                                                       Text="{Binding Jumps}"/>
+                                            <TextBlock Grid.Column="4" Classes="ed-text s14" VerticalAlignment="Center"
                                                        Text="{Binding Value}"/>
-                                            <Button Grid.Column="4" Classes="expedition-tick"
+                                            <Button Grid.Column="5" Classes="expedition-tick"
                                                     Classes.visited="{Binding IsVisited}"
                                                     ToolTip.Tip="{Binding ToggleTip}"
                                                     Command="{Binding $parent[UserControl].((expeditions:ExpeditionViewModel)DataContext).ToggleVisitedCommand}"

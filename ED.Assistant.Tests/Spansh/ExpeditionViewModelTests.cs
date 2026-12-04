@@ -78,12 +78,13 @@ public sealed class ExpeditionViewModelTests
     }
 
     [Fact]
-    public void Display_BodiesWithoutTheirSystemName()
+    public void BodyColumn_FullNames_WithTypeOrSpecies()
     {
-        Assert.Equal("3 · Earth-like world, 4 · Water world", ExpeditionDisplay.Bodies(Stops[0]));
-        Assert.Equal("A 2 · Stratum Tectonicas", ExpeditionDisplay.Bodies(Stops[1]));
-        Assert.Equal(string.Empty, ExpeditionDisplay.Bodies(Stops[2]));
-        Assert.Equal("Solitude 1", ExpeditionDisplay.ShortName("Sol", "Solitude 1"));
+        Assert.Equal(
+            new[] { new ExpeditionBodyRow("Sol 3", "Earth-like world"), new ExpeditionBodyRow("Sol 4", "Water world") },
+            new ExpeditionStopRow(0, Stops[0]).Bodies);
+        Assert.Equal(new ExpeditionBodyRow("Alpha Centauri A 2", "Stratum Tectonicas"), Assert.Single(new ExpeditionStopRow(1, Stops[1]).Bodies));
+        Assert.Empty(new ExpeditionStopRow(2, Stops[2]).Bodies);
     }
 
     [Fact]
@@ -121,7 +122,8 @@ public sealed class ExpeditionViewModelTests
         Assert.Equal(new[] { true, false, false }, vm.Stops.Select(r => r.IsVisited));
         Assert.Equal(new[] { false, true, false }, vm.Stops.Select(r => r.IsNext));
         Assert.Equal(("1", "0 jumps", "2 M", "Mark as not visited"), (vm.Stops[0].Number, vm.Stops[0].Jumps, vm.Stops[0].Value, vm.Stops[0].ToggleTip));
-        Assert.False(vm.Stops[2].HasBodies);
+        Assert.Equal(new[] { "Sol 3", "Sol 4" }, vm.Stops[0].Bodies.Select(b => b.Name));
+        Assert.Empty(vm.Stops[2].Bodies);
     }
 
     [Fact]
@@ -144,6 +146,50 @@ public sealed class ExpeditionViewModelTests
         vm.Show(null);
         Assert.Empty(vm.Stops);
         Assert.False(vm.HasRoute);
+    }
+
+    [Fact]
+    public void SortByValue_CyclesHighestLowestRoute_NextStaysOnTheRoute()
+    {
+        // Values: Sol 2 M, Alpha Centauri 19.01 M, Sirius none
+        _service.Current = Route("Sol");
+        using var vm = Create();
+        var routeRows = vm.Stops;
+        Assert.Equal(("VALUE", StopOrder.Route, false), (vm.ValueHeader, vm.Order, vm.IsSortedByValue));
+
+        vm.SortByValueCommand.Execute(null);
+        Assert.Equal(new[] { "Alpha Centauri", "Sol", "Sirius" }, vm.Stops.Select(r => r.System));
+        Assert.Equal(("VALUE ↓", "Sort by value, lowest first", true), (vm.ValueHeader, vm.ValueHeaderTip, vm.IsSortedByValue));
+        // Route numbers and the next stop don't move with the sort
+        Assert.Equal(new[] { "2", "1", "3" }, vm.Stops.Select(r => r.Number));
+        Assert.True(vm.Stops[0].IsNext);
+
+        vm.SortByValueCommand.Execute(null);
+        Assert.Equal(new[] { "Sirius", "Sol", "Alpha Centauri" }, vm.Stops.Select(r => r.System));
+        Assert.Equal("VALUE ↑", vm.ValueHeader);
+
+        vm.SortByValueCommand.Execute(null);
+        Assert.Same(routeRows, vm.Stops);
+        Assert.Equal(("VALUE", "Sort by value, highest first"), (vm.ValueHeader, vm.ValueHeaderTip));
+    }
+
+    [Fact]
+    public void Sorted_TicksKeepTheOrder_ANewRouteIsSortedToo()
+    {
+        _service.Current = Route();
+        using var vm = Create();
+        vm.SortByValueCommand.Execute(null);
+        var sorted = vm.Stops;
+
+        _service.Set(Route("Sol"));
+        Assert.Same(sorted, vm.Stops);
+        Assert.Equal(new[] { false, true, false }, vm.Stops.Select(r => r.IsVisited));
+        Assert.Equal("Alpha Centauri", Assert.Single(vm.Stops, r => r.IsNext).System);
+
+        // Equal values keep their route order
+        vm.Show(new Expedition("Other", ExpeditionKind.Route, "x", DateTime.UtcNow,
+            [new ExpeditionStop("A", 0, []), new ExpeditionStop("B", 1, []), new ExpeditionStop("C", 1, [new ExpeditionBody("C 1", "Water world", 5)])]));
+        Assert.Equal(new[] { "C", "A", "B" }, vm.Stops.Select(r => r.System));
     }
 
     [Fact]
