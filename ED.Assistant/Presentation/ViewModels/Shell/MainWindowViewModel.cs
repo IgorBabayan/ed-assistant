@@ -20,6 +20,7 @@ using ED.Assistant.Application.Updates;
 using ED.Assistant.Presentation.Helpers.Dashboard;
 using ED.Assistant.Presentation.ViewModels.Evaluator;
 using ED.Assistant.Presentation.ViewModels.Import;
+using ED.Assistant.Plugins;
 using ED.Assistant.Presentation.ViewModels.Plugin;
 
 namespace ED.Assistant.Presentation.ViewModels.Shell;
@@ -37,6 +38,7 @@ public partial class MainWindowViewModel : LoadableViewModel
 	private readonly IEvaluatorImportService _evaluatorImportService;
 	private readonly IPluginRegistry _pluginRegistry;
 	private readonly IUpdateService _updateService;
+	private readonly IPluginAutoUpdater? _pluginUpdater;
 	private readonly SettingsViewModel _settingsViewModel;
 
 	private static class DefaultState
@@ -90,7 +92,8 @@ public partial class MainWindowViewModel : LoadableViewModel
 		ISettingsStorage settingsStorage, IPathFinder pathFinder,
 		IJournalWatchService journalWatchService, IDesktopService desktopService, IFolderPickerService folderPickerService,
 		IEvaluatorImportService evaluatorImportService, InAppNotificationService notificationService, IPluginRegistry pluginRegistry,
-		IUpdateService updateService, JournalSessionViewModel session, IOverlayService? overlay = null) 
+		IUpdateService updateService, JournalSessionViewModel session, IOverlayService? overlay = null,
+		IPluginAutoUpdater? pluginUpdater = null) 
 			: base(journalLoader, stateStore, memoryCache)
 	{
 		_overlay = overlay;
@@ -102,6 +105,7 @@ public partial class MainWindowViewModel : LoadableViewModel
 		Notifications = notificationService;
 		_pluginRegistry = pluginRegistry;
 		_updateService = updateService;
+		_pluginUpdater = pluginUpdater;
 
 		_journalWatchService = journalWatchService;
 		_desktopService = desktopService;
@@ -366,6 +370,9 @@ public partial class MainWindowViewModel : LoadableViewModel
 			
 			if (settings.AutoUpdate)
 				_ = _updateService.CheckAndInstallAsync(cancellationToken);
+
+			if (settings.AutoUpdatePlugins)
+				_ = UpdatePluginsAsync(cancellationToken);
 			
             try
             {
@@ -384,6 +391,32 @@ public partial class MainWindowViewModel : LoadableViewModel
 			// Fire-and-forget from the constructor: never let it throw, but don't hide the reason
 			Status = $"Initialization failed: {ex.Message}";
 			Debug.WriteLine($"MainWindow initialization failed: {ex}");
+		}
+	}
+
+	/// <summary>
+	/// Background plugin updates, a little after startup; they take effect on the next start.
+	/// Stays on the UI context: installing updates the plugin catalog the Settings window shows.
+	/// </summary>
+	private async Task UpdatePluginsAsync(CancellationToken cancellationToken)
+	{
+		if (_pluginUpdater is null)
+			return;
+
+		try
+		{
+			await Task.Delay(PluginAutoUpdater.StartupDelay, cancellationToken);
+			var updated = await _pluginUpdater.UpdateAsync(cancellationToken);
+			if (updated.Count > 0)
+				Notifications.Show("Plugins updated", PluginAutoUpdater.Describe(updated),
+					global::Material.Icons.MaterialIconKind.Update); // global::, else ViewModels.Material wins
+		}
+		catch (OperationCanceledException)
+		{
+		}
+		catch (Exception ex)
+		{
+			Trace.WriteLine($"Plugin auto-update failed: {ex}");
 		}
 	}
 

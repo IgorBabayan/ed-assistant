@@ -26,6 +26,13 @@ public class AppSettings
 	[JsonPropertyName(nameof(AutoUpdate))]
 	public bool AutoUpdate { get; set; }
 
+	/// <summary>
+	/// Installed plugins update themselves in the background after startup and take effect on the next start.
+	/// On by default (also for settings saved before it existed).
+	/// </summary>
+	[JsonPropertyName(nameof(AutoUpdatePlugins))]
+	public bool AutoUpdatePlugins { get; set; } = true;
+
 	[JsonPropertyName(nameof(Voice))]
 	public VoiceSettings Voice { get; set; } = new();
 

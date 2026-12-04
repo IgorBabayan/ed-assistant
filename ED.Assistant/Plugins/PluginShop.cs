@@ -88,7 +88,9 @@ public sealed class PluginShopCatalog
 }
 
 /// <param name="SignatureVerified">False only for a catalog given through the override variable without a key.</param>
-public sealed record PluginShopCatalogResult(IReadOnlyList<PluginShopEntry> Plugins, bool SignatureVerified);
+/// <param name="AppVersion">Version of the app released with these plugins, when the catalog says.</param>
+public sealed record PluginShopCatalogResult(IReadOnlyList<PluginShopEntry> Plugins, bool SignatureVerified,
+	string? AppVersion = null);
 
 /// <summary>Settings → Plugins → Available: the plugins published with the latest release.</summary>
 public interface IPluginShop
@@ -174,7 +176,7 @@ internal sealed class PluginShop : IPluginShop
 		}
 
 		var catalog = PluginShopCatalog.Parse(bytes);
-		return new PluginShopCatalogResult(catalog.Plugins, verified);
+		return new PluginShopCatalogResult(catalog.Plugins, verified, catalog.AppVersion);
 	}
 
 	public async Task<string> DownloadAsync(PluginShopEntry entry, IProgress<double>? progress,
