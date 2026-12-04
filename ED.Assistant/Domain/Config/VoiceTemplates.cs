@@ -24,6 +24,7 @@ public static partial class VoiceTemplates
     public const string SecondSample = "SampleSecond";
     public const string SampleComplete = "SampleComplete";
     public const string ClearToSample = "ClearToSample";
+    public const string FuelLow = "FuelLow";
     public const string UndiscoveredSystem = "UndiscoveredSystem";
     public const string FirstFootfall = "FirstFootfall";
 
@@ -65,6 +66,17 @@ public static partial class VoiceTemplates
                 ["distance"] = "500 metres",
                 ["samples"] = "1",
                 ["remaining"] = "2"
+            }),
+        new(FuelLow, "Low fuel on route",
+            "At your recent fuel use, the tank runs dry before the next scoopable star on the plotted route.",
+            "Low fuel. Enough for {fuel} jumps, next scoopable star {scoopable}.",
+            ["fuel", "scoopable", "destination", "jumps"],
+            new Dictionary<string, string>
+            {
+                ["fuel"] = "2",
+                ["scoopable"] = "in 4 jumps",
+                ["destination"] = "Colonia",
+                ["jumps"] = "23"
             }),
         new(UndiscoveredSystem, "Undiscovered system",
             "Arrived in a system nobody has discovered before.",

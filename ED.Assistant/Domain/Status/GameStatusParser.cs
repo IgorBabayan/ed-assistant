@@ -5,8 +5,8 @@ namespace ED.Assistant.Domain.Status;
 
 /// <summary>
 /// Reads <see cref="GameStatus"/> straight from the UTF-8 bytes of Status.json with a forward-only
-/// reader: no DOM, no reflection, one string allocation at most (the body name). Nested objects
-/// (Fuel, Pips, Destination...) are skipped.
+/// reader: no DOM, no reflection, one string allocation at most (the body name). Of the nested
+/// objects only Fuel.FuelMain is read; the others (Pips, Destination...) are skipped.
 /// </summary>
 public static class GameStatusParser
 {
@@ -17,6 +17,8 @@ public static class GameStatusParser
 	private static ReadOnlySpan<byte> Longitude => "Longitude"u8;
 	private static ReadOnlySpan<byte> PlanetRadius => "PlanetRadius"u8;
 	private static ReadOnlySpan<byte> BodyName => "BodyName"u8;
+	private static ReadOnlySpan<byte> Fuel => "Fuel"u8;
+	private static ReadOnlySpan<byte> FuelMain => "FuelMain"u8;
 
 	/// <summary>False for an empty file (the game truncates it before writing) or broken JSON.</summary>
 	public static bool TryParse(ReadOnlySpan<byte> json, out GameStatus status)
@@ -32,7 +34,7 @@ public static class GameStatusParser
 
 		DateTimeOffset timestamp = default;
 		uint flags = 0, flags2 = 0;
-		double? latitude = null, longitude = null, radius = null;
+		double? latitude = null, longitude = null, radius = null, fuel = null;
 		string? body = null;
 
 		try
@@ -62,6 +64,8 @@ public static class GameStatusParser
 					body = ReadString(ref reader);
 				else if (reader.ValueTextEquals(Timestamp))
 					timestamp = ReadTimestamp(ref reader);
+				else if (reader.ValueTextEquals(Fuel))
+					fuel = ReadFuelMain(ref reader);
 				else
 				{
 					reader.Read();
@@ -76,7 +80,7 @@ public static class GameStatusParser
 		}
 
 		status = new GameStatus(timestamp, flags, flags2, latitude, longitude, radius,
-			string.IsNullOrWhiteSpace(body) ? null : body);
+			string.IsNullOrWhiteSpace(body) ? null : body, fuel);
 		return true;
 	}
 
@@ -88,6 +92,30 @@ public static class GameStatusParser
 			return true;
 		reader.Skip();
 		return false;
+	}
+
+	/// <summary>"Fuel":{ "FuelMain":15.1, "FuelReservoir":0.38 }: the main tank only.</summary>
+	private static double? ReadFuelMain(ref Utf8JsonReader reader)
+	{
+		reader.Read();
+		if (reader.TokenType != JsonTokenType.StartObject)
+		{
+			reader.Skip();
+			return null;
+		}
+
+		double? main = null;
+		while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+		{
+			if (reader.ValueTextEquals(FuelMain))
+				main = ReadDouble(ref reader);
+			else
+			{
+				reader.Read();
+				reader.Skip();
+			}
+		}
+		return main;
 	}
 
 	private static uint ReadUInt(ref Utf8JsonReader reader)

@@ -48,6 +48,26 @@ public sealed class GameStatusParserTests
         Assert.False(status.IsOnFoot);
         Assert.Null(status.BodyName);
         Assert.Equal(16777240u, status.Flags);
+        // Fuel is nested; only the main tank is kept
+        Assert.Equal(32.0, status.FuelMain);
+    }
+
+    [Fact]
+    public void OnFoot_HasNoFuel()
+    {
+        Assert.True(Parse(OnFoot, out var status));
+        Assert.Null(status.FuelMain);
+    }
+
+    [Theory]
+    [InlineData("""{ "Fuel":12.5, "Flags":1 }""")]
+    [InlineData("""{ "Fuel":{ "FuelReservoir":0.5 }, "Flags":1 }""")]
+    [InlineData("""{ "Fuel":{ "FuelMain":"full", "Extra":{ "a":[1,2] } }, "Flags":1 }""")]
+    public void OddFuel_IsUnknown_AndTheRestStillRead(string json)
+    {
+        Assert.True(Parse(json, out var status));
+        Assert.Null(status.FuelMain);
+        Assert.Equal(1u, status.Flags);
     }
 
     [Fact]

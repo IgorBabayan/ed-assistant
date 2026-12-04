@@ -1,5 +1,6 @@
 using System.Globalization;
 using ED.Assistant.Application.Exobiology;
+using ED.Assistant.Application.Route;
 using ED.Assistant.Domain.DTO;
 using ED.Assistant.Domain.Enums;
 using ED.Assistant.Extensions;
@@ -29,6 +30,7 @@ public partial class DashboardViewModel : LoadableViewModel
 	private static readonly ushort MaxFederation = GetMaxRank<FederationRankEnum>();
 
 	private readonly ISampleDistanceTracker? _sampleTracker;
+	private readonly IRouteTracker? _routeTracker;
 
 	// Last RankEvent turned into rows; the event object is replaced only when a new Rank line arrives
 	private RankEvent? _lastRanks;
@@ -50,6 +52,10 @@ public partial class DashboardViewModel : LoadableViewModel
 	[ObservableProperty]
 	public partial SampleDistanceDisplay SampleDistance { get; private set; } = SampleDistanceDisplay.Hidden;
 
+	/// <summary>The plotted route: next systems, jumps left and whether the fuel lasts; hidden when none.</summary>
+	[ObservableProperty]
+	public partial RouteDisplay Route { get; private set; } = RouteDisplay.Hidden;
+
 	public BulkObservableCollection<DashboardSignalViewModel> Signals { get; } = [];
 
 	public BulkObservableCollection<RecentEventViewModel> RecentEvents { get; } = [];
@@ -61,7 +67,8 @@ public partial class DashboardViewModel : LoadableViewModel
 	public int SignalCount => Signals.Count;
 
 	public DashboardViewModel(IJournalLoaderService journalLoader, IJournalStateStore stateStore,
-		IMemoryCache memoryCache, JournalSessionViewModel session, ISampleDistanceTracker? sampleTracker = null)
+		IMemoryCache memoryCache, JournalSessionViewModel session, ISampleDistanceTracker? sampleTracker = null,
+		IRouteTracker? routeTracker = null)
 		: base(journalLoader, stateStore, memoryCache)
 	{
 		Session = session;
@@ -73,6 +80,20 @@ public partial class DashboardViewModel : LoadableViewModel
 			SampleDistance = SampleDistanceDisplay.From(_sampleTracker.Current);
 			_sampleTracker.ProgressChanged += OnSampleProgressChanged;
 		}
+
+		_routeTracker = routeTracker;
+		if (_routeTracker is not null)
+		{
+			Route = RouteDisplay.From(_routeTracker.Current);
+			_routeTracker.ProgressChanged += OnRouteProgressChanged;
+		}
+	}
+
+	// Published only on a jump, a new route or a change in the jumps the fuel lasts
+	private void OnRouteProgressChanged(object? sender, RouteProgress? progress)
+	{
+		var display = RouteDisplay.From(progress);
+		RunOnUIThread(() => Route = display);
 	}
 
 	// The tracker publishes only whole-metre or clear-state changes: cheap enough to show at once,
@@ -87,6 +108,8 @@ public partial class DashboardViewModel : LoadableViewModel
 	{
 		if (_sampleTracker is not null)
 			_sampleTracker.ProgressChanged -= OnSampleProgressChanged;
+		if (_routeTracker is not null)
+			_routeTracker.ProgressChanged -= OnRouteProgressChanged;
 		_relativeTimeTimer.Dispose();
 		base.OnDispose();
 	}

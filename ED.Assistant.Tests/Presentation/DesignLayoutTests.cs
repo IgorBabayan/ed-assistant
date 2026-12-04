@@ -518,7 +518,32 @@ public sealed partial class DesignLayoutTests
         Assert.Equal(new[] { "CURRENT SYSTEM", "CMDR PROFILE", "SIGNALS", "RECENT EVENTS", "QUICK ACTIONS" }, headings);
 
         var root = Assert.Single(view.Elements(Avalonia + "Grid"));
-        Assert.Equal("Auto,253,*,90", (string?)root.Attribute("RowDefinitions"));
+        // Warning, sample distance and route rows size to content and collapse when hidden
+        Assert.Equal("Auto,Auto,Auto,253,*,90", (string?)root.Attribute("RowDefinitions"));
+    }
+
+    [Fact]
+    public void Dashboard_LiveCardsOnlyWhileTheyHaveSomethingToShow()
+    {
+        var view = Load("Presentation/Views/Dashboard/DashboardView.axaml");
+        var root = Assert.Single(view.Elements(Avalonia + "Grid"));
+
+        Border(root, "ed-card sample-distance", "1", "{Binding SampleDistance.IsVisible}");
+        var route = Border(root, "ed-card route", "2", "{Binding Route.IsVisible}");
+        Assert.Equal("{Binding Route.IsFuelLow}", (string?)route.Attribute("Classes.fuel-low"));
+
+        var stops = Assert.Single(route.Descendants(Avalonia + "ItemsControl"));
+        Assert.Equal("{Binding Route.Upcoming}", (string?)stops.Attribute("ItemsSource"));
+        Assert.Equal("helpers:RouteStopDisplay",
+            (string?)Assert.Single(stops.Descendants(Avalonia + "DataTemplate")).Attribute(Xaml + "DataType"));
+
+        static XElement Border(XElement root, string classes, string row, string visible)
+        {
+            var border = Assert.Single(root.Elements(Avalonia + "Border"), e => (string?)e.Attribute("Classes") == classes);
+            Assert.Equal(row, (string?)border.Attribute("Grid.Row"));
+            Assert.Equal(visible, (string?)border.Attribute("IsVisible"));
+            return border;
+        }
     }
 
     [Fact]

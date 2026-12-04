@@ -26,7 +26,7 @@ public sealed class VoiceTemplatesTests
     [Fact]
     public void EveryTemplate_UsesOnlyItsPlaceholders_AndHasExamples()
     {
-        Assert.Equal(6, VoiceTemplates.All.Count);
+        Assert.Equal(7, VoiceTemplates.All.Count);
         Assert.Equal(VoiceTemplates.All.Count, VoiceTemplates.All.Select(t => t.Key).Distinct().Count());
 
         foreach (var template in VoiceTemplates.All)
@@ -69,6 +69,12 @@ public sealed class VoiceTemplatesTests
         Assert.Equal(VoiceTemplates.Get(VoiceTemplates.SecondSample).Default,
             VoiceTemplates.SpokenTextOf(settings, VoiceTemplates.SecondSample));
     }
+
+    [Fact]
+    public void FuelLow_SaysTheJumpsLeft()
+        => Assert.Equal("Low fuel. Enough for 2 jumps, next scoopable star in 4 jumps.",
+            VoiceTemplates.Render(VoiceTemplates.Get(VoiceTemplates.FuelLow).Default,
+                VoiceTemplates.Get(VoiceTemplates.FuelLow).Example));
 
     [Fact]
     public void ClearToSample_NamesTheSpecies()

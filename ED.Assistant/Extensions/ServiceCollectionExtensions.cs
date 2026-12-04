@@ -8,6 +8,7 @@ using ED.Assistant.Application.Linux;
 using ED.Assistant.Application.Navigation;
 using ED.Assistant.Application.Notifications;
 using ED.Assistant.Application.Path;
+using ED.Assistant.Application.Route;
 using ED.Assistant.Application.Settings;
 using ED.Assistant.Application.Speech;
 using ED.Assistant.Application.Status;
@@ -98,6 +99,12 @@ internal static class ServiceCollectionExtensions
 					sp.GetRequiredService<IGenusCatalog>(),
 					sp.GetRequiredService<VoiceAnnouncer>()))
 				.AddSingleton<ISampleDistanceTracker>(sp => sp.GetRequiredService<SampleDistanceTracker>())
+				.AddSingleton<INavRouteWatchService, NavRouteWatchService>()
+				.AddSingleton(sp => new RouteTracker(
+					sp.GetRequiredService<INavRouteWatchService>(),
+					sp.GetRequiredService<IStatusWatchService>(),
+					sp.GetRequiredService<VoiceAnnouncer>()))
+				.AddSingleton<IRouteTracker>(sp => sp.GetRequiredService<RouteTracker>())
 				.AddSingleton<IUpdateService, UpdateService>()
 				.AddSingleton<ISystemStructureBuilder, SystemStructureBuilder>()
 				.AddSingleton<IPluginInstaller, PluginInstaller>()

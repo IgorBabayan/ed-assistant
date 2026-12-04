@@ -8,6 +8,7 @@ namespace ED.Assistant.Domain.Status;
 /// <param name="Longitude">Degrees; only while near a planet surface.</param>
 /// <param name="PlanetRadius">Metres; only while near a planet surface.</param>
 /// <param name="BodyName">The body the position is on, when the game says it.</param>
+/// <param name="FuelMain">Tonnes in the main tank; only while in a ship.</param>
 public readonly record struct GameStatus(
 	DateTimeOffset Timestamp,
 	uint Flags,
@@ -15,7 +16,8 @@ public readonly record struct GameStatus(
 	double? Latitude,
 	double? Longitude,
 	double? PlanetRadius,
-	string? BodyName)
+	string? BodyName,
+	double? FuelMain = null)
 {
 	/// <summary>Flags bit 21: latitude and longitude are present.</summary>
 	public const uint HasLatLongFlag = 1u << 21;

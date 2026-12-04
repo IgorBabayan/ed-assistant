@@ -5,6 +5,7 @@ using System.Threading.Channels;
 using ED.Assistant.Application.Evaluation;
 using ED.Assistant.Application.Exobiology;
 using ED.Assistant.Application.Notifications;
+using ED.Assistant.Application.Route;
 using ED.Assistant.Application.Status;
 using ED.Assistant.Domain.Types;
 
@@ -19,6 +20,8 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 	private readonly BioSignalAlerter _alertService;
 	private readonly IStatusWatchService _statusWatch;
 	private readonly ISampleDistanceTracker _sampleTracker;
+	private readonly INavRouteWatchService _routeWatch;
+	private readonly IRouteTracker _routeTracker;
 	
 	private FileSystemWatcher? _watcher;
 	private CancellationTokenSource? _cancellation;
@@ -28,7 +31,8 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 
 	public JournalWatchService(IJournalStateStore stateStore, IJournalStateApplier journalStateApplier,
 		IEvaluatorSyncService evaluatorSync, BioSignalAlerter bioAlerter, BioSignalAlerter alertService,
-		IStatusWatchService statusWatch, ISampleDistanceTracker sampleTracker)
+		IStatusWatchService statusWatch, ISampleDistanceTracker sampleTracker,
+		INavRouteWatchService routeWatch, IRouteTracker routeTracker)
 	{
 		_stateStore = stateStore;
 		_journalStateApplier = journalStateApplier;
@@ -36,6 +40,8 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 		_alertService = alertService;
 		_statusWatch = statusWatch;
 		_sampleTracker = sampleTracker;
+		_routeWatch = routeWatch;
+		_routeTracker = routeTracker;
 	}
 
 	public async Task StartAsync(string logFolder, CancellationToken cancellationToken = default)
@@ -91,6 +97,18 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 		{
 			Debug.WriteLine($"Status watcher failed to start: {ex}");
 		}
+
+		// NavRoute.json too: the plotted route for the route tracker, placed by the loaded journals
+		var loaded = _stateStore.CurrentState;
+		_routeTracker.OnJournal(loaded.CurrentSystemAddress, loaded.FSDJump);
+		try
+		{
+			await _routeWatch.StartAsync(logFolder, cancellationToken);
+		}
+		catch (Exception ex) when (ex is not OperationCanceledException)
+		{
+			Debug.WriteLine($"Route watcher failed to start: {ex}");
+		}
 	}
 
 	private void Stop()
@@ -104,6 +122,7 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 	{
 		Stop();
 		await _statusWatch.StopAsync().ConfigureAwait(false);
+		await _routeWatch.StopAsync().ConfigureAwait(false);
 		try
 		{
 			await _worker.ConfigureAwait(false);
@@ -171,6 +190,8 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 		
 		var systemName = state.FSDJump?.StarSystem ?? state.Location?.StarSystem;
 		await TrackSamplesAsync(state.PendingAnnouncements, cancellationToken);
+		// Cheap when nothing moved: the tracker ignores a jump it has already seen
+		_routeTracker.OnJournal(state.CurrentSystemAddress, state.FSDJump);
 		_alertService.Publish(state.PendingAlerts, systemName);
 		state.PendingAlerts.Clear();
 		_alertService.PublishAnnouncements(state.PendingAnnouncements, systemName);

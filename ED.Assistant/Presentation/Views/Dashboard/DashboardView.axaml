@@ -4,6 +4,7 @@
 			 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Dashboard"
 			 xmlns:controls="using:ED.Assistant.Presentation.Controls"
+             xmlns:helpers="using:ED.Assistant.Presentation.Helpers.Dashboard"
 			 mc:Ignorable="d" d:DesignWidth="1402" d:DesignHeight="763"
 			 x:Class="ED.Assistant.Presentation.Views.Dashboard.DashboardView"
 			 x:DataType="vm:DashboardViewModel">
@@ -14,7 +15,7 @@
 		signals 721 x 297, recent events 660 x 297, quick actions 1402 x 90. Rows and columns
 		stretch with the window.
 	-->
-	<Grid RowDefinitions="Auto,Auto,253,*,90">
+	<Grid RowDefinitions="Auto,Auto,Auto,253,*,90">
 
 		<!-- Journal folder warning: only while the folder is missing -->
 		<Border Grid.Row="0"
@@ -88,8 +89,48 @@
 			</Grid>
 		</Border>
 
+		<!-- Plotted route: only while NavRoute.json has one (fuel from Status.json, fuel use from jumps) -->
+		<Border Grid.Row="2"
+		        Classes="ed-card route"
+		        Classes.fuel-low="{Binding Route.IsFuelLow}"
+		        Margin="0,0,0,18"
+		        IsVisible="{Binding Route.IsVisible}">
+			<Grid ColumnDefinitions="340,*" ColumnSpacing="24" Margin="27,14,15,14">
+				<StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="3">
+					<TextBlock Classes="ed-text s21 bold" Text="{Binding Route.Title}" TextTrimming="CharacterEllipsis"/>
+					<TextBlock Classes="ed-text s15 muted" Text="{Binding Route.Summary}"/>
+					<TextBlock Classes="ed-text s15 route-fuel"
+					           Classes.low="{Binding Route.IsFuelLow}"
+					           Text="{Binding Route.Fuel}"
+					           TextWrapping="Wrap"/>
+				</StackPanel>
+
+				<ItemsControl Grid.Column="1" VerticalAlignment="Center" ItemsSource="{Binding Route.Upcoming}">
+					<ItemsControl.ItemsPanel>
+						<ItemsPanelTemplate>
+							<UniformGrid Rows="1" Columns="3"/>
+						</ItemsPanelTemplate>
+					</ItemsControl.ItemsPanel>
+					<ItemsControl.ItemTemplate>
+						<DataTemplate x:DataType="helpers:RouteStopDisplay">
+							<Border Classes="route-stop"
+							        Classes.scoop="{Binding IsScoopable}"
+							        Classes.hazard="{Binding IsHazard}"
+							        Margin="0,0,12,0"
+							        Padding="14,8">
+								<StackPanel Spacing="2">
+									<TextBlock Classes="ed-text s15 bold" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+									<TextBlock Classes="ed-text s13 route-kind" Text="{Binding Label}"/>
+								</StackPanel>
+							</Border>
+						</DataTemplate>
+					</ItemsControl.ItemTemplate>
+				</ItemsControl>
+			</Grid>
+		</Border>
+
 		<!-- Current system | CMDR profile -->
-		<Grid Grid.Row="2" ColumnDefinitions="726*,659*" ColumnSpacing="17">
+		<Grid Grid.Row="3" ColumnDefinitions="726*,659*" ColumnSpacing="17">
 
 			<Border Grid.Column="0" Classes="ed-card">
 				<Grid>
@@ -264,7 +305,7 @@
 		</Grid>
 
 		<!-- Signals | Recent events -->
-		<Grid Grid.Row="3" ColumnDefinitions="721*,660*" ColumnSpacing="21" Margin="0,16,0,15">
+		<Grid Grid.Row="4" ColumnDefinitions="721*,660*" ColumnSpacing="21" Margin="0,16,0,15">
 
 			<Border Grid.Column="0" Classes="ed-card">
 				<Grid>
@@ -457,7 +498,7 @@
 		</Grid>
 
 		<!-- Quick actions -->
-		<Border Grid.Row="4" Classes="ed-card actions">
+		<Border Grid.Row="5" Classes="ed-card actions">
 			<Grid ColumnDefinitions="Auto,*">
 				<Image Classes="ed-icon"
 				       Source="/Assets/UI/Icons/card-actions.png"

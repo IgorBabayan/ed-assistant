@@ -309,6 +309,32 @@
 		<Setter Property="Foreground" Value="{StaticResource WarningBorderBrush}"/>
 	</Style>
 
+	<!-- Dashboard route card: warning border and text while the fuel won't reach a scoopable star -->
+	<Style Selector="Border.ed-card.route.fuel-low">
+		<Setter Property="BorderBrush" Value="{StaticResource WarningBorderBrush}"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.route-fuel">
+		<Setter Property="Foreground" Value="{StaticResource PrimaryAccentBrush}"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.route-fuel.low">
+		<Setter Property="Foreground" Value="{StaticResource WarningBorderBrush}"/>
+	</Style>
+	<Style Selector="Border.route-stop">
+		<Setter Property="Background" Value="{StaticResource CardBackgroundAltBrush}"/>
+		<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
+	</Style>
+	<Style Selector="Border.route-stop.scoop">
+		<Setter Property="BorderBrush" Value="{StaticResource PrimaryAccentBrush}"/>
+	</Style>
+	<Style Selector="Border.route-stop.hazard">
+		<Setter Property="BorderBrush" Value="{StaticResource WarningBorderBrush}"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.route-kind">
+		<Setter Property="Opacity" Value="0.7"/>
+	</Style>
+
 	<!-- Favourite star -->
 	<Style Selector="ToggleButton.ed-star">
 		<Setter Property="Width" Value="36"/>

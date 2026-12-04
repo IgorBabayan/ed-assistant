@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using ED.Assistant.Application.Catalog;
 using ED.Assistant.Application.Exobiology;
+using ED.Assistant.Application.Route;
 using ED.Assistant.Domain.Config;
 using ED.Assistant.Domain.Types;
 using ED.Assistant.Plugins;
@@ -96,6 +97,23 @@ public sealed class VoiceAnnouncer(ISpeechService speech, Func<VoiceSettings?> s
             ["distance"] = SpokenDistance(progress.ColonyRange),
             ["samples"] = progress.Samples.ToString(CultureInfo.InvariantCulture),
             ["remaining"] = (3 - progress.Samples).ToString(CultureInfo.InvariantCulture)
+        }, SpeechPriority.High);
+    }
+
+    /// <summary>The fuel of <paramref name="progress"/> doesn't reach the next scoopable star.</summary>
+    public void FuelLow(RouteProgress progress)
+    {
+        Say(VoiceTemplates.FuelLow, new Dictionary<string, string>
+        {
+            ["fuel"] = (progress.FuelJumps ?? 0).ToString(CultureInfo.InvariantCulture),
+            ["scoopable"] = progress.JumpsToScoopable switch
+            {
+                null => "not on the route",
+                1 => "in 1 jump",
+                { } jumps => $"in {jumps.ToString(CultureInfo.InvariantCulture)} jumps"
+            },
+            ["destination"] = progress.Destination.StarSystem,
+            ["jumps"] = progress.JumpsLeft.ToString(CultureInfo.InvariantCulture)
         }, SpeechPriority.High);
     }
 

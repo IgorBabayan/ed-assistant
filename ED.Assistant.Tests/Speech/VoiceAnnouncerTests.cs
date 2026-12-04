@@ -1,5 +1,7 @@
 using ED.Assistant.Application.Catalog;
 using ED.Assistant.Application.Exobiology;
+using ED.Assistant.Application.Route;
+using ED.Assistant.Domain.Route;
 using ED.Assistant.Application.Notifications;
 using ED.Assistant.Application.Speech;
 using ED.Assistant.Domain.Config;
@@ -54,6 +56,21 @@ public sealed class VoiceAnnouncerTests
         var said = Assert.Single(_speech.Said);
         Assert.Equal(text, said.Text);
         Assert.Equal(samples == 3 ? SpeechPriority.High : SpeechPriority.Normal, said.Priority);
+    }
+
+    [Theory]
+    [InlineData(4, "Low fuel. Enough for 2 jumps, next scoopable star in 4 jumps.")]
+    [InlineData(1, "Low fuel. Enough for 0 jumps, next scoopable star in 1 jump.")]
+    [InlineData(null, "Low fuel. Enough for 2 jumps, next scoopable star not on the route.")]
+    public void FuelLow_SaysHowFarTheNextScoopableStarIs(int? toScoopable, string expected)
+    {
+        var colonia = new NavRouteEntry("Colonia", 3238296097059, "K", -9530.5, -910.28, 19808.13);
+        var fuel = toScoopable == 1 ? 0 : 2;
+        Create().FuelLow(new RouteProgress(colonia, 23, 812, [colonia], toScoopable, fuel));
+
+        var said = Assert.Single(_speech.Said);
+        Assert.Equal(expected, said.Text);
+        Assert.Equal(SpeechPriority.High, said.Priority);
     }
 
     [Fact]
