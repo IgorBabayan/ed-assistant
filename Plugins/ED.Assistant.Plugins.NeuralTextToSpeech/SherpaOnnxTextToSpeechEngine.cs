@@ -11,6 +11,8 @@ namespace ED.Assistant.Plugins.NeuralTextToSpeech;
 /// <item>Speech starts after the first sentence is generated, while the rest is still being generated.</item>
 /// <item>Repeated announcements replay from <see cref="AudioCache"/> without any inference.</item>
 /// <item>Inference uses at most two threads (<see cref="SpeechTuning.Threads"/>), so the game keeps its CPU.</item>
+/// <item>The text is first rewritten into words of the model's lexicon (<see cref="SpokenText"/>): sherpa-onnx
+/// skips unknown words silently, which muted procedural system and body names and numbers.</item>
 /// </list>
 /// </summary>
 internal sealed class SherpaOnnxTextToSpeechEngine : ITextToSpeechEngine, IDisposable
@@ -22,6 +24,8 @@ internal sealed class SherpaOnnxTextToSpeechEngine : ITextToSpeechEngine, IDispo
     private readonly Lazy<IAudioPlayer> _player;
     private readonly AudioCache _cache;
     private readonly bool _platformSupported;
+    private readonly Lock _lexiconLock = new();
+    private (IReadOnlyList<string> Paths, Lexicon Words)? _lexicon;
     private int _disposed;
 
     public SherpaOnnxTextToSpeechEngine(VoiceCatalog catalog)
@@ -81,6 +85,25 @@ internal sealed class SherpaOnnxTextToSpeechEngine : ITextToSpeechEngine, IDispo
             _player.Value.Dispose();
 
         _cache.Clear();
+        lock (_lexiconLock)
+            _lexicon = null;
+    }
+
+    /// <summary>
+    /// The words of <paramref name="model"/>'s lexicon: read once when the model is first used (on the
+    /// synthesis thread), kept while the voice uses the same lexicon files.
+    /// </summary>
+    internal Lexicon LexiconOf(VoiceModel model)
+    {
+        lock (_lexiconLock)
+        {
+            if (_lexicon is { } loaded && loaded.Paths.SequenceEqual(model.Lexicons, StringComparer.Ordinal))
+                return loaded.Words;
+
+            var words = Lexicon.Load(model.Lexicons);
+            _lexicon = (model.Lexicons, words);
+            return words;
+        }
     }
 
     /// <summary>The model and speaker for <paramref name="voiceId"/>, falling back to the default voice.</summary>
@@ -137,7 +160,8 @@ internal sealed class SherpaOnnxTextToSpeechEngine : ITextToSpeechEngine, IDispo
         {
             try
             {
-                var audio = synthesizer.Synthesize(model, speaker, speed, text, chunk =>
+                var spoken = SpokenText.Normalize(text, LexiconOf(model));
+                var audio = synthesizer.Synthesize(model, speaker, speed, spoken, chunk =>
                 {
                     if (cancellationToken.IsCancellationRequested)
                         return false;

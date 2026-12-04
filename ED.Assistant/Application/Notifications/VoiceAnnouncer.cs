@@ -108,7 +108,8 @@ public sealed class VoiceAnnouncer(ISpeechService speech, Func<VoiceSettings?> s
                     Say(VoiceTemplates.HighGravity, new Dictionary<string, string>
                     {
                         ["body"] = SpokenBodyName(gravity.BodyName, systemName),
-                        ["gravity"] = $"{gravity.Gravity.ToString("0.0", CultureInfo.InvariantCulture)} g"
+                        ["gravity"] = $"{gravity.Gravity.ToString("0.0", CultureInfo.InvariantCulture)} g",
+                        ["system"] = systemName ?? string.Empty
                     }, SpeechPriority.High);
                     break;
 
@@ -285,6 +286,7 @@ public sealed class VoiceAnnouncer(ISpeechService speech, Func<VoiceSettings?> s
                 ["distance"] = SpokenDistance(genus?.Distance),
                 ["value"] = SpokenCredits(value),
                 ["body"] = SpokenBodyName(alert.BodyName, systemName),
+                ["system"] = systemName ?? string.Empty,
                 ["samples"] = samples.ToString(CultureInfo.InvariantCulture),
                 ["remaining"] = (3 - samples).ToString(CultureInfo.InvariantCulture)
             },

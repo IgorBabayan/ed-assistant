@@ -195,6 +195,24 @@ public sealed class VoiceAnnouncerTests
         Assert.Equal(new[] { "Stratum one of three, next in 500 metres" }, _speech.Said.Select(s => s.Text));
     }
 
+    [Theory]
+    [InlineData(VoiceTemplates.FirstSample)]
+    [InlineData(VoiceTemplates.SecondSample)]
+    [InlineData(VoiceTemplates.SampleComplete)]
+    public async Task SampleTemplates_CanSayTheSystem(string key)
+    {
+        _settings = new VoiceSettings
+        {
+            Templates = new Dictionary<string, string> { [key] = "{species} on {body} in {system}." }
+        };
+        var samples = key == VoiceTemplates.FirstSample ? 1 : key == VoiceTemplates.SecondSample ? 2 : 3;
+
+        await Create().AnnounceAsync(Sample(samples), System);
+
+        Assert.Equal($"Stratum Tectonicas on body 2 a in {System}.", Assert.Single(_speech.Said).Text);
+        Assert.Contains("system", VoiceTemplates.Get(key).Placeholders);
+    }
+
     [Fact]
     public async Task MutedAnnouncements_AreNotSpoken_AndOthersAre()
     {

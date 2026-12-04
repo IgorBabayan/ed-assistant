@@ -679,7 +679,7 @@ public sealed partial class DesignLayoutTests
             .Where(e => ((string?)e.Attribute("Text"))?.Contains("SystemName}", StringComparison.Ordinal) == true)
             .ToArray();
 
-        Assert.Equal(4, shown.Length); // header, current system card, CMDR profile location, overlay
+        Assert.Equal(5, shown.Length); // header, current system card, CMDR profile location, overlay, Powerplay system
         Assert.All(shown, e => Assert.Equal(Controls + "CopyableTextBlock", e.Name));
     }
 

@@ -206,6 +206,85 @@ public sealed class ExobiologyPageTests
         Assert.Equal(3, vm.Planets.Single(c => c.Name == "Byeia 3").NotCollected.Count);
     }
 
+    // Body 5: one full prediction and one partial one, with the range worked out with and without the partial
+    private static OrganicPlanetViewModel PlanetWithPartialValue()
+    {
+        var five = new OrganicPlanetViewModel
+        {
+            BodyId = 5, Name = "Byeia 5", PlanetKind = BodyKinds.Icy, SignalCount = 2,
+            ValueText = "1.69 M - 108.45 M", ValueTextWithoutPartial = "1.69 M - 8.45 M"
+        };
+        five.Signals.Add(new OrganicSignalViewModel
+        {
+            SpeciesId = "cerbrus", Name = "Bacterium Cerbrus", BiologyType = "Bacterium", GenusId = "bacterium",
+            IsPrediction = true, Type = OrganicSignalViewModel.PredictedType, Value = 1_689_800
+        });
+        five.Signals.Add(new OrganicSignalViewModel
+        {
+            SpeciesId = "tectonicas", Name = "Stratum Tectonicas", BiologyType = "Stratum", GenusId = "stratum",
+            IsPrediction = true, Type = OrganicSignalViewModel.PartialPredictionType, Value = 19_010_000
+        });
+        return five;
+    }
+
+    [Fact]
+    public void Card_HiddenPartialPredictions_LeaveTheValueAndTheSpeciesCount()
+    {
+        var shown = Assert.Single(ExobiologyFilter.Apply([PlanetWithPartialValue()], null, null, null, null, hideExcluded: false));
+        var hidden = Assert.Single(ExobiologyFilter.Apply([PlanetWithPartialValue()], null, null, null, null,
+            hideExcluded: false, hidePartialPredictions: true));
+
+        Assert.Equal("Range: 1.69 M - 108.45 M", shown.ValueText);
+        Assert.Equal(2, shown.SpeciesCount);
+        Assert.Equal("Range: 1.69 M - 8.45 M", hidden.ValueText);
+        Assert.Equal(1, hidden.SpeciesCount);
+    }
+
+    [Fact]
+    public void Planet_WithoutPartialPredictions_HasOneValue()
+    {
+        var planet = Planets()[0];
+
+        Assert.Null(planet.ValueTextWithoutPartial);
+        Assert.Equal("1 M - 95 M", planet.ValueTextFor(hidePartialPredictions: true));
+        Assert.Equal("1 M - 95 M", planet.ValueTextFor(hidePartialPredictions: false));
+    }
+
+    [Fact]
+    public void SortByValue_IgnoresHiddenPartialPredictions()
+    {
+        // Byeia 5's best species is a partial prediction (19 M); Byeia 3's best is 1.69 M
+        IReadOnlyList<OrganicPlanetViewModel> planets = [Planets()[1], PlanetWithPartialValue()];
+
+        var shown = ExobiologyFilter.Apply(planets, null, null, null, ExobiologyFilter.SortValue, hideExcluded: false);
+        Assert.Equal(new[] { "Byeia 5", "Byeia 3" }, shown.Select(c => c.Name));
+
+        // Without it Byeia 5 is worth 1.69 M too: the name decides
+        var hidden = ExobiologyFilter.Apply([PlanetWithPartialValue(), Planets()[1]], null, null, null, ExobiologyFilter.SortValue,
+            hideExcluded: false, hidePartialPredictions: true);
+        Assert.Equal(new[] { "Byeia 3", "Byeia 5" }, hidden.Select(c => c.Name));
+    }
+
+    [Fact]
+    public void Page_TogglingPartialPredictions_UpdatesTheSpeciesAndTheValues()
+    {
+        using var vm = CreateViewModel();
+        vm.Apply([.. PlanetsWithPartialPredictions(), PlanetWithPartialValue()]);
+
+        // 2 sampled + Cerbrus + Campestris + Frigus + Byeia 5's two
+        Assert.Equal(7, vm.SpeciesCount);
+        Assert.Equal("Range: 1.69 M - 108.45 M", vm.Planets.Single(c => c.Name == "Byeia 5").ValueText);
+
+        vm.ApplySettings(new AppSettings { HidePartialPredictions = true });
+        Assert.Equal(4, vm.SpeciesCount);
+        Assert.Equal("Range: 1.69 M - 8.45 M", vm.Planets.Single(c => c.Name == "Byeia 5").ValueText);
+        Assert.Equal(1, vm.Planets.Single(c => c.Name == "Byeia 5").SpeciesCount);
+
+        vm.ApplySettings(new AppSettings());
+        Assert.Equal(7, vm.SpeciesCount);
+        Assert.Equal("Range: 1.69 M - 108.45 M", vm.Planets.Single(c => c.Name == "Byeia 5").ValueText);
+    }
+
     [Fact]
     public void Page_UnchangedSettings_DoNotRebuildTheCards()
     {

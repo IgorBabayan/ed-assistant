@@ -169,7 +169,7 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 
 		PlanetCount = planets.Count;
 		SignalCount = planets.Sum(p => p.SignalCount);
-		SpeciesCount = planets.Sum(p => p.Signals.Count(s => s.IsCollected || s is { IsPrediction: true, IsExcluded: false }));
+		UpdateSpeciesCount();
 		CompletedCount = planets.Sum(p => p.CompletedCount);
 		// Same value, other planets: the dependent texts must refresh too
 		OnPropertyChanged(nameof(SamplesText));
@@ -206,8 +206,20 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 
 	partial void OnHidePartialPredictionsChanged(bool value)
 	{
+		// Hidden partial predictions are no species and no value either
+		UpdateSpeciesCount();
+
 		if (!_applyingSettings)
 			ApplyFilters();
+	}
+
+	private void UpdateSpeciesCount()
+	{
+		var count = 0;
+		foreach (var planet in _previousPlanets)
+			count += ExobiologyFilter.CountSpecies(planet, HidePartialPredictions);
+
+		SpeciesCount = count;
 	}
 
 	private void ApplyFilters()

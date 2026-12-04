@@ -22,6 +22,16 @@ public sealed class OrganicPlanetViewModel
 	/// <summary>"19.01 M" once complete, otherwise the estimated range "1 M - 5 M".</summary>
 	public string ValueText { get; init; } = "—";
 
+	/// <summary>
+	/// <see cref="ValueText"/> without the partial predictions (Settings → hide partial predictions);
+	/// null when they don't change it.
+	/// </summary>
+	public string? ValueTextWithoutPartial { get; init; }
+
+	/// <summary>The value shown, with or without the partial predictions.</summary>
+	public string ValueTextFor(bool hidePartialPredictions) =>
+		hidePartialPredictions ? ValueTextWithoutPartial ?? ValueText : ValueText;
+
 	public bool IsComplete { get; init; }
 
 	public ObservableCollection<OrganicSignalViewModel> Signals { get; } = [];

@@ -260,6 +260,33 @@ public sealed class NeuralTextToSpeechEngineTests : IDisposable
     }
 
     [Fact]
+    public async Task Speak_WordsMissingFromTheLexicon_AreRewritten_NotDropped()
+    {
+        // sherpa-onnx skips unknown words silently: "Byeia Aod FF-R d4-50" used to be said as nothing
+        AddVoice("kokoro", lexicon: ["system", "body", "is", "ay", "oh", "dee", "ef", "are", "bee", "why", "e", "eye"]);
+        using var engine = CreateEngine();
+
+        await engine.SpeakAsync("System Byeia Aod FF-R d4-50. Body is 2.4", SpeechOptions.Default).WaitAsync(Timeout);
+
+        Assert.Equal("System bee why e eye ay ay oh dee ef ef are dee four fifty. Body is two point four",
+            Assert.Single(_synthesizer.Requests).Text);
+    }
+
+    [Fact]
+    public async Task Speak_LexiconIsReadOncePerVoice()
+    {
+        AddVoice("kokoro", lexicon: ["body"]);
+        using var engine = CreateEngine();
+        await engine.SpeakAsync("Body", SpeechOptions.Default).WaitAsync(Timeout);
+        var first = engine.LexiconOf(engine.Resolve(null).Model);
+
+        await engine.SpeakAsync("Body body", SpeechOptions.Default).WaitAsync(Timeout);
+
+        Assert.Same(first, engine.LexiconOf(engine.Resolve(null).Model));
+        Assert.Equal(1, first.Count);
+    }
+
+    [Fact]
     public void Engine_HasAStableId()
     {
         using var engine = CreateEngine();
@@ -283,12 +310,12 @@ public sealed class NeuralTextToSpeechEngineTests : IDisposable
             new AudioCache(),
             platformSupported);
 
-    private void AddVoice(string name, int speakers = 1)
+    private void AddVoice(string name, int speakers = 1, string[]? lexicon = null)
     {
         var dir = Directory.CreateDirectory(Path.Combine(_root, name)).FullName;
         File.WriteAllText(Path.Combine(dir, "model.onnx"), "");
         File.WriteAllText(Path.Combine(dir, "tokens.txt"), "");
-        File.WriteAllText(Path.Combine(dir, "lexicon.txt"), "");
+        File.WriteAllLines(Path.Combine(dir, "lexicon.txt"), (lexicon ?? []).Select(word => word + " x"));
         if (speakers > 1)
             File.WriteAllLines(Path.Combine(dir, "speakers.txt"), Enumerable.Range(0, speakers).Select(i => "s" + i));
     }

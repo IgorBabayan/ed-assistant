@@ -73,6 +73,19 @@ public sealed class VoiceAnnouncerSafetyTests
     }
 
     [Fact]
+    public async Task HighGravity_CanSayTheSystem()
+    {
+        _settings = new VoiceSettings
+        {
+            Templates = new Dictionary<string, string> { [VoiceTemplates.HighGravity] = "{body} in {system}: {gravity}." }
+        };
+
+        await Create().AnnounceAsync(new HighGravityAlert(1, 6, System + " 6 a", 2.396), System);
+
+        Assert.Equal($"body 6 a in {System}: 2.4 g.", Assert.Single(_speech.Said).Text);
+    }
+
+    [Fact]
     public async Task PlayerInterdiction_SaysWho()
     {
         await Create().AnnounceAsync(new PlayerInterdictionAlert(1, "Jameson", false), System);

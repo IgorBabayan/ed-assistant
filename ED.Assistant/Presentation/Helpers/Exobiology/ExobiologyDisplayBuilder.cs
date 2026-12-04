@@ -191,6 +191,7 @@ internal static class ExobiologyDisplayBuilder
             var isComplete = signalCount > 0 && collectedSignals >= signalCount;
 
             string valueText;
+            string? valueTextWithoutPartial = null;
 
             if (isComplete)
             {
@@ -205,8 +206,11 @@ internal static class ExobiologyDisplayBuilder
             }
             else
             {
-                var (minValue, maxValue) = EstimateValue(planet.Signals);
-                valueText = $"{FormatValue(minValue)} - {FormatValue(maxValue)}";
+                valueText = RangeText(EstimateValue(planet.Signals));
+
+                // Settings → "Hide partial predictions": the range without them, ready for the toggle
+                if (planet.Signals.Any(s => s.IsPartialPrediction))
+                    valueTextWithoutPartial = RangeText(EstimateValue(planet.Signals.Where(s => !s.IsPartialPrediction)));
             }
             
             if (planet.Signals.Any(s => s.CollectedCount > 0))
@@ -227,6 +231,7 @@ internal static class ExobiologyDisplayBuilder
                 SignalCount = signalCount,
                 CompletedCount = collectedSignals,
                 ValueText = valueText,
+                ValueTextWithoutPartial = valueTextWithoutPartial,
                 IsComplete = isComplete
             };
 
@@ -472,6 +477,9 @@ internal static class ExobiologyDisplayBuilder
             ? value.ToMillions()
             : "—";
     
+    private static string RangeText((decimal Min, decimal Max) range) =>
+        $"{FormatValue(range.Min)} - {FormatValue(range.Max)}";
+
     private static (decimal Min, decimal Max) EstimateValue(
         IEnumerable<OrganicSignalViewModel> signals)
     {

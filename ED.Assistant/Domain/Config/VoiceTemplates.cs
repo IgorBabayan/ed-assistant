@@ -39,7 +39,7 @@ public static partial class VoiceTemplates
     public const string HullLow = "HullLow";
     public const string HighGravity = "HighGravity";
 
-    private static readonly string[] SamplePlaceholders = ["species", "genus", "distance", "value", "body", "samples", "remaining"];
+    private static readonly string[] SamplePlaceholders = ["species", "genus", "distance", "value", "body", "system", "samples", "remaining"];
 
     private static readonly Dictionary<string, string> SampleExample = new()
     {
@@ -48,6 +48,7 @@ public static partial class VoiceTemplates
         ["distance"] = "500 metres",
         ["value"] = "95 million credits",
         ["body"] = "body 2 a",
+        ["system"] = "Byeia Aod ZB-F c11-8",
         ["samples"] = "1",
         ["remaining"] = "2"
     };
@@ -175,8 +176,8 @@ public static partial class VoiceTemplates
         new(HighGravity, "High gravity",
             "Approaching a body with 1.5 g or more surface gravity: land slowly, it's easy to crash.",
             "High gravity. {body} is {gravity}.",
-            ["body", "gravity"],
-            new Dictionary<string, string> { ["body"] = "body 2 a", ["gravity"] = "2.4 g" })
+            ["body", "gravity", "system"],
+            new Dictionary<string, string> { ["body"] = "body 2 a", ["gravity"] = "2.4 g", ["system"] = "Byeia Aod ZB-F c11-8" })
     ];
 
     public static VoiceTemplate Get(string key) => All.First(t => t.Key == key);
