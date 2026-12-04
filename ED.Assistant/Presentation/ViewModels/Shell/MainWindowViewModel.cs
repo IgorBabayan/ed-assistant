@@ -408,7 +408,8 @@ public partial class MainWindowViewModel : LoadableViewModel
 			await Task.Delay(PluginAutoUpdater.StartupDelay, cancellationToken);
 			var updated = await _pluginUpdater.UpdateAsync(cancellationToken);
 			if (updated.Count > 0)
-				Notifications.Show("Plugins updated", PluginAutoUpdater.Describe(updated), Material.Icons.MaterialIconKind.Update);
+				Notifications.Show("Plugins updated", PluginAutoUpdater.Describe(updated),
+					global::Material.Icons.MaterialIconKind.Update); // global::, else ViewModels.Material wins
 		}
 		catch (OperationCanceledException)
 		{
