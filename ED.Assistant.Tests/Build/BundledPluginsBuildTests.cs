@@ -52,7 +52,7 @@ public sealed class BundledPluginsBuildTests
     [Theory]
     [InlineData("linux", "bash installer/bundle-plugins.sh publish/linux-x64/plugins")]
     [InlineData("windows", "bash installer/bundle-plugins.sh publish/win-x64/plugins")]
-    [InlineData("macos", "cp -R build/bundled-plugins/. publish/$RID/plugins/")]
+    [InlineData("macos", "cp -R build/bundled-plugins \"$APP/Contents/Resources/plugins\"")]
     public void EveryPlatformPackage_ShipsTheBundledPlugins(string job, string command)
     {
         var section = Job(job);
@@ -61,6 +61,18 @@ public sealed class BundledPluginsBuildTests
         // Bundled after the app is published and before it is packaged
         Assert.True(section.IndexOf("dotnet publish $PROJECT", StringComparison.Ordinal)
                     < section.IndexOf("bundle-plugins.sh", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void MacOs_KeepsPluginsOutOfContentsMacOS_AndCopiesThemBeforeSigning()
+    {
+        var job = Job("macos");
+
+        // codesign --deep rejects dotted folders (ED.Assistant.Plugins.Explorer) in Contents/MacOS
+        Assert.DoesNotContain("publish/$RID/plugins", job);
+        Assert.DoesNotContain("Contents/MacOS/plugins", job);
+        Assert.True(job.IndexOf("Contents/Resources/plugins", StringComparison.Ordinal)
+                    < job.IndexOf("codesign --force", StringComparison.Ordinal), "plugins must be in the bundle before it is signed");
     }
 
     [Fact]
