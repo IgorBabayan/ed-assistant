@@ -1,6 +1,7 @@
 ﻿using System.IO;
 using System.Runtime.CompilerServices;
 using ED.Assistant.Domain.Carriers;
+using ED.Assistant.Domain.Combat;
 using ED.Assistant.Domain.Engineering;
 using ED.Assistant.Domain.Exploration;
 using ED.Assistant.Domain.Mining;
@@ -82,7 +83,10 @@ internal class JournalStateApplier : IJournalStateApplier
 		ColonisationConstructionDepotEvent.EventName,
 		ColonisationContributionEvent.EventName,
 		ColonisationClaimEvent.ClaimEventName,
-		ColonisationClaimEvent.ReleaseEventName
+		ColonisationClaimEvent.ReleaseEventName,
+		// Combat page
+		BountyEvent.EventName,
+		FactionKillBondEvent.EventName
 	};
 
 	/// <summary>The limpets' name in the cargo hold.</summary>
@@ -197,6 +201,7 @@ internal class JournalStateApplier : IJournalStateApplier
 				state.Session = new SessionStats(e.Timestamp);
 				state.Missions = state.Missions.ResetCounters();
 				state.Mining = state.Mining.Restart();
+				state.Combat = state.Combat.ResetKills();
 			});
 
 		aggregator.RegisterLast<MaterialsEvent>(
@@ -214,6 +219,7 @@ internal class JournalStateApplier : IJournalStateApplier
 		RegisterSafetyEvents(dispatcher, state);
 		RegisterCarrierEvents(dispatcher, state);
 		RegisterColonisationEvents(dispatcher, state);
+		RegisterCombatEvents(dispatcher, state);
 
 		aggregator.RegisterLast<RankEvent>(
 			RankEvent.EventName,
@@ -477,6 +483,20 @@ internal class JournalStateApplier : IJournalStateApplier
 				state.Mining = state.Mining.WithLimpetChange(-e.Count);
 		});
 	}
+
+	/// <summary>Vouchers earned (with the system they were earned in), cashed in, or lost with the ship.</summary>
+	private static void RegisterCombatEvents(IJournalEventDispatcher dispatcher, JournalState state)
+	{
+		dispatcher.On<BountyEvent>(BountyEvent.EventName,
+			e => state.Combat = state.Combat.WithBounty(e, CurrentSystemName(state)));
+		dispatcher.On<FactionKillBondEvent>(FactionKillBondEvent.EventName,
+			e => state.Combat = state.Combat.WithBond(e, CurrentSystemName(state)));
+		dispatcher.On<RedeemVoucherEvent>(RedeemVoucherEvent.EventName,
+			e => state.Combat = state.Combat.WithRedeemed(e));
+		dispatcher.On<DiedEvent>(DiedEvent.EventName, _ => state.Combat = state.Combat.WithDeath());
+	}
+
+	private static string? CurrentSystemName(JournalState state) => state.Location?.StarSystem ?? state.FSDJump?.StarSystem;
 
 	/// <summary>Construction sites (depot, deliveries, named by the station docked at) and claimed systems.</summary>
 	private static void RegisterColonisationEvents(IJournalEventDispatcher dispatcher, JournalState state)

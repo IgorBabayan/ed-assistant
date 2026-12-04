@@ -32,6 +32,8 @@
              xmlns:history="using:ED.Assistant.Presentation.Views.History"
              xmlns:colonisationVm="using:ED.Assistant.Presentation.ViewModels.Colonisation"
              xmlns:colonisation="using:ED.Assistant.Presentation.Views.Colonisation"
+             xmlns:combatVm="using:ED.Assistant.Presentation.ViewModels.Combat"
+             xmlns:combat="using:ED.Assistant.Presentation.Views.Combat"
              RequestedThemeVariant="Default">
 	<!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
 
@@ -116,6 +118,10 @@
 
 		<DataTemplate DataType="{x:Type colonisationVm:ColonisationViewModel}">
 			<colonisation:ColonisationView />
+		</DataTemplate>
+
+		<DataTemplate DataType="{x:Type combatVm:CombatViewModel}">
+			<combat:CombatView />
 		</DataTemplate>
 		
 		<DataTemplate DataType="plugin:PluginPageHostViewModel">

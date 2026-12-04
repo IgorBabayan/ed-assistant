@@ -25,6 +25,7 @@ using ED.Assistant.Domain.System;
 using ED.Assistant.Presentation.ViewModels.ConfirmDialog;
 using ED.Assistant.Presentation.ViewModels.Carriers;
 using ED.Assistant.Presentation.ViewModels.Colonisation;
+using ED.Assistant.Presentation.ViewModels.Combat;
 using ED.Assistant.Presentation.ViewModels.Dashboard;
 using ED.Assistant.Presentation.ViewModels.Engineering;
 using ED.Assistant.Presentation.ViewModels.Evaluator;
@@ -84,7 +85,8 @@ internal static class ServiceCollectionExtensions
 				.AddSingleton<MiningViewModel>()
 				.AddSingleton<CarrierViewModel>()
 				.AddSingleton<SessionsViewModel>()
-				.AddSingleton<ColonisationViewModel>();
+				.AddSingleton<ColonisationViewModel>()
+				.AddSingleton<CombatViewModel>();
 			return services;
 		}
 
@@ -100,6 +102,7 @@ internal static class ServiceCollectionExtensions
 				.AddSingleton<IPluginOverlaySection, MiningOverlaySection>()
 				.AddSingleton<IPluginOverlaySection, CarrierOverlaySection>()
 				.AddSingleton<IPluginOverlaySection, ColonisationOverlaySection>()
+				.AddSingleton<IPluginOverlaySection, CombatOverlaySection>()
 				.AddSingleton<OverlayViewModel>()
 				.AddSingleton<IOverlayService, OverlayService>()
 				.AddSingleton<ILogStorage, LogStorage>()

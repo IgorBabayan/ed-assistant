@@ -34,11 +34,17 @@
 		<!-- System structure -->
 		<Border Grid.Column="0" Classes="ed-panel" Padding="16,14">
 			<Grid RowDefinitions="Auto,Auto,*" RowSpacing="14">
-				<StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="14">
+				<Grid Grid.Row="0" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="14">
 					<materialIcons:MaterialIcon Kind="LayersOutline" Width="28" Height="28"
 					                            Foreground="{StaticResource HeadingTextBrush}"/>
-					<TextBlock Classes="ed-heading" VerticalAlignment="Center" Text="SYSTEM STRUCTURE"/>
-				</StackPanel>
+					<TextBlock Grid.Column="1" Classes="ed-heading" VerticalAlignment="Center" Text="SYSTEM STRUCTURE"/>
+					<!-- Every scanned body's estimated value, whatever the filters -->
+					<TextBlock Grid.Column="2" Classes="ed-text s14 muted"
+					           HorizontalAlignment="Right" VerticalAlignment="Center"
+					           TextTrimming="CharacterEllipsis"
+					           ToolTip.Tip="Estimated value of the scanned bodies' data, and once every planet is mapped"
+					           Text="{Binding SystemValue}"/>
+				</Grid>
 
 				<Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
 					<TextBox Classes="ed-search"
@@ -76,7 +82,7 @@
 					          SelectedItem="{Binding SelectedBody, Mode=TwoWay}">
 						<TreeView.ItemTemplate>
 							<TreeDataTemplate ItemsSource="{Binding Children}" x:DataType="vm:SystemBodyNodeViewModel">
-								<Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="12" Margin="0,0,12,0">
+								<Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="12" Margin="0,0,12,0">
 									<materialIcons:MaterialIcon Classes="body-icon"
 									                            Classes.star="{Binding IsStar}"
 									                            Kind="{Binding TypeIcon}"
@@ -91,6 +97,14 @@
 									           VerticalAlignment="Center"
 									           ToolTip.Tip="{Binding Name}"
 									           Text="{Binding Name}"/>
+									<!-- Worth mapping: its best estimated value -->
+									<TextBlock Grid.Column="3"
+									           Classes="ed-text s13 bold"
+									           VerticalAlignment="Center"
+									           Foreground="{StaticResource FavoriteBrush}"
+									           IsVisible="{Binding IsValuable}"
+									           ToolTip.Tip="Worth mapping (estimated value)"
+									           Text="{Binding ValueBadge}"/>
 								</Grid>
 							</TreeDataTemplate>
 						</TreeView.ItemTemplate>
@@ -262,6 +276,24 @@
 								<StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" VerticalAlignment="Center" Spacing="2">
 									<TextBlock Classes="ed-text s13 muted" Text="Terraform"/>
 									<TextBlock Classes="ed-text s15 bold" Text="{Binding SelectedBody.TerraformState, FallbackValue='-'}"/>
+								</StackPanel>
+							</Grid>
+						</Border>
+
+						<!-- Estimated value: as scanned, and once mapped (planets) -->
+						<Border Classes="ed-tile" MinHeight="0" Padding="14,12" IsVisible="{Binding SelectedBody.HasValue, FallbackValue=False}">
+							<Grid ColumnDefinitions="Auto,1,*,1,*" ColumnSpacing="18">
+								<materialIcons:MaterialIcon Kind="Cash" Width="26" Height="26"
+								                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+								<Border Grid.Column="1" Background="{StaticResource DividerBrush}" Height="34"/>
+								<StackPanel Grid.Column="2" Spacing="2">
+									<TextBlock Classes="ed-text s13 muted" Text="Value scanned"/>
+									<TextBlock Classes="ed-text s17 bold" Text="{Binding SelectedBody.ScanValue, FallbackValue='-'}"/>
+								</StackPanel>
+								<Border Grid.Column="3" Background="{StaticResource DividerBrush}" Height="34"/>
+								<StackPanel Grid.Column="4" Spacing="2">
+									<TextBlock Classes="ed-text s13 muted" Text="Value mapped"/>
+									<TextBlock Classes="ed-text s17 bold" Text="{Binding SelectedBody.MappedValue, FallbackValue='-'}"/>
 								</StackPanel>
 							</Grid>
 						</Border>

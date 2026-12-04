@@ -1,5 +1,6 @@
 ﻿using ED.Assistant.Domain.Carriers;
 using ED.Assistant.Domain.Colonisation;
+using ED.Assistant.Domain.Combat;
 using ED.Assistant.Domain.Engineering;
 using ED.Assistant.Domain.Mining;
 using ED.Assistant.Domain.Missions;
@@ -58,6 +59,9 @@ public sealed class JournalState
     /// <summary>Construction sites and claimed systems. Immutable, shared by snapshots.</summary>
     public ColonisationLog Colonisation { get; set; } = ColonisationLog.Empty;
 
+    /// <summary>Unclaimed bounties and combat bonds, and the kills this session. Immutable, shared by snapshots.</summary>
+    public CombatLedger Combat { get; set; } = CombatLedger.Empty;
+
     public List<ScanOrganicEvent> Organics { get; } = [];
     public List<EvaluatorChange> PendingEvaluatorChanges { get; } = [];
     
@@ -102,7 +106,7 @@ public sealed class JournalState
             Ranks = Ranks, FSDJump = FSDJump,
             ShipLocker = ShipLocker, Location = Location, Log = Log,
             Ship = Ship, Fleet = Fleet, Missions = Missions, Mining = Mining, Carrier = Carrier,
-            Colonisation = Colonisation
+            Colonisation = Colonisation, Combat = Combat
         };
         copy.Organics.AddRange(Organics);
         copy.Footfalls.UnionWith(Footfalls);

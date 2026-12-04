@@ -63,11 +63,32 @@ public sealed class RedeemVoucherEvent : BaseJournalEvent
 	[JsonPropertyName("Amount")]
 	public long Amount { get; set; }
 
+	/// <summary>Combat bonds: the faction that paid.</summary>
+	[JsonPropertyName("Faction")]
+	public string? Faction { get; set; }
+
+	/// <summary>Bounties: the factions that paid, each with its part.</summary>
+	[JsonPropertyName("Factions")]
+	public List<VoucherFaction>? Factions { get; set; }
+
+	[JsonIgnore]
+	public bool IsBounty => string.Equals(Type, "bounty", StringComparison.OrdinalIgnoreCase);
+
+	[JsonIgnore]
+	public bool IsCombatBond => string.Equals(Type, "CombatBond", StringComparison.OrdinalIgnoreCase);
+
 	/// <summary>Combat vouchers count as combat earnings; the others (data, settlements) don't.</summary>
 	[JsonIgnore]
-	public bool IsCombat =>
-		string.Equals(Type, "bounty", StringComparison.OrdinalIgnoreCase) ||
-		string.Equals(Type, "CombatBond", StringComparison.OrdinalIgnoreCase);
+	public bool IsCombat => IsBounty || IsCombatBond;
+}
+
+public sealed class VoucherFaction
+{
+	[JsonPropertyName("Faction")]
+	public string? Faction { get; set; }
+
+	[JsonPropertyName("Amount")]
+	public long Amount { get; set; }
 }
 
 /// <summary>Goods sold at a market.</summary>

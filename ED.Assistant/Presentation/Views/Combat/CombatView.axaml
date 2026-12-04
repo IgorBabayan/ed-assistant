@@ -1,0 +1,110 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Combat"
+             xmlns:combat="using:ED.Assistant.Presentation.Helpers.Combat"
+             mc:Ignorable="d" d:DesignWidth="1402" d:DesignHeight="780"
+             x:Class="ED.Assistant.Presentation.Views.Combat.CombatView"
+             x:DataType="vm:CombatViewModel">
+	<!-- Combat page: header, stat tiles and the unclaimed vouchers by faction -->
+	<Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
+
+		<!-- Header -->
+		<Grid Grid.Row="0" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+			<materialIcons:MaterialIcon Grid.Column="0" Kind="SwordCross" Width="44" Height="44"
+			                            VerticalAlignment="Center"
+			                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+
+			<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+				<TextBlock Classes="ed-page-title" Text="Combat"/>
+				<TextBlock Classes="ed-page-subtitle" Text="Unclaimed bounties and combat bonds, and where to cash them in. A death loses them all."/>
+			</StackPanel>
+		</Grid>
+
+		<!-- Stat tiles -->
+		<Grid Grid.Row="1" ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
+			<Border Grid.Column="0" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="Target" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Unclaimed bounties"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding Display.Bounties}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+
+			<Border Grid.Column="1" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="ShieldStarOutline" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Combat bonds"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding Display.Bonds}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+
+			<Border Grid.Column="2" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="SkullCrossbones" Width="36" Height="36"
+					                            Foreground="{StaticResource SecondaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Kills this session"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding Display.Kills}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+
+			<Border Grid.Column="3" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="CashCheck" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Cashed in this session"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding Display.Redeemed}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+		</Grid>
+
+		<!-- Vouchers -->
+		<Border Grid.Row="2" Classes="ed-panel" Padding="12,8,12,12">
+			<Grid RowDefinitions="Auto,*" RowSpacing="6">
+				<Grid ColumnDefinitions="130,2*,110,90,3*" ColumnSpacing="10" Margin="12,0,18,0">
+					<TextBlock Grid.Column="0" Classes="ed-column-title" Text="KIND"/>
+					<TextBlock Grid.Column="1" Classes="ed-column-title" Text="FACTION"/>
+					<TextBlock Grid.Column="2" Classes="ed-column-title" Text="AMOUNT"/>
+					<TextBlock Grid.Column="3" Classes="ed-column-title" Text="KILLS"/>
+					<TextBlock Grid.Column="4" Classes="ed-column-title" Text="CASH IN AT"/>
+				</Grid>
+
+				<ListBox Grid.Row="1" Classes="ed-table" ItemsSource="{Binding Display.Vouchers}">
+					<ListBox.ItemTemplate>
+						<DataTemplate x:DataType="combat:VoucherRow">
+							<Grid ColumnDefinitions="130,2*,110,90,3*" ColumnSpacing="10" Margin="12,0,6,0">
+								<Border Grid.Column="0" Classes="ed-status" Classes.pending="{Binding IsBond}"
+								        Height="26" HorizontalAlignment="Left">
+									<TextBlock Text="{Binding Kind}"/>
+								</Border>
+								<TextBlock Grid.Column="1" Classes="ed-text s15 bold" VerticalAlignment="Center"
+								           TextTrimming="CharacterEllipsis" Text="{Binding Faction}"/>
+								<TextBlock Grid.Column="2" Classes="ed-text s15 bold" VerticalAlignment="Center" Text="{Binding Amount}"/>
+								<TextBlock Grid.Column="3" Classes="ed-text s14 muted" VerticalAlignment="Center" Text="{Binding Count}"/>
+								<TextBlock Grid.Column="4" Classes="ed-text s13 muted" VerticalAlignment="Center"
+								           TextWrapping="Wrap" MaxLines="2" Text="{Binding Where}"/>
+							</Grid>
+						</DataTemplate>
+					</ListBox.ItemTemplate>
+				</ListBox>
+
+				<TextBlock Grid.Row="1" Classes="ed-text s15 muted"
+				           HorizontalAlignment="Center" VerticalAlignment="Center"
+				           IsVisible="{Binding !Display.HasVouchers}"
+				           Text="No unclaimed vouchers."/>
+			</Grid>
+		</Border>
+	</Grid>
+</UserControl>

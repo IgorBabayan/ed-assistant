@@ -1,4 +1,16 @@
+using ED.Assistant.Domain.Events;
+
 namespace ED.Assistant.Domain.Exploration;
+
+/// <summary>What a scanned body's data sells for.</summary>
+/// <param name="ScanValue">Sold as scanned (FSS or auto scan).</param>
+/// <param name="MappedValue">Sold once mapped with the surface scanner; null for stars and belts (they can't be mapped).</param>
+/// <param name="IsNotable">A kind explorers look for, or worth <see cref="BodyValues.NotableValue"/> mapped.</param>
+public readonly record struct BodyEstimate(long ScanValue, long? MappedValue, bool IsNotable)
+{
+	/// <summary>The most it can sell for: mapped when it can be.</summary>
+	public long BestValue => MappedValue ?? ScanValue;
+}
 
 /// <summary>
 /// What a planet's exploration data sells for: the community formula (MattG, as used by EDMC and
@@ -41,6 +53,49 @@ public static class BodyValues
 			value *= 2.6;
 
 		return (long)Math.Round(value);
+	}
+
+	/// <summary>A star's value; first discoveries are worth 2.6 times more.</summary>
+	/// <param name="starType">"K", "DA", "N", "H", "SupermassiveBlackHole"...</param>
+	/// <param name="stellarMass">Solar masses.</param>
+	public static long Star(string? starType, double stellarMass, bool firstDiscoverer)
+	{
+		var type = starType?.Trim() ?? string.Empty;
+		var k = type switch
+		{
+			"N" or "H" => 22628,
+			"SupermassiveBlackHole" => 33.5678,
+			_ when type.StartsWith('D') => 14057,
+			_ => 1200
+		};
+
+		var value = k + Math.Max(0, stellarMass) * k / 66.25;
+		if (firstDiscoverer)
+			value *= 2.6;
+		return (long)Math.Round(value);
+	}
+
+	/// <summary>
+	/// The values of a scanned body for the commander: discovered first when nobody had (WasDiscovered),
+	/// mapped first when nobody had mapped it (WasMapped). Null for belt clusters and rings (no value).
+	/// </summary>
+	public static BodyEstimate? Estimate(ScanEvent? scan)
+	{
+		if (scan is null)
+			return null;
+
+		var first = !scan.WasDiscovered;
+		if (!string.IsNullOrWhiteSpace(scan.StarType))
+			return new BodyEstimate(Star(scan.StarType, scan.StellarMass, first), null, false);
+		if (string.IsNullOrWhiteSpace(scan.PlanetClass))
+			return null;
+
+		var terraformable = IsTerraformable(scan.TerraformState);
+		var mapped = Planet(scan.PlanetClass, terraformable, scan.MassEM, first, mapped: true, firstMapped: !scan.WasMapped);
+		return new BodyEstimate(
+			Planet(scan.PlanetClass, terraformable, scan.MassEM, first, mapped: false, firstMapped: false),
+			mapped,
+			IsNotableKind(scan.PlanetClass, terraformable) || mapped >= NotableValue);
 	}
 
 	/// <summary>"Terraformable" and "Terraforming" both earn the terraforming bonus.</summary>

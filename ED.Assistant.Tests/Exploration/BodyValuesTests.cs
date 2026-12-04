@@ -1,3 +1,4 @@
+using ED.Assistant.Domain.Events;
 using ED.Assistant.Domain.Exploration;
 
 namespace ED.Assistant.Tests.Exploration;
@@ -54,4 +55,41 @@ public sealed class BodyValuesTests
     [InlineData("", false, "Planet")]
     public void KindName(string planetClass, bool terraformable, string name) =>
         Assert.Equal(name, BodyValues.KindName(planetClass, terraformable));
+
+    [Theory]
+    [InlineData("K", 1.0, false, 1_218)]
+    [InlineData("M", 0.8, true, 3_158)]
+    [InlineData("N", 1.4, true, 60_076)]
+    [InlineData("DA", 0.6, false, 14_184)]
+    public void Star(string starType, double mass, bool firstDiscoverer, long expected) =>
+        Assert.Equal(expected, BodyValues.Star(starType, mass, firstDiscoverer));
+
+    [Fact]
+    public void Estimate_Planet_ScannedAndMapped()
+    {
+        var estimate = BodyValues.Estimate(new ScanEvent { PlanetClass = "Earthlike body", MassEM = 1.0 })!.Value;
+
+        Assert.Equal(737_434, estimate.ScanValue);
+        Assert.Equal(4_433_370, estimate.MappedValue);
+        Assert.Equal(4_433_370, estimate.BestValue);
+        Assert.True(estimate.IsNotable);
+    }
+
+    [Fact]
+    public void Estimate_Star_CantBeMapped()
+    {
+        var estimate = BodyValues.Estimate(new ScanEvent { StarType = "K", StellarMass = 1.0, WasDiscovered = true })!.Value;
+
+        Assert.Equal(1_218, estimate.ScanValue);
+        Assert.Null(estimate.MappedValue);
+        Assert.Equal(1_218, estimate.BestValue);
+        Assert.False(estimate.IsNotable);
+    }
+
+    [Fact]
+    public void Estimate_NothingForBeltsAndUnscannedBodies()
+    {
+        Assert.Null(BodyValues.Estimate(new ScanEvent()));
+        Assert.Null(BodyValues.Estimate(null));
+    }
 }

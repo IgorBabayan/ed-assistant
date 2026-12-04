@@ -15,6 +15,7 @@ using ED.Assistant.Presentation.ViewModels.Missions;
 using ED.Assistant.Presentation.ViewModels.Mining;
 using ED.Assistant.Presentation.ViewModels.Carriers;
 using ED.Assistant.Presentation.ViewModels.Colonisation;
+using ED.Assistant.Presentation.ViewModels.Combat;
 using ED.Assistant.Presentation.ViewModels.History;
 using ED.Assistant.Presentation.ViewModels.System;
 using System.ComponentModel;
@@ -197,6 +198,7 @@ public partial class MainWindowViewModel : LoadableViewModel
 		NavigationItems.Add(new NavigationItemViewModel("Missions", global::Material.Icons.MaterialIconKind.ClipboardListOutline, NavigateToMissionsViewCommand, typeof(MissionsViewModel)));
 		NavigationItems.Add(new NavigationItemViewModel("Mining", global::Material.Icons.MaterialIconKind.Pickaxe, NavigateToMiningViewCommand, typeof(MiningViewModel)));
 		NavigationItems.Add(new NavigationItemViewModel("Carrier", global::Material.Icons.MaterialIconKind.Anchor, NavigateToCarrierViewCommand, typeof(CarrierViewModel)));
+		NavigationItems.Add(new NavigationItemViewModel("Combat", global::Material.Icons.MaterialIconKind.SwordCross, NavigateToCombatViewCommand, typeof(CombatViewModel)));
 		NavigationItems.Add(new NavigationItemViewModel("Colonisation", global::Material.Icons.MaterialIconKind.OfficeBuildingCog, NavigateToColonisationViewCommand, typeof(ColonisationViewModel)));
 		NavigationItems.Add(new NavigationItemViewModel("Sessions", global::Material.Icons.MaterialIconKind.History, NavigateToSessionsViewCommand, typeof(SessionsViewModel)));
 		NavigationItems.Add(new NavigationItemViewModel("Evaluator", NavigationIcons.Evaluator, NavigateToEvaluatorViewCommand, typeof(EvaluatorViewModel)));
@@ -311,6 +313,15 @@ public partial class MainWindowViewModel : LoadableViewModel
 		if (NavigationStore.CurrentViewModel is not CarrierViewModel)
 		{
 			await _navigationService.NavigateToAsync<CarrierViewModel>(cancellationToken);
+		}
+	}
+
+	[RelayCommand]
+	private async Task NavigateToCombatView(CancellationToken cancellationToken = default)
+	{
+		if (NavigationStore.CurrentViewModel is not CombatViewModel)
+		{
+			await _navigationService.NavigateToAsync<CombatViewModel>(cancellationToken);
 		}
 	}
 
