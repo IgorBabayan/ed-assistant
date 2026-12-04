@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using ED.Assistant.Application.Overlay;
 using ED.Assistant.Application.Path;
 using ED.Assistant.Application.Plugins;
 using ED.Assistant.Application.Settings;
@@ -89,6 +90,16 @@ public class App : Avalonia.Application
             {
                 DataContext = _mainViewModel = provider.GetRequiredService<MainWindowViewModel>()
             };
+
+			// The overlay comes back if it was open when the app last closed
+			try
+			{
+				provider.GetRequiredService<IOverlayService>().RestoreIfWasOpen();
+			}
+			catch (Exception ex)
+			{
+				Trace.WriteLine($"Restoring the overlay failed: {ex}");
+			}
 
             // After the host migration, so plugins can add their tables to an up-to-date database
             StartPluginServices(provider);

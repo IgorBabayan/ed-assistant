@@ -603,6 +603,35 @@ public sealed partial class DesignLayoutTests
     }
 
     [Fact]
+    public void Overlay_IsAlwaysOnTop_WithTheOsTitleBar()
+    {
+        var window = Load("Presentation/Views/Overlay/OverlayWindow.axaml");
+
+        Assert.Equal("True", (string?)window.Attribute("Topmost"));
+        Assert.Equal("False", (string?)window.Attribute("ShowInTaskbar"));
+        Assert.Equal("Height", (string?)window.Attribute("SizeToContent"));
+        // Moved and closed by the native title bar, as every window of the app
+        Assert.Null(window.Attribute("WindowDecorations"));
+        Assert.Equal("{Binding Opacity}", (string?)window.Descendants(Avalonia + "Border").First().Attribute("Opacity"));
+
+        var sections = window.Descendants().Select(e => (string?)e.Attribute("IsVisible")).OfType<string>().ToArray();
+        Assert.Contains("{Binding Route.IsVisible}", sections);
+        Assert.Contains("{Binding Sample.IsVisible}", sections);
+        Assert.Contains("{Binding Session.IsVisible}", sections);
+    }
+
+    [Fact]
+    public void Toolbar_TogglesTheOverlay()
+    {
+        var window = Load("Presentation/Views/Shell/MainWindow.axaml");
+
+        var button = Assert.Single(window.Descendants(Avalonia + "Button"),
+            e => (string?)e.Attribute("Command") == "{Binding ToggleOverlayCommand}");
+        Assert.Equal("{Binding IsOverlayOpen}", (string?)button.Attribute("Classes.active"));
+        Assert.Equal("/Assets/UI/Icons/toolbar-overlay.png", (string?)button.Descendants(Avalonia + "Image").Single().Attribute("Source"));
+    }
+
+    [Fact]
     public void Dashboard_WarningOnlyWhileTheJournalFolderIsMissing()
     {
         var view = Load("Presentation/Views/Dashboard/DashboardView.axaml");

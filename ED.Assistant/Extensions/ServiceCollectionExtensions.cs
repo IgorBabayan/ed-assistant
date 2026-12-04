@@ -8,6 +8,7 @@ using ED.Assistant.Application.Favorites;
 using ED.Assistant.Application.Linux;
 using ED.Assistant.Application.Navigation;
 using ED.Assistant.Application.Notifications;
+using ED.Assistant.Application.Overlay;
 using ED.Assistant.Application.Path;
 using ED.Assistant.Application.Route;
 using ED.Assistant.Application.Settings;
@@ -25,6 +26,7 @@ using ED.Assistant.Presentation.ViewModels.Evaluator;
 using ED.Assistant.Presentation.ViewModels.Exobiology;
 using ED.Assistant.Presentation.ViewModels.Journal;
 using ED.Assistant.Presentation.ViewModels.Material;
+using ED.Assistant.Presentation.ViewModels.Overlay;
 using ED.Assistant.Presentation.ViewModels.Settings;
 using ED.Assistant.Presentation.ViewModels.Shell;
 using ED.Assistant.Presentation.ViewModels.ShipLocker;
@@ -76,6 +78,9 @@ internal static class ServiceCollectionExtensions
 				.AddSingleton<ISettingsStorage, SettingsStorage>()
 				.AddSingleton<IFavoritesStore, FavoritesStore>()
 				.AddSingleton<IEngineeringPlanStore, EngineeringPlanStore>()
+				.AddSingleton<IOverlayStateStore, OverlayStateStore>()
+				.AddSingleton<OverlayViewModel>()
+				.AddSingleton<IOverlayService, OverlayService>()
 				.AddSingleton<ILogStorage, LogStorage>()
 				.AddSingleton<IDialogService, DialogService>()
 				.AddSingleton<IFolderPickerService, FolderPickerService>()

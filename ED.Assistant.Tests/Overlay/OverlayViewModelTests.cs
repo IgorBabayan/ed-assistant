@@ -1,0 +1,165 @@
+using ED.Assistant.Application.Evaluation;
+using ED.Assistant.Application.Exobiology;
+using ED.Assistant.Application.Overlay;
+using ED.Assistant.Application.Route;
+using ED.Assistant.Application.State;
+using ED.Assistant.Domain.Events;
+using ED.Assistant.Domain.Route;
+using ED.Assistant.Domain.Session;
+using ED.Assistant.Domain.Types;
+using ED.Assistant.Presentation.Helpers.Overlay;
+using ED.Assistant.Presentation.ViewModels.Overlay;
+
+namespace ED.Assistant.Tests.Overlay;
+
+/// <summary>The overlay window's content: system, biology, route, sampling and session.</summary>
+public sealed class OverlayViewModelTests
+{
+    private const string Bio = "$SAA_SignalType_Biological;";
+
+    private sealed class MemoryOverlayStore : IOverlayStateStore
+    {
+        public OverlayState State { get; private set; } = new();
+        public OverlayState Load() => State;
+        public void Save(OverlayState state) => State = state;
+    }
+
+    private sealed class FakeRoute : IRouteTracker
+    {
+        public RouteProgress? Current { get; set; }
+        public event EventHandler<RouteProgress?>? ProgressChanged;
+        public int Listeners => ProgressChanged?.GetInvocationList().Length ?? 0;
+        public void Publish(RouteProgress? progress) { Current = progress; ProgressChanged?.Invoke(this, progress); }
+        public void OnJournal(long? currentSystemAddress, FSDJumpEvent? lastJump) { }
+    }
+
+    private sealed class FakeSample : ISampleDistanceTracker
+    {
+        public SampleProgress? Current { get; set; }
+        public event EventHandler<SampleProgress?>? ProgressChanged;
+        public void Publish(SampleProgress? progress) { Current = progress; ProgressChanged?.Invoke(this, progress); }
+        public Task OnSamplesAsync(IEnumerable<SampleAlert> samples, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    private sealed class FakeUnsold : IUnsoldDataService
+    {
+        public decimal? UnsoldOrganicValue { get; set; }
+        public event EventHandler? Changed;
+        public void Raise() => Changed?.Invoke(this, EventArgs.Empty);
+        public Task RefreshAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    private readonly JournalStateStore _state = new();
+    private readonly MemoryOverlayStore _store = new();
+    private readonly FakeRoute _route = new();
+    private readonly FakeSample _sample = new();
+    private readonly FakeUnsold _unsold = new();
+
+    private OverlayViewModel Create() =>
+        new(_state, _store, _route, _sample, _unsold) { OnUIThread = action => action() };
+
+    private static JournalState InSystem(string name, params (int Body, int Fss, int Saa)[] bodies)
+    {
+        var state = new JournalState
+        {
+            FSDJump = new FSDJumpEvent { StarSystem = name, SystemAddress = 1 },
+            Session = new SessionStats(DateTime.UtcNow.AddHours(-2)) { OrganicEarnings = 100_000_000 }
+        };
+        foreach (var (body, fss, saa) in bodies)
+        {
+            if (fss > 0)
+                state.FSSSignals[body] = new FSSBodySignalsEvent { BodyId = body, Signals = [new SignalItem { TypeId = Bio, Count = fss }] };
+            if (saa > 0)
+                state.SAASignals[body] = new SAASignalsFoundEvent { BodyId = body, Signals = [new SignalItem { TypeId = Bio, Count = saa }] };
+        }
+        return state;
+    }
+
+    [Fact]
+    public void System_BeforeTheGame_IsWaiting()
+    {
+        Assert.Same(OverlaySystemDisplay.Waiting, OverlaySystemDisplay.From(new JournalState()));
+        Assert.False(OverlaySystemDisplay.Waiting.HasBiology);
+    }
+
+    [Fact]
+    public void System_CountsBiologyOncePerBody_KeepingTheSurfaceScan()
+    {
+        // Body 1: FSS says 2, the surface scan finds 3; body 2: FSS only; body 3: nothing biological
+        var display = OverlaySystemDisplay.From(InSystem("Byeia Aod OR-N d6-8", (1, 2, 3), (2, 4, 0), (3, 0, 0)));
+
+        Assert.Equal("Byeia Aod OR-N d6-8", display.SystemName);
+        Assert.Equal("7 biological signals on 2 bodies", display.Biology);
+        Assert.Equal("1 biological signal on 1 body", OverlaySystemDisplay.From(InSystem("Sol", (5, 1, 0))).Biology);
+        Assert.False(OverlaySystemDisplay.From(InSystem("Sol")).HasBiology);
+    }
+
+    [Fact]
+    public void Activate_ShowsWhatIsKnown_AndFollowsChanges()
+    {
+        _route.Current = new RouteProgress(new NavRouteEntry("Colonia", 9, "K", 0, 0, 0), 23, 812,
+            [new NavRouteEntry("Sirius", 2, "A", 0, 0, 0)], 1, 6);
+        _unsold.UnsoldOrganicValue = 180_000_000;
+        _state.Update(InSystem("Sol", (1, 2, 0)));
+        using var vm = Create();
+
+        vm.Activate();
+
+        Assert.Equal("Sol", vm.CurrentSystem.SystemName);
+        Assert.Equal("Next: Sirius (A · Scoop)", vm.NextJump);
+        Assert.True(vm.Session.IsAtRisk);
+        Assert.False(vm.Sample.IsVisible);
+
+        _state.Update(InSystem("Achenar"));
+        _sample.Publish(new SampleProgress("Stratum Tectonicas", "x", "", 1, 500, 120));
+        _route.Publish(null);
+
+        Assert.Equal("Achenar", vm.CurrentSystem.SystemName);
+        Assert.True(vm.Sample.IsVisible);
+        Assert.False(vm.Route.IsVisible);
+        Assert.Equal(string.Empty, vm.NextJump);
+    }
+
+    [Fact]
+    public void Deactivate_StopsListening()
+    {
+        using var vm = Create();
+        vm.Activate();
+        vm.Activate();   // twice: still one listener
+        Assert.Equal(1, _route.Listeners);
+
+        vm.Deactivate();
+        _state.Update(InSystem("Achenar"));
+        _unsold.Raise();
+
+        Assert.Equal(0, _route.Listeners);
+        Assert.Equal(OverlaySystemDisplay.Waiting, vm.CurrentSystem);
+    }
+
+    [Fact]
+    public void UnsoldValue_ChangeIsShown()
+    {
+        _state.Update(InSystem("Sol"));
+        using var vm = Create();
+        vm.Activate();
+        Assert.False(vm.Session.IsAtRisk);
+
+        _unsold.UnsoldOrganicValue = 75_000_000;
+        _unsold.Raise();
+
+        Assert.Equal("75 M", vm.Session.Unsold);
+        Assert.True(vm.Session.IsAtRisk);
+    }
+
+    [Fact]
+    public void Opacity_StepsAndIsSaved()
+    {
+        using var vm = Create();
+        Assert.Equal(OverlayState.DefaultOpacity, vm.Opacity);
+
+        vm.CycleOpacityCommand.Execute(null);
+
+        Assert.Equal((0.75, 0.75), (vm.Opacity, _store.State.Opacity));
+        Assert.Equal("Opacity 75%", vm.OpacityText);
+    }
+}

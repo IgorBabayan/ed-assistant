@@ -171,6 +171,13 @@
 					</Button>
 
 					<Button Classes="ed-toolbar-button"
+					        Classes.active="{Binding IsOverlayOpen}"
+					        ToolTip.Tip="{Binding OverlayToolTip}"
+					        Command="{Binding ToggleOverlayCommand}">
+						<Image Source="/Assets/UI/Icons/toolbar-overlay.png" Width="30" Height="30"/>
+					</Button>
+
+					<Button Classes="ed-toolbar-button"
 					        ToolTip.Tip="Reload journal"
 					        Command="{Binding LoadCommand}">
 						<Image Source="/Assets/UI/Icons/toolbar-refresh.png" Width="30" Height="30"/>

@@ -228,6 +228,10 @@
 	<Style Selector="Button.ed-toolbar-button:pressed /template/ ContentPresenter#PART_ContentPresenter">
 		<Setter Property="Background" Value="{StaticResource NavSelectedBackgroundBrush}"/>
 	</Style>
+	<!-- A toolbar toggle that is on (the overlay window is open) -->
+	<Style Selector="Button.ed-toolbar-button.active /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="{StaticResource NavSelectedBackgroundBrush}"/>
+	</Style>
 
 	<!-- Sidebar items: 188 x 51, icon at 18, title at 68 (inside the 1 px border) -->
 	<Style Selector="Button.ed-nav">

@@ -1,5 +1,6 @@
 ﻿using ED.Assistant.Application.Dialog;
 using ED.Assistant.Application.Navigation;
+using ED.Assistant.Application.Overlay;
 using ED.Assistant.Application.Path;
 using ED.Assistant.Application.Settings;
 using ED.Assistant.Presentation.ViewModels.Dashboard;
@@ -89,9 +90,13 @@ public partial class MainWindowViewModel : LoadableViewModel
 		ISettingsStorage settingsStorage, IPathFinder pathFinder,
 		IJournalWatchService journalWatchService, IDesktopService desktopService, IFolderPickerService folderPickerService,
 		IEvaluatorImportService evaluatorImportService, InAppNotificationService notificationService, IPluginRegistry pluginRegistry,
-		IUpdateService updateService, JournalSessionViewModel session) 
+		IUpdateService updateService, JournalSessionViewModel session, IOverlayService? overlay = null) 
 			: base(journalLoader, stateStore, memoryCache)
 	{
+		_overlay = overlay;
+		if (_overlay is not null)
+			_overlay.IsOpenChanged += OnOverlayChanged;
+
 		NavigationStore = navigationStore;
 		Session = session;
 		Notifications = notificationService;
@@ -121,8 +126,26 @@ public partial class MainWindowViewModel : LoadableViewModel
 		_ = InitializeAsync(_lifetimeCancellation.Token);
 	}
 
+	/// <summary>The always-on-top overlay window is open: the toolbar button shows it.</summary>
+	public bool IsOverlayOpen => _overlay?.IsOpen == true;
+
+	public string OverlayToolTip => IsOverlayOpen ? "Close the overlay" : "Open the overlay (always on top)";
+
+	private readonly IOverlayService? _overlay;
+
+	private void OnOverlayChanged(object? sender, EventArgs e)
+	{
+		OnPropertyChanged(nameof(IsOverlayOpen));
+		OnPropertyChanged(nameof(OverlayToolTip));
+	}
+
+	[RelayCommand]
+	private void ToggleOverlay() => _overlay?.Toggle();
+
 	protected override void OnDispose()
 	{
+		if (_overlay is not null)
+			_overlay.IsOpenChanged -= OnOverlayChanged;
 		_lifetimeCancellation.Cancel();
 		_lifetimeCancellation.Dispose();
 		if (NavigationStore is INotifyPropertyChanged notify)
