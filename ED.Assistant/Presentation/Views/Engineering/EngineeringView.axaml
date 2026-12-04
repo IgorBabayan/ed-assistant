@@ -50,7 +50,8 @@
 									</DataTemplate>
 								</ComboBox.ItemTemplate>
 							</ComboBox>
-							<ComboBox Grid.Column="1" Classes="ed-combo" HorizontalAlignment="Stretch"
+							<!-- ed-combo's MinWidth (150) would push it out of its 90 px column -->
+							<ComboBox Grid.Column="1" Classes="ed-combo" HorizontalAlignment="Stretch" MinWidth="0"
 							          ToolTip.Tip="Target grade"
 							          ItemsSource="{Binding Grades}"
 							          SelectedItem="{Binding SelectedGrade}"/>

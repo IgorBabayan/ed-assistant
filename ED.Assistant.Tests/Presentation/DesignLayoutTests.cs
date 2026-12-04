@@ -563,6 +563,43 @@ public sealed partial class DesignLayoutTests
         Assert.Contains("{Binding ClearGoalsCommand}", commands);
     }
 
+    public static TheoryData<string> Views()
+    {
+        var data = new TheoryData<string>();
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(ProjectFolder, "Presentation", "Views"), "*.axaml", SearchOption.AllDirectories)
+                     .Order(StringComparer.Ordinal))
+            data.Add(Path.GetRelativePath(ProjectFolder, file).Replace('\\', '/'));
+        return data;
+    }
+
+    /// <summary>
+    /// The ed-combo style has a MinWidth of 150: a combo box in a narrower fixed-width grid column
+    /// would spill over its neighbour unless it lowers its own MinWidth.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Views))]
+    public void ComboBoxes_FitTheirFixedWidthColumns(string view)
+    {
+        const double StyleMinWidth = 150;
+
+        foreach (var combo in Load(view).Descendants(Avalonia + "ComboBox"))
+        {
+            if (combo.Parent is not { } grid || grid.Name != Avalonia + "Grid" ||
+                (string?)grid.Attribute("ColumnDefinitions") is not { } columns)
+                continue;
+
+            var column = int.TryParse((string?)combo.Attribute("Grid.Column"), out var index) ? index : 0;
+            var widths = columns.Split(',');
+            if (column >= widths.Length || !double.TryParse(widths[column], System.Globalization.CultureInfo.InvariantCulture, out var width))
+                continue;   // Auto or star: sized to fit
+
+            var minWidth = double.TryParse((string?)combo.Attribute("MinWidth"), System.Globalization.CultureInfo.InvariantCulture, out var own)
+                ? own
+                : ((string?)combo.Attribute("Classes"))?.Split(' ').Contains("ed-combo") == true ? StyleMinWidth : 0;
+            Assert.True(minWidth <= width, $"{view}: a ComboBox needs {minWidth} px in a {width} px column");
+        }
+    }
+
     [Fact]
     public void Dashboard_WarningOnlyWhileTheJournalFolderIsMissing()
     {
