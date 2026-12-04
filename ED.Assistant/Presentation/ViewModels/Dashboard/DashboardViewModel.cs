@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using ED.Assistant.Application.Evaluation;
 using ED.Assistant.Application.Exobiology;
@@ -186,7 +187,7 @@ public partial class DashboardViewModel : LoadableViewModel
 		}
 		catch (Exception ex)
 		{
-			System.Diagnostics.Debug.WriteLine($"Unsold value read failed: {ex}");
+			Debug.WriteLine($"Unsold value read failed: {ex}");
 		}
 	}
 
