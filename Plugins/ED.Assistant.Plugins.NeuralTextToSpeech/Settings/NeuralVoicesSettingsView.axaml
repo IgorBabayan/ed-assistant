@@ -1,0 +1,39 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:s="using:ED.Assistant.Plugins.NeuralTextToSpeech.Settings"
+             x:Class="ED.Assistant.Plugins.NeuralTextToSpeech.Settings.NeuralVoicesSettingsView"
+             x:DataType="s:NeuralVoicesSettingsViewModel">
+    <StackPanel Spacing="10">
+        <TextBlock Text="{Binding Instructions}" TextWrapping="Wrap"/>
+
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+            <TextBlock Text="Voices folder:" VerticalAlignment="Center"/>
+            <SelectableTextBlock Grid.Column="1" Text="{Binding VoicesFolder}"
+                                 VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <Button Grid.Column="2" Content="Open folder"
+                    Command="{Binding OpenFolderCommand}"
+                    CommandParameter="{Binding $parent[Window]}"/>
+        </Grid>
+
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="Download voices…"
+                    Command="{Binding OpenModelsPageCommand}"
+                    CommandParameter="{Binding $parent[Window]}"/>
+            <Button Content="Refresh" Command="{Binding RefreshCommand}"/>
+        </StackPanel>
+
+        <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" Opacity="0.8"
+                   IsVisible="{Binding StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+
+        <ItemsControl ItemsSource="{Binding Models}" IsVisible="{Binding HasModels}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="s:VoiceModelRow">
+                    <StackPanel Margin="0,0,0,6">
+                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Opacity="0.7"/>
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </StackPanel>
+</UserControl>
