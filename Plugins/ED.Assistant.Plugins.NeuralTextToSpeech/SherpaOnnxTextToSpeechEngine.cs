@@ -43,11 +43,26 @@ internal sealed class SherpaOnnxTextToSpeechEngine : ITextToSpeechEngine, IDispo
     public string Id => EngineId;
     public string Name => "Neural voices (sherpa-onnx)";
 
-    /// <summary>Supported OS/CPU and at least one usable voice model: a file-name check, cached for seconds.</summary>
-    public bool IsAvailable => _platformSupported && _catalog.GetSnapshot().HasUsableVoices;
+    /// <summary>Listed in Settings → Voice wherever the native libraries run, voice models or not.</summary>
+    public bool IsAvailable => _platformSupported;
 
+    /// <summary>
+    /// At least one usable voice model: until then the host never picks this engine on its own.
+    /// A file-name check, cached for seconds.
+    /// </summary>
+    public bool IsReady => _platformSupported && _catalog.GetSnapshot().HasUsableVoices;
+
+    /// <summary>Throws with setup instructions when no voice model is installed: Settings → Voice shows the message.</summary>
     public Task<IReadOnlyList<SpeechVoice>> GetVoicesAsync(CancellationToken cancellationToken = default)
-        => Task.Run(() => _catalog.GetSnapshot(refresh: true).Voices(), cancellationToken);
+        => Task.Run(() =>
+        {
+            var snapshot = _catalog.GetSnapshot(refresh: true);
+            return snapshot.HasUsableVoices ? snapshot.Voices() : throw new InvalidOperationException(NoVoicesMessage);
+        }, cancellationToken);
+
+    internal string NoVoicesMessage =>
+        "no voice model installed yet. Add one in Settings → Plugins → Neural Text-to-Speech (gear button), " +
+        $"or extract a Piper or Kokoro model into {_catalog.Root}.";
 
     // Off the caller's thread: Settings → Test calls this from the UI thread, and opening the
     // audio device or loading a model blocks
@@ -86,8 +101,7 @@ internal sealed class SherpaOnnxTextToSpeechEngine : ITextToSpeechEngine, IDispo
         // "System default", or the saved voice was deleted: speak rather than stay silent
         return snapshot.Default is { } fallback
             ? (fallback, 0)
-            : throw new InvalidOperationException(
-                $"No neural voice is installed. Extract a Piper or Kokoro model into {_catalog.Root}.");
+            : throw new InvalidOperationException(char.ToUpperInvariant(NoVoicesMessage[0]) + NoVoicesMessage[1..]);
     }
 
     private async Task SpeakCoreAsync(string text, SpeechOptions options, CancellationToken cancellationToken)

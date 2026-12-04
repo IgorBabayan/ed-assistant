@@ -141,7 +141,10 @@ public sealed class SpeechService : ISpeechService, IDisposable
 			StopAll();
 	}
 
-	/// <summary>The engine saved in settings if it is available, otherwise the first available one.</summary>
+	/// <summary>
+	/// The engine saved in settings if it is available, otherwise the first one that is available and ready
+	/// (one still waiting for setup, like a neural engine without a voice model, would only stay silent).
+	/// </summary>
 	internal static ITextToSpeechEngine? SelectEngine(IReadOnlyList<ITextToSpeechEngine> engines, string? engineId)
 	{
 		ITextToSpeechEngine? first = null;
@@ -153,10 +156,24 @@ public sealed class SpeechService : ISpeechService, IDisposable
 			if (engineId is not null && string.Equals(engine.Id, engineId, StringComparison.Ordinal))
 				return engine;
 
-			first ??= engine;
+			if (first is null && IsReady(engine))
+				first = engine;
 		}
 
 		return first;
+	}
+
+	internal static bool IsReady(ITextToSpeechEngine engine)
+	{
+		try
+		{
+			return engine.IsReady;
+		}
+		catch (Exception ex)
+		{
+			Trace.WriteLine($"Text-to-speech engine {engine.GetType().FullName} failed its readiness check: {ex}");
+			return false;
+		}
 	}
 
 	internal static bool IsAvailable(ITextToSpeechEngine engine)

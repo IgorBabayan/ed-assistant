@@ -11,14 +11,12 @@
             <SelectableTextBlock Grid.Column="1" Text="{Binding VoicesFolder}"
                                  VerticalAlignment="Center" TextWrapping="Wrap"/>
             <Button Grid.Column="2" Content="Open folder"
-                    Command="{Binding OpenFolderCommand}"
-                    CommandParameter="{Binding $parent[Window]}"/>
+                    Command="{Binding OpenFolderCommand}"/>
         </Grid>
 
         <StackPanel Orientation="Horizontal" Spacing="8">
             <Button Content="Download voices…"
-                    Command="{Binding OpenModelsPageCommand}"
-                    CommandParameter="{Binding $parent[Window]}"/>
+                    Command="{Binding OpenModelsPageCommand}"/>
             <Button Content="Refresh" Command="{Binding RefreshCommand}"/>
         </StackPanel>
 
