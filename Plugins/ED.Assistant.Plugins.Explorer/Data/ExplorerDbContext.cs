@@ -12,6 +12,8 @@ public sealed class ExplorerDbContext(DbContextOptions<ExplorerDbContext> option
 
     public DbSet<ExplorerBody> Bodies => Set<ExplorerBody>();
     public DbSet<ExplorerJournalCursor> Cursors => Set<ExplorerJournalCursor>();
+    public DbSet<ExplorerDiscovery> Discoveries => Set<ExplorerDiscovery>();
+    public DbSet<ExplorerMeta> Meta => Set<ExplorerMeta>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -32,6 +34,26 @@ public sealed class ExplorerDbContext(DbContextOptions<ExplorerDbContext> option
             b.HasKey(x => x.Id);
             b.Property(x => x.Id).ValueGeneratedNever();
             b.Property(x => x.FileName).IsRequired();
+        });
+
+        modelBuilder.Entity<ExplorerDiscovery>(b =>
+        {
+            b.ToTable("ExplorerDiscovery");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Key).IsRequired();
+            b.Property(x => x.StarSystem).IsRequired();
+            b.Property(x => x.Name).IsRequired();
+            b.Property(x => x.Detail).IsRequired();
+            b.Property(x => x.Region).IsRequired();
+            b.HasIndex(x => x.Key).IsUnique();
+            b.HasIndex(x => x.Date);
+        });
+
+        modelBuilder.Entity<ExplorerMeta>(b =>
+        {
+            b.ToTable("ExplorerMeta");
+            b.HasKey(x => x.Key);
+            b.Property(x => x.Value).IsRequired();
         });
     }
 }

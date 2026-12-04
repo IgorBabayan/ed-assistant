@@ -8,8 +8,8 @@
 
         <!-- Shown in Settings > Addons (read without loading the assembly) -->
         <AssemblyTitle>Explorer</AssemblyTitle>
-        <Description>Tracks unsold exploration data (FSS / DSS scans) and estimates its value.</Description>
-        <Version>1.2.0</Version>
+        <Description>Tracks unsold exploration data (FSS / DSS scans) and estimates its value; keeps a log of your first discoveries, first mapped bodies, first footfalls and codex entries.</Description>
+        <Version>1.3.0</Version>
         <!-- Ships inside the app and is installed on first start (installer/bundle-plugins.sh);
              plugins without it are only offered for download -->
         <EdPluginBundled>true</EdPluginBundled>

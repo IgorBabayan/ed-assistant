@@ -3,6 +3,8 @@
   "tables": [
     "ExplorerBody",
     "ExplorerJournalCursor",
+    "ExplorerDiscovery",
+    "ExplorerMeta",
     "__ExplorerMigrationsHistory"
   ]
 }
