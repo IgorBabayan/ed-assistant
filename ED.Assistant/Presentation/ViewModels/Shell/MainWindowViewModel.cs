@@ -10,6 +10,9 @@ using ED.Assistant.Presentation.ViewModels.Journal;
 using ED.Assistant.Presentation.ViewModels.Material;
 using ED.Assistant.Presentation.ViewModels.Settings;
 using ED.Assistant.Presentation.ViewModels.ShipLocker;
+using ED.Assistant.Presentation.ViewModels.Ships;
+using ED.Assistant.Presentation.ViewModels.Missions;
+using ED.Assistant.Presentation.ViewModels.Mining;
 using ED.Assistant.Presentation.ViewModels.System;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -186,6 +189,10 @@ public partial class MainWindowViewModel : LoadableViewModel
 		NavigationItems.Add(new NavigationItemViewModel("Ship Locker", NavigationIcons.ShipLocker, NavigateToShipLockerViewCommand, typeof(ShipLockerViewModel)));
 		NavigationItems.Add(new NavigationItemViewModel("Exobiology", NavigationIcons.Exobiology, NavigateToExobilogicalViewCommand, typeof(ExobiologyViewModel)));
 		NavigationItems.Add(new NavigationItemViewModel("Engineering", NavigationIcons.Engineering, NavigateToEngineeringViewCommand, typeof(EngineeringViewModel)));
+		// No design pictures for these yet: Material icons, like the plugin pages
+		NavigationItems.Add(new NavigationItemViewModel("Ship", global::Material.Icons.MaterialIconKind.Rocket, NavigateToShipViewCommand, typeof(ShipViewModel)));
+		NavigationItems.Add(new NavigationItemViewModel("Missions", global::Material.Icons.MaterialIconKind.ClipboardListOutline, NavigateToMissionsViewCommand, typeof(MissionsViewModel)));
+		NavigationItems.Add(new NavigationItemViewModel("Mining", global::Material.Icons.MaterialIconKind.Pickaxe, NavigateToMiningViewCommand, typeof(MiningViewModel)));
 		NavigationItems.Add(new NavigationItemViewModel("Evaluator", NavigationIcons.Evaluator, NavigateToEvaluatorViewCommand, typeof(EvaluatorViewModel)));
 		NavigationItems.Add(new NavigationItemViewModel("Journal", NavigationIcons.Journal, NavigateToJournalViewCommand, typeof(JournalViewModel)));
 
@@ -271,6 +278,33 @@ public partial class MainWindowViewModel : LoadableViewModel
 		if (NavigationStore.CurrentViewModel is not ShipLockerViewModel)
 		{
 			await _navigationService.NavigateToAsync<ShipLockerViewModel>(cancellationToken);
+		}
+	}
+
+	[RelayCommand]
+	private async Task NavigateToShipView(CancellationToken cancellationToken = default)
+	{
+		if (NavigationStore.CurrentViewModel is not ShipViewModel)
+		{
+			await _navigationService.NavigateToAsync<ShipViewModel>(cancellationToken);
+		}
+	}
+
+	[RelayCommand]
+	private async Task NavigateToMissionsView(CancellationToken cancellationToken = default)
+	{
+		if (NavigationStore.CurrentViewModel is not MissionsViewModel)
+		{
+			await _navigationService.NavigateToAsync<MissionsViewModel>(cancellationToken);
+		}
+	}
+
+	[RelayCommand]
+	private async Task NavigateToMiningView(CancellationToken cancellationToken = default)
+	{
+		if (NavigationStore.CurrentViewModel is not MiningViewModel)
+		{
+			await _navigationService.NavigateToAsync<MiningViewModel>(cancellationToken);
 		}
 	}
 

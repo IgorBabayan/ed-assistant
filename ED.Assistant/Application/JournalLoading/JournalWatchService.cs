@@ -4,6 +4,7 @@ using System.Text;
 using System.Threading.Channels;
 using ED.Assistant.Application.Evaluation;
 using ED.Assistant.Application.Exobiology;
+using ED.Assistant.Application.Missions;
 using ED.Assistant.Application.Notifications;
 using ED.Assistant.Application.Plugins;
 using ED.Assistant.Application.Route;
@@ -24,6 +25,7 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 	private readonly INavRouteWatchService _routeWatch;
 	private readonly IRouteTracker _routeTracker;
 	private readonly IPluginJournalPublisher? _plugins;
+	private readonly IMissionExpiryWatcher? _missionExpiry;
 	
 	private FileSystemWatcher? _watcher;
 	private CancellationTokenSource? _cancellation;
@@ -34,7 +36,8 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 	public JournalWatchService(IJournalStateStore stateStore, IJournalStateApplier journalStateApplier,
 		IEvaluatorSyncService evaluatorSync, BioSignalAlerter bioAlerter, BioSignalAlerter alertService,
 		IStatusWatchService statusWatch, ISampleDistanceTracker sampleTracker,
-		INavRouteWatchService routeWatch, IRouteTracker routeTracker, IPluginJournalPublisher? plugins = null)
+		INavRouteWatchService routeWatch, IRouteTracker routeTracker, IPluginJournalPublisher? plugins = null,
+		IMissionExpiryWatcher? missionExpiry = null)
 	{
 		_stateStore = stateStore;
 		_journalStateApplier = journalStateApplier;
@@ -45,6 +48,7 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 		_routeWatch = routeWatch;
 		_routeTracker = routeTracker;
 		_plugins = plugins;
+		_missionExpiry = missionExpiry;
 	}
 
 	public async Task StartAsync(string logFolder, CancellationToken cancellationToken = default)
@@ -104,6 +108,8 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 		// NavRoute.json too: the plotted route for the route tracker, placed by the loaded journals
 		var loaded = _stateStore.CurrentState;
 		_routeTracker.OnJournal(loaded.CurrentSystemAddress, loaded.FSDJump);
+		// Missions loaded from the journals: those close to expiring are said while the game runs
+		_missionExpiry?.OnMissions(loaded.Missions, IsPlaying(loaded));
 		try
 		{
 			await _routeWatch.StartAsync(logFolder, cancellationToken);
@@ -116,6 +122,7 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 
 	private void Stop()
 	{
+		_missionExpiry?.Stop();
 		_watcher?.Dispose();
 		_watcher = null;
 		_cancellation?.Cancel();
@@ -196,6 +203,8 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 		await TrackSamplesAsync(state.PendingAnnouncements, cancellationToken);
 		// Cheap when nothing moved: the tracker ignores a jump it has already seen
 		_routeTracker.OnJournal(state.CurrentSystemAddress, state.FSDJump);
+		// Cheap when nothing changed: the watcher compares the log by reference
+		_missionExpiry?.OnMissions(state.Missions, IsPlaying(state));
 		_alertService.Publish(state.PendingAlerts, systemName);
 		state.PendingAlerts.Clear();
 		_alertService.PublishAnnouncements(state.PendingAnnouncements, systemName);
@@ -237,6 +246,9 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 			Debug.WriteLine($"Plugin journal publish failed: {ex}");
 		}
 	}
+
+	/// <summary>Logged in and not shut down: mission warnings are only said while the game runs.</summary>
+	private static bool IsPlaying(JournalState state) => state.Session is { End: null };
 
 	// Pins each live sample to the current Status.json position (before the announcements are cleared)
 	private async Task TrackSamplesAsync(List<Announcement> announcements, CancellationToken cancellationToken)

@@ -5,6 +5,8 @@ using ED.Assistant.Application.Evaluation;
 using ED.Assistant.Application.Exobiology;
 using ED.Assistant.Application.Route;
 using ED.Assistant.Domain.Config;
+using ED.Assistant.Domain.Missions;
+using ED.Assistant.Domain.Mining;
 using ED.Assistant.Domain.Types;
 using ED.Assistant.Plugins;
 
@@ -13,8 +15,8 @@ namespace ED.Assistant.Application.Notifications;
 /// <summary>
 /// Speaks what happens in game through the voice chosen in Settings → Voice: biological signals,
 /// organic samples (with the colony range to the next one), "clear to sample" once the commander is
-/// outside that range, undiscovered systems, first footfalls, and unsold data at risk when the hull
-/// is low.
+/// outside that range, undiscovered systems, first footfalls, unsold data at risk when the hull
+/// is low, missions about to expire, and motherlodes or valuable asteroids found by prospectors.
 /// The wording comes from the templates of Settings → Voice. Live journal lines only (the watcher);
 /// loading old journals never speaks. Without a text-to-speech plugin <see cref="ISpeechService.Say"/>
 /// returns at once, so this costs nothing.
@@ -91,6 +93,10 @@ public sealed class VoiceAnnouncer(ISpeechService speech, Func<VoiceSettings?> s
                         ["system"] = systemName ?? string.Empty
                     }, SpeechPriority.High);
                     break;
+
+                case ProspectAlert prospect:
+                    Prospected(prospect.Prospect);
+                    break;
             }
         }
         catch (Exception ex)
@@ -130,6 +136,59 @@ public sealed class VoiceAnnouncer(ISpeechService speech, Func<VoiceSettings?> s
             ["destination"] = progress.Destination.StarSystem,
             ["jumps"] = progress.JumpsLeft.ToString(CultureInfo.InvariantCulture)
         }, SpeechPriority.High);
+    }
+
+    /// <summary>A mission has <paramref name="left"/> before it expires.</summary>
+    public void MissionExpiring(Mission mission, TimeSpan left)
+    {
+        Say(VoiceTemplates.MissionExpiring, new Dictionary<string, string>
+        {
+            ["mission"] = mission.Name,
+            ["time"] = SpokenDuration(left),
+            ["destination"] = string.IsNullOrWhiteSpace(mission.DestinationSystem) ? "unknown" : mission.DestinationSystem,
+            ["reward"] = SpokenCredits(mission.Reward)
+        }, SpeechPriority.High);
+    }
+
+    // A motherlode is said even when its other materials are dull: cracking it is the point
+    private void Prospected(Prospect prospect)
+    {
+        var values = new Dictionary<string, string>
+        {
+            ["content"] = string.IsNullOrWhiteSpace(prospect.Content) ? "unknown" : prospect.Content.ToLowerInvariant(),
+            ["remaining"] = $"{Math.Round(prospect.Remaining).ToString(CultureInfo.InvariantCulture)} percent"
+        };
+
+        if (prospect.HasMotherlode)
+        {
+            values["material"] = prospect.Motherlode!;
+            Say(VoiceTemplates.MiningMotherlode, values, SpeechPriority.High);
+            return;
+        }
+
+        if (prospect.BestValuable is not { } best)
+            return;
+
+        values["material"] = best.Name;
+        values["percent"] = $"{Math.Round(best.Percent).ToString(CultureInfo.InvariantCulture)} percent";
+        Say(VoiceTemplates.MiningProspect, values, SpeechPriority.Normal);
+    }
+
+    /// <summary>"45 minutes", "1 hour 5 minutes", "less than a minute".</summary>
+    internal static string SpokenDuration(TimeSpan duration)
+    {
+        var minutes = (int)Math.Round(Math.Max(0, duration.TotalMinutes));
+        if (minutes < 1)
+            return "less than a minute";
+
+        var hours = minutes / 60;
+        minutes %= 60;
+        var parts = new List<string>(2);
+        if (hours > 0)
+            parts.Add(hours == 1 ? "1 hour" : $"{hours.ToString(CultureInfo.InvariantCulture)} hours");
+        if (minutes > 0)
+            parts.Add(minutes == 1 ? "1 minute" : $"{minutes.ToString(CultureInfo.InvariantCulture)} minutes");
+        return string.Join(' ', parts);
     }
 
     private async Task SampleAsync(SampleAlert alert, string? systemName)

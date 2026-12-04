@@ -1,5 +1,8 @@
 ﻿using ED.Assistant.Domain.Engineering;
+using ED.Assistant.Domain.Mining;
+using ED.Assistant.Domain.Missions;
 using ED.Assistant.Domain.Session;
+using ED.Assistant.Domain.Ships;
 using ED.Assistant.Domain.Types;
 
 namespace ED.Assistant.Domain.Events;
@@ -28,6 +31,18 @@ public sealed class JournalState
     public RankEvent? Ranks { get; set; }
     public FSDJumpEvent? FSDJump { get; set; }
     public ShipLockerEvent? ShipLocker { get; set; }
+
+    /// <summary>The ship flown, from the last Loadout; null before one. Immutable, shared by snapshots.</summary>
+    public ShipLoadout? Ship { get; set; }
+
+    /// <summary>The stored ships. Immutable, shared by snapshots.</summary>
+    public ShipFleet Fleet { get; set; } = ShipFleet.Empty;
+
+    /// <summary>Active missions and the ones handed in this session. Immutable, shared by snapshots.</summary>
+    public MissionLog Missions { get; set; } = MissionLog.Empty;
+
+    /// <summary>Prospects, refined tons and limpets since the last login. Immutable, shared by snapshots.</summary>
+    public MiningStats Mining { get; set; } = MiningStats.Empty;
 
     public List<ScanOrganicEvent> Organics { get; } = [];
     public List<EvaluatorChange> PendingEvaluatorChanges { get; } = [];
@@ -70,7 +85,8 @@ public sealed class JournalState
         {
             FileName = FileName, LastEvent = LastEvent, Commander = Commander,
             LoadGame = LoadGame, Materials = Materials, Inventory = Inventory, Session = Session, Ranks = Ranks, FSDJump = FSDJump,
-            ShipLocker = ShipLocker, Location = Location, Log = Log
+            ShipLocker = ShipLocker, Location = Location, Log = Log,
+            Ship = Ship, Fleet = Fleet, Missions = Missions, Mining = Mining
         };
         copy.Organics.AddRange(Organics);
         copy.Footfalls.UnionWith(Footfalls);

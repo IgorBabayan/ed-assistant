@@ -28,6 +28,9 @@ public static partial class VoiceTemplates
     public const string DataAtRisk = "DataAtRisk";
     public const string UndiscoveredSystem = "UndiscoveredSystem";
     public const string FirstFootfall = "FirstFootfall";
+    public const string MissionExpiring = "MissionExpiring";
+    public const string MiningMotherlode = "MiningMotherlode";
+    public const string MiningProspect = "MiningProspect";
 
     private static readonly string[] SamplePlaceholders = ["species", "genus", "distance", "value", "body", "samples", "remaining"];
 
@@ -97,7 +100,34 @@ public static partial class VoiceTemplates
             "Stepped onto a body nobody has walked on before.",
             "First footfall on {body}. Biological samples here are worth five times more.",
             ["body", "system"],
-            new Dictionary<string, string> { ["body"] = "body 2 a", ["system"] = "Byeia Aod ZB-F c11-8" })
+            new Dictionary<string, string> { ["body"] = "body 2 a", ["system"] = "Byeia Aod ZB-F c11-8" }),
+        new(MissionExpiring, "Mission expiring",
+            "An active mission has an hour or less left; said once per mission.",
+            "{mission} expires in {time}. Destination {destination}.",
+            ["mission", "time", "destination", "reward"],
+            new Dictionary<string, string>
+            {
+                ["mission"] = "Deliver 12 units of Gold",
+                ["time"] = "45 minutes",
+                ["destination"] = "Sol",
+                ["reward"] = "1.2 million credits"
+            }),
+        new(MiningMotherlode, "Motherlode found",
+            "A prospector limpet found an asteroid with a core to crack.",
+            "Motherlode. {material} core, material content {content}.",
+            ["material", "content", "remaining"],
+            new Dictionary<string, string> { ["material"] = "Alexandrite", ["content"] = "high", ["remaining"] = "100 percent" }),
+        new(MiningProspect, "Valuable asteroid",
+            "A prospector limpet found a valuable material (platinum, painite, low temperature diamonds...) at 15 percent or more.",
+            "{material} {percent}. Material content {content}.",
+            ["material", "percent", "content", "remaining"],
+            new Dictionary<string, string>
+            {
+                ["material"] = "Platinum",
+                ["percent"] = "32 percent",
+                ["content"] = "high",
+                ["remaining"] = "100 percent"
+            })
     ];
 
     public static VoiceTemplate Get(string key) => All.First(t => t.Key == key);

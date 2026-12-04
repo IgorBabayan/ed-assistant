@@ -1,7 +1,9 @@
 ﻿using System.IO;
 using System.Runtime.CompilerServices;
 using ED.Assistant.Domain.Engineering;
+using ED.Assistant.Domain.Mining;
 using ED.Assistant.Domain.Session;
+using ED.Assistant.Domain.Ships;
 using ED.Assistant.Domain.Types;
 
 namespace ED.Assistant.Application.State;
@@ -34,8 +36,35 @@ internal class JournalStateApplier : IJournalStateApplier
 		SaaScanCompleteEvent.EventName,
 		DiedEvent.EventName,
 		ShutdownEvent.EventName,
-		HullDamageEvent.EventName
+		HullDamageEvent.EventName,
+		// Ship page: the fitted ship and the stored ones
+		LoadoutEvent.EventName,
+		StoredShipsEvent.EventName,
+		ShipyardEvent.SwapEventName,
+		ShipyardEvent.BuyEventName,
+		ShipyardEvent.SellEventName,
+		ShipyardEvent.TransferEventName,
+		ShipyardEvent.SellOnRebuyEventName,
+		// Missions page
+		MissionsEvent.EventName,
+		MissionAcceptedEvent.EventName,
+		MissionEndedEvent.CompletedEventName,
+		MissionEndedEvent.FailedEventName,
+		MissionEndedEvent.AbandonedEventName,
+		MissionRedirectedEvent.EventName,
+		// Mining page
+		ProspectedAsteroidEvent.EventName,
+		MiningRefinedEvent.EventName,
+		LaunchDroneEvent.EventName,
+		AsteroidCrackedEvent.EventName,
+		CargoEvent.EventName,
+		DronesTradeEvent.BuyEventName,
+		DronesTradeEvent.SellEventName,
+		EjectCargoEvent.EventName
 	};
+
+	/// <summary>The limpets' name in the cargo hold.</summary>
+	private const string LimpetCargo = "drones";
 
 	/// <summary>The hull warning is said from this health down (0…1).</summary>
 	internal const double HullWarningHealth = 0.5;
@@ -136,6 +165,8 @@ internal class JournalStateApplier : IJournalStateApplier
 				state.LoadGame = e;
 				// A login starts a new session
 				state.Session = new SessionStats(e.Timestamp);
+				state.Missions = state.Missions.ResetCounters();
+				state.Mining = state.Mining.Restart();
 			});
 
 		aggregator.RegisterLast<MaterialsEvent>(
@@ -147,6 +178,9 @@ internal class JournalStateApplier : IJournalStateApplier
 			});
 
 		RegisterMaterialChanges(dispatcher, state);
+		RegisterShipEvents(dispatcher, state);
+		RegisterMissionEvents(dispatcher, state);
+		RegisterMiningEvents(dispatcher, state);
 
 		aggregator.RegisterLast<RankEvent>(
 			RankEvent.EventName,
@@ -327,6 +361,75 @@ internal class JournalStateApplier : IJournalStateApplier
 				changes[i] = (materials[i].Name, sign * materials[i].Count);
 			state.Inventory = state.Inventory.With(changes);
 		}
+	}
+
+	/// <summary>The ship flown (Loadout) and the stored ones (StoredShips and the shipyard events after it).</summary>
+	private static void RegisterShipEvents(IJournalEventDispatcher dispatcher, JournalState state)
+	{
+		dispatcher.On<LoadoutEvent>(LoadoutEvent.EventName, e => state.Ship = ShipLoadout.From(e));
+		dispatcher.On<StoredShipsEvent>(StoredShipsEvent.EventName, e => state.Fleet = ShipFleet.From(e));
+		// Swap: the ship taken out leaves the fleet, the one flown until now stays at the shipyard
+		dispatcher.On<ShipyardEvent>(ShipyardEvent.SwapEventName,
+			e => state.Fleet = state.Fleet.Store(e.StoreShipId, e.StoreOldShip, e.ShipId, state.Ship));
+		// Buy: the old ship is kept (StoreOldShip) or sold (SellOldShip, nothing to keep)
+		dispatcher.On<ShipyardEvent>(ShipyardEvent.BuyEventName,
+			e => state.Fleet = state.Fleet.Store(e.StoreShipId, e.StoreOldShip, null, state.Ship));
+		dispatcher.On<ShipyardEvent>(ShipyardEvent.SellEventName, e => state.Fleet = state.Fleet.Remove(e.SellShipId));
+		dispatcher.On<ShipyardEvent>(ShipyardEvent.SellOnRebuyEventName, e => state.Fleet = state.Fleet.Remove(e.SellShipId));
+		dispatcher.On<ShipyardEvent>(ShipyardEvent.TransferEventName,
+			e => state.Fleet = state.Fleet.Transfer(e.ShipId, e.Timestamp, e.TransferTime));
+	}
+
+	/// <summary>Accepted, handed in, failed, abandoned, redirected; the login list sets them straight.</summary>
+	private static void RegisterMissionEvents(IJournalEventDispatcher dispatcher, JournalState state)
+	{
+		dispatcher.On<MissionsEvent>(MissionsEvent.EventName, e => state.Missions = state.Missions.Reconcile(e));
+		dispatcher.On<MissionAcceptedEvent>(MissionAcceptedEvent.EventName, e => state.Missions = state.Missions.Accept(e));
+		dispatcher.On<MissionEndedEvent>(MissionEndedEvent.CompletedEventName, e => state.Missions = state.Missions.End(e));
+		dispatcher.On<MissionEndedEvent>(MissionEndedEvent.FailedEventName, e => state.Missions = state.Missions.End(e));
+		dispatcher.On<MissionEndedEvent>(MissionEndedEvent.AbandonedEventName, e => state.Missions = state.Missions.End(e));
+		dispatcher.On<MissionRedirectedEvent>(MissionRedirectedEvent.EventName, e => state.Missions = state.Missions.Redirect(e));
+	}
+
+	/// <summary>Prospects (announced when worth it), refined tons, cracked cores and the limpets in the hold.</summary>
+	private static void RegisterMiningEvents(IJournalEventDispatcher dispatcher, JournalState state)
+	{
+		dispatcher.On<ProspectedAsteroidEvent>(ProspectedAsteroidEvent.EventName, e =>
+		{
+			var prospect = Prospect.From(e);
+			state.Mining = state.Mining.WithProspect(prospect);
+			if (prospect.IsWorthAnnouncing)
+				state.PendingAnnouncements.Add(new ProspectAlert(state.CurrentSystemAddress ?? 0, prospect));
+		});
+		dispatcher.On<MiningRefinedEvent>(MiningRefinedEvent.EventName,
+			e => state.Mining = state.Mining.WithRefined(e.Timestamp, MiningMaterials.Display(e.Type, e.TypeLocalised)));
+		dispatcher.On<AsteroidCrackedEvent>(AsteroidCrackedEvent.EventName,
+			e => state.Mining = state.Mining.WithCracked(e.Timestamp));
+		dispatcher.On<LaunchDroneEvent>(LaunchDroneEvent.EventName,
+			e => state.Mining = state.Mining.WithLaunch(e.Type));
+		dispatcher.On<CargoEvent>(CargoEvent.EventName, e =>
+		{
+			// Only the ship's hold, and only the lines that list it (login): later lines just give a total
+			if (e.Inventory is null || !string.Equals(e.Vessel ?? "Ship", "Ship", StringComparison.OrdinalIgnoreCase))
+				return;
+
+			var limpets = 0;
+			foreach (var item in e.Inventory)
+			{
+				if (string.Equals(item.Name, LimpetCargo, StringComparison.OrdinalIgnoreCase))
+					limpets += item.Count;
+			}
+			state.Mining = state.Mining.WithLimpets(limpets);
+		});
+		dispatcher.On<DronesTradeEvent>(DronesTradeEvent.BuyEventName,
+			e => state.Mining = state.Mining.WithLimpetChange(e.Count));
+		dispatcher.On<DronesTradeEvent>(DronesTradeEvent.SellEventName,
+			e => state.Mining = state.Mining.WithLimpetChange(-e.Count));
+		dispatcher.On<EjectCargoEvent>(EjectCargoEvent.EventName, e =>
+		{
+			if (string.Equals(e.Type, LimpetCargo, StringComparison.OrdinalIgnoreCase))
+				state.Mining = state.Mining.WithLimpetChange(-e.Count);
+		});
 	}
 
 	private static async IAsyncEnumerable<string> CaptureAsync(JournalLog log, IAsyncEnumerable<string> lines,

@@ -1,0 +1,231 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Ships"
+             xmlns:ships="using:ED.Assistant.Presentation.Helpers.Ships"
+             mc:Ignorable="d" d:DesignWidth="1402" d:DesignHeight="780"
+             x:Class="ED.Assistant.Presentation.Views.Ships.ShipView"
+             x:DataType="vm:ShipViewModel">
+	<!-- Ship page: header with the planner links, stat tiles, the fitted modules by group and the
+	     stored ships. A ship has some 40 modules: plain items controls, no virtualization needed. -->
+	<Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
+
+		<!-- Header -->
+		<Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+			<materialIcons:MaterialIcon Grid.Column="0" Kind="Rocket" Width="44" Height="44"
+			                            VerticalAlignment="Center"
+			                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+
+			<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+				<TextBlock Classes="ed-page-title" Text="{Binding Display.Title}"/>
+				<TextBlock Classes="ed-page-subtitle" Text="{Binding Display.Subtitle}"/>
+			</StackPanel>
+
+			<StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+				<Button Classes="ed-button"
+				        ToolTip.Tip="Open this ship in EDSY (the loadout travels in the link)"
+				        Command="{Binding OpenEdsyCommand}">
+					<StackPanel Orientation="Horizontal" Spacing="8">
+						<materialIcons:MaterialIcon Kind="OpenInNew" Width="18" Height="18"/>
+						<TextBlock VerticalAlignment="Center" Text="EDSY"/>
+					</StackPanel>
+				</Button>
+				<Button Classes="ed-button"
+				        ToolTip.Tip="Open this ship in Coriolis (the loadout travels in the link)"
+				        Command="{Binding OpenCoriolisCommand}">
+					<StackPanel Orientation="Horizontal" Spacing="8">
+						<materialIcons:MaterialIcon Kind="OpenInNew" Width="18" Height="18"/>
+						<TextBlock VerticalAlignment="Center" Text="Coriolis"/>
+					</StackPanel>
+				</Button>
+			</StackPanel>
+		</Grid>
+
+		<!-- Stat tiles -->
+		<Grid Grid.Row="1" ColumnDefinitions="*,*,*,*,*" ColumnSpacing="12">
+			<Border Grid.Column="0" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="Cash" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Value"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding Display.Value}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+
+			<Border Grid.Column="1" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="Restore" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Rebuy"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding Display.Rebuy}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+
+			<Border Grid.Column="2" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="MapMarkerPath" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Max jump range"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding Display.JumpRange}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+
+			<Border Grid.Column="3" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="PackageVariantClosed" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Cargo · Fuel"/>
+						<StackPanel Orientation="Horizontal" Spacing="8">
+							<TextBlock Classes="ed-stat-value" Text="{Binding Display.Cargo}"/>
+							<TextBlock Classes="ed-text s14 muted" VerticalAlignment="Center" Text="{Binding Display.Fuel}"/>
+						</StackPanel>
+					</StackPanel>
+				</Grid>
+			</Border>
+
+			<Border Grid.Column="4" Classes="ed-stat" Classes.warning="{Binding Display.IsHullDamaged}">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="Wrench" Width="36" Height="36"
+					                            Foreground="{StaticResource SecondaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Hull · Mass"/>
+						<StackPanel Orientation="Horizontal" Spacing="8">
+							<TextBlock Classes="ed-stat-value" Text="{Binding Display.Hull}"/>
+							<TextBlock Classes="ed-text s14 muted" VerticalAlignment="Center" Text="{Binding Display.Mass}"/>
+						</StackPanel>
+					</StackPanel>
+				</Grid>
+			</Border>
+		</Grid>
+
+		<Grid Grid.Row="2" ColumnDefinitions="*,340" ColumnSpacing="16">
+
+			<!-- Modules -->
+			<Border Grid.Column="0" Classes="ed-panel" Padding="12">
+				<Grid RowDefinitions="Auto,*" RowSpacing="8">
+					<Grid ColumnDefinitions="*,Auto" Margin="4,0">
+						<TextBlock Classes="ed-heading" Text="MODULES"/>
+						<TextBlock Grid.Column="1" Classes="ed-text s14 muted" VerticalAlignment="Center"
+						           Text="{Binding Display.Engineered}"/>
+					</Grid>
+
+					<ScrollViewer Grid.Row="1" Classes="ed-scroll"
+					              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+						<ItemsControl ItemsSource="{Binding ModuleGroups}">
+							<ItemsControl.ItemsPanel>
+								<ItemsPanelTemplate>
+									<StackPanel Spacing="14"/>
+								</ItemsPanelTemplate>
+							</ItemsControl.ItemsPanel>
+							<ItemsControl.ItemTemplate>
+								<DataTemplate x:DataType="ships:ModuleGroupRow">
+									<StackPanel Spacing="4">
+										<TextBlock Classes="ed-column-title" Margin="6,0,0,2" Text="{Binding Header}"/>
+										<ItemsControl ItemsSource="{Binding Modules}">
+											<ItemsControl.ItemsPanel>
+												<ItemsPanelTemplate>
+													<StackPanel Spacing="4"/>
+												</ItemsPanelTemplate>
+											</ItemsControl.ItemsPanel>
+											<ItemsControl.ItemTemplate>
+												<DataTemplate x:DataType="ships:ModuleRow">
+													<Border Classes="ed-tile" MinHeight="52" Padding="12,6">
+														<Grid ColumnDefinitions="52,*,Auto,64" ColumnSpacing="12">
+															<TextBlock Grid.Column="0" Classes="ed-text s16 bold"
+															           VerticalAlignment="Center"
+															           Foreground="{StaticResource PrimaryAccentBrush}"
+															           Text="{Binding Rating}"/>
+
+															<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+																<StackPanel Orientation="Horizontal" Spacing="8">
+																	<TextBlock Classes="ed-text s15 bold" Text="{Binding Name}"/>
+																	<TextBlock Classes="ed-text s13 muted" VerticalAlignment="Center"
+																	           IsVisible="{Binding IsOff}" Text="(off)"/>
+																</StackPanel>
+																<TextBlock Classes="ed-text s13 muted" Text="{Binding Details}"/>
+															</StackPanel>
+
+															<StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right"
+															            Spacing="2" IsVisible="{Binding IsEngineered}">
+																<StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+																	<TextBlock Classes="ed-text s14" VerticalAlignment="Center" Text="{Binding Engineering}"/>
+																	<Border Classes="ed-grade" Tag="{Binding GradeTag}" Height="24">
+																		<TextBlock Text="{Binding GradeTag}"/>
+																	</Border>
+																</StackPanel>
+																<TextBlock Classes="ed-text s13 muted" HorizontalAlignment="Right"
+																           IsVisible="{Binding HasExperimental}"
+																           Text="{Binding Experimental}"/>
+															</StackPanel>
+
+															<TextBlock Grid.Column="3" Classes="ed-text s14"
+															           HorizontalAlignment="Right" VerticalAlignment="Center"
+															           Classes.muted="{Binding !IsDamaged}"
+															           ToolTip.Tip="Module health"
+															           Text="{Binding Health}"/>
+														</Grid>
+													</Border>
+												</DataTemplate>
+											</ItemsControl.ItemTemplate>
+										</ItemsControl>
+									</StackPanel>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+					</ScrollViewer>
+
+					<TextBlock Grid.Row="1" Classes="ed-text s15 muted"
+					           HorizontalAlignment="Center" VerticalAlignment="Center"
+					           IsVisible="{Binding !Display.HasShip}"
+					           Text="No loadout yet. Start the game or load your journals."/>
+				</Grid>
+			</Border>
+
+			<!-- Stored ships -->
+			<Border Grid.Column="1" Classes="ed-panel" Padding="12">
+				<Grid RowDefinitions="Auto,Auto,*" RowSpacing="8">
+					<TextBlock Classes="ed-heading" Margin="4,0" Text="FLEET"/>
+					<TextBlock Grid.Row="1" Classes="ed-hint" Margin="4,0" Text="{Binding FleetSummary}"/>
+
+					<ScrollViewer Grid.Row="2" Classes="ed-scroll"
+					              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+						<ItemsControl ItemsSource="{Binding Fleet}">
+							<ItemsControl.ItemsPanel>
+								<ItemsPanelTemplate>
+									<StackPanel Spacing="6"/>
+								</ItemsPanelTemplate>
+							</ItemsControl.ItemsPanel>
+							<ItemsControl.ItemTemplate>
+								<DataTemplate x:DataType="ships:FleetRow">
+									<Border Classes="ed-tile" MinHeight="0" Padding="12,8">
+										<StackPanel Spacing="2">
+											<Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+												<TextBlock Classes="ed-text s15 bold" TextTrimming="CharacterEllipsis" Text="{Binding Name}"/>
+												<TextBlock Grid.Column="1" Classes="ed-text s14" Text="{Binding Value}"/>
+											</Grid>
+											<TextBlock Classes="ed-text s13 muted" Text="{Binding Type}"/>
+											<TextBlock Classes="ed-text s13 muted" TextWrapping="Wrap" Text="{Binding Location}"/>
+											<Border Classes="ed-status pending" Margin="0,4,0,0" Height="24"
+											        IsVisible="{Binding HasStatus}">
+												<TextBlock Text="{Binding Status}"/>
+											</Border>
+										</StackPanel>
+									</Border>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+					</ScrollViewer>
+				</Grid>
+			</Border>
+		</Grid>
+	</Grid>
+</UserControl>

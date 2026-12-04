@@ -20,6 +20,12 @@
              xmlns:evaluatorVm="clr-namespace:ED.Assistant.Presentation.ViewModels.Evaluator"
              xmlns:evaluator="clr-namespace:ED.Assistant.Presentation.Views.Evaluator"
              xmlns:plugin="clr-namespace:ED.Assistant.Presentation.ViewModels.Plugin"
+             xmlns:shipsVm="using:ED.Assistant.Presentation.ViewModels.Ships"
+             xmlns:ships="using:ED.Assistant.Presentation.Views.Ships"
+             xmlns:missionsVm="using:ED.Assistant.Presentation.ViewModels.Missions"
+             xmlns:missions="using:ED.Assistant.Presentation.Views.Missions"
+             xmlns:miningVm="using:ED.Assistant.Presentation.ViewModels.Mining"
+             xmlns:mining="using:ED.Assistant.Presentation.Views.Mining"
              RequestedThemeVariant="Default">
 	<!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
 
@@ -80,6 +86,18 @@
 
 		<DataTemplate DataType="{x:Type evaluatorVm:EvaluatorViewModel}">
 			<evaluator:EvaluatorView />
+		</DataTemplate>
+
+		<DataTemplate DataType="{x:Type shipsVm:ShipViewModel}">
+			<ships:ShipView />
+		</DataTemplate>
+
+		<DataTemplate DataType="{x:Type missionsVm:MissionsViewModel}">
+			<missions:MissionsView />
+		</DataTemplate>
+
+		<DataTemplate DataType="{x:Type miningVm:MiningViewModel}">
+			<mining:MiningView />
 		</DataTemplate>
 		
 		<DataTemplate DataType="plugin:PluginPageHostViewModel">

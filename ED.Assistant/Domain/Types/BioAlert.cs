@@ -1,3 +1,5 @@
+using ED.Assistant.Domain.Mining;
+
 namespace ED.Assistant.Domain.Types;
 
 public sealed record BioAlert(
@@ -39,3 +41,6 @@ public sealed record FirstFootfallAlert(
     long SystemAddress,
     int BodyId,
     string BodyName) : Announcement(SystemAddress);
+
+/// <summary>A prospector limpet found a motherlode or a valuable material in a good proportion.</summary>
+public sealed record ProspectAlert(long SystemAddress, Prospect Prospect) : Announcement(SystemAddress);
