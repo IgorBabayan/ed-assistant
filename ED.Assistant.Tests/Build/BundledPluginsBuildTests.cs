@@ -75,6 +75,18 @@ public sealed class BundledPluginsBuildTests
                     < job.IndexOf("codesign --force", StringComparison.Ordinal), "plugins must be in the bundle before it is signed");
     }
 
+    // Settings → Plugins offers an update only when the catalog's version is higher than the installed one:
+    // a plugin changed without raising <Version> never reaches existing installs
+    [Theory]
+    [MemberData(nameof(PluginProjects))]
+    public void EveryPlugin_DeclaresAVersionTheUpdateCheckCanCompare(string name)
+        => Assert.NotNull(ED.Assistant.Plugins.PluginVersions.Parse(Property(name, "Version")));
+
+    [Fact]
+    public void NeuralTextToSpeech_IsPastItsFirstRelease()
+        => Assert.True(ED.Assistant.Plugins.PluginVersions.Parse(Property("ED.Assistant.Plugins.NeuralTextToSpeech", "Version"))
+                       > new Version(1, 0, 0), "1.0.0 shipped without the settings fixes: installs must see an update");
+
     [Fact]
     public void BundleScript_SelectsPluginsByTheirProjectProperty()
     {

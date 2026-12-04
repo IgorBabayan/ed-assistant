@@ -120,6 +120,7 @@ internal static class ServiceCollectionExtensions
 				.AddSingleton<ISystemStructureBuilder, SystemStructureBuilder>()
 				.AddSingleton<IPluginInstaller, PluginInstaller>()
 				.AddSingleton<IPluginShop>(_ => PluginShop.CreateDefault())
+				.AddSingleton<IPluginAutoUpdater, PluginAutoUpdater>()
 				.AddSingleton(sp => new SpeechService(ResolveSpeechEngines(sp),
 					sp.GetRequiredService<ISettingsStorage>(), sp.GetRequiredService<IPathFinder>()))
 				.AddSingleton<ISpeechService>(sp => sp.GetRequiredService<SpeechService>());

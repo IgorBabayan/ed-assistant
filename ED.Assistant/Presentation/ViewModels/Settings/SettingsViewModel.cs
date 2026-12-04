@@ -35,6 +35,10 @@ public partial class SettingsViewModel : BaseViewModel
 	[ObservableProperty]
 	public partial bool AutoUpdate { get; set; }
 
+	/// <summary>Settings → Plugins: installed plugins update in the background and apply on the next start.</summary>
+	[ObservableProperty]
+	public partial bool AutoUpdatePlugins { get; set; } = true;
+
 	/// <summary>Page shown (General, Voice, Plugins); the plugin catalog is fetched the first time Plugins is shown.</summary>
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(IsGeneralPage), nameof(IsVoicePage), nameof(IsPluginsPage),
@@ -95,6 +99,7 @@ public partial class SettingsViewModel : BaseViewModel
 		HidePartialPredictions = settings.HidePartialPredictions;
 		ReadLogsForDays = settings.ReadLogsForDays;
 		AutoUpdate = settings.AutoUpdate;
+		AutoUpdatePlugins = settings.AutoUpdatePlugins;
 
 		Plugins.Load(settings);
 		Voice.Load(settings.Voice);
@@ -124,6 +129,7 @@ public partial class SettingsViewModel : BaseViewModel
 				? (int)Math.Clamp(days, 0, int.MaxValue)
 				: AppSettings.DefaultReadLogsForDays,
 			AutoUpdate = AutoUpdate,
+			AutoUpdatePlugins = AutoUpdatePlugins,
 			Addons = Plugins.BuildStates(),
 			Voice = Voice.Build()
 		}, cancellationToken);
