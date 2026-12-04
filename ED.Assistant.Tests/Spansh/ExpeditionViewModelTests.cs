@@ -78,12 +78,13 @@ public sealed class ExpeditionViewModelTests
     }
 
     [Fact]
-    public void Display_BodiesWithoutTheirSystemName()
+    public void BodyColumn_FullNames_WithTypeOrSpecies()
     {
-        Assert.Equal("3 · Earth-like world, 4 · Water world", ExpeditionDisplay.Bodies(Stops[0]));
-        Assert.Equal("A 2 · Stratum Tectonicas", ExpeditionDisplay.Bodies(Stops[1]));
-        Assert.Equal(string.Empty, ExpeditionDisplay.Bodies(Stops[2]));
-        Assert.Equal("Solitude 1", ExpeditionDisplay.ShortName("Sol", "Solitude 1"));
+        Assert.Equal(
+            new[] { new ExpeditionBodyRow("Sol 3", "Earth-like world"), new ExpeditionBodyRow("Sol 4", "Water world") },
+            new ExpeditionStopRow(0, Stops[0]).Bodies);
+        Assert.Equal(new ExpeditionBodyRow("Alpha Centauri A 2", "Stratum Tectonicas"), Assert.Single(new ExpeditionStopRow(1, Stops[1]).Bodies));
+        Assert.Empty(new ExpeditionStopRow(2, Stops[2]).Bodies);
     }
 
     [Fact]
@@ -121,7 +122,8 @@ public sealed class ExpeditionViewModelTests
         Assert.Equal(new[] { true, false, false }, vm.Stops.Select(r => r.IsVisited));
         Assert.Equal(new[] { false, true, false }, vm.Stops.Select(r => r.IsNext));
         Assert.Equal(("1", "0 jumps", "2 M", "Mark as not visited"), (vm.Stops[0].Number, vm.Stops[0].Jumps, vm.Stops[0].Value, vm.Stops[0].ToggleTip));
-        Assert.False(vm.Stops[2].HasBodies);
+        Assert.Equal(new[] { "Sol 3", "Sol 4" }, vm.Stops[0].Bodies.Select(b => b.Name));
+        Assert.Empty(vm.Stops[2].Bodies);
     }
 
     [Fact]

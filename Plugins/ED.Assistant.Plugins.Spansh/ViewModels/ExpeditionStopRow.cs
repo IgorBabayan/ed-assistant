@@ -4,6 +4,13 @@ using ED.Assistant.Plugins.Spansh.Routes;
 
 namespace ED.Assistant.Plugins.Spansh.ViewModels;
 
+/// <summary>A body to visit on a stop: its full name, and its type (or, for Exomastery, the species).</summary>
+public sealed record ExpeditionBodyRow(string Name, string Detail)
+{
+    public static ExpeditionBodyRow From(ExpeditionBody body) =>
+        new(body.Name, body.Species.Length > 0 ? body.Species : body.Subtype);
+}
+
 /// <summary>One stop of the route. Texts are built once; only the tick and the "next" mark change.</summary>
 public sealed partial class ExpeditionStopRow : ObservableObject
 {
@@ -12,7 +19,10 @@ public sealed partial class ExpeditionStopRow : ObservableObject
         Stop = stop;
         Number = (index + 1).ToString(CultureInfo.InvariantCulture);
         Jumps = ExpeditionDisplay.Jumps(stop.Jumps);
-        Bodies = ExpeditionDisplay.Bodies(stop);
+        var bodies = new ExpeditionBodyRow[stop.Bodies.Count];
+        for (var i = 0; i < bodies.Length; i++)
+            bodies[i] = ExpeditionBodyRow.From(stop.Bodies[i]);
+        Bodies = bodies;
         Value = stop.Value > 0 ? ExpeditionDisplay.Credits(stop.Value) : string.Empty;
     }
 
@@ -20,8 +30,8 @@ public sealed partial class ExpeditionStopRow : ObservableObject
     public string System => Stop.System;
     public string Number { get; }
     public string Jumps { get; }
-    public string Bodies { get; }
-    public bool HasBodies => Bodies.Length > 0;
+    /// <summary>The BODY column: one line per body, as Spansh lists them.</summary>
+    public IReadOnlyList<ExpeditionBodyRow> Bodies { get; }
     public string Value { get; }
 
     [ObservableProperty]

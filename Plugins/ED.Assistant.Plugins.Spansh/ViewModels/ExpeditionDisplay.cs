@@ -63,30 +63,6 @@ public sealed record ExpeditionDisplay
         return text.ToString();
     }
 
-    /// <summary>"1 · Earth-like world, A 2 · Stratum Tectonicas": the bodies, named without their system.</summary>
-    public static string Bodies(ExpeditionStop stop)
-    {
-        if (stop.Bodies.Count == 0)
-            return string.Empty;
-
-        var text = new StringBuilder();
-        foreach (var body in stop.Bodies)
-        {
-            if (text.Length > 0)
-                text.Append(", ");
-            text.Append(ShortName(stop.System, body.Name))
-                .Append(" · ")
-                .Append(body.Species.Length > 0 ? body.Species : body.Subtype);
-        }
-        return text.ToString();
-    }
-
-    /// <summary>"Sol 3" in Sol is "3"; a body named on its own keeps its name.</summary>
-    internal static string ShortName(string system, string body) =>
-        body.Length > system.Length + 1 && body.StartsWith(system, StringComparison.OrdinalIgnoreCase) && body[system.Length] == ' '
-            ? body[(system.Length + 1)..]
-            : body;
-
     public static string Jumps(int jumps) => jumps == 1 ? "1 jump" : Count(jumps) + " jumps";
 
     /// <summary>"18.4 M", "1.2 B".</summary>
