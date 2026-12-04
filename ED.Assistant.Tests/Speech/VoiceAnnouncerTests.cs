@@ -77,6 +77,7 @@ public sealed class VoiceAnnouncerTests
     private sealed class Unsold(decimal? value) : IUnsoldDataService
     {
         public decimal? UnsoldOrganicValue => value;
+        public decimal CollectedSince(DateTime start) => 0;
         public event EventHandler? Changed { add { } remove { } }
         public Task RefreshAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     }

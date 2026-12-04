@@ -141,7 +141,7 @@ public partial class DashboardViewModel : LoadableViewModel
 		var summary = DashboardSummaryBuilder.Build(state);
 
 		// The minute timer refreshes this too, so the session time moves on
-		var thisSession = SessionDisplay.From(state.Session, DateTime.UtcNow, _unsold?.UnsoldOrganicValue);
+		var thisSession = SessionDisplay.From(state.Session, DateTime.UtcNow, _unsold);
 		if (_unsold is { UnsoldOrganicValue: null } && Interlocked.Exchange(ref _unsoldRequested, 1) == 0)
 			_ = RefreshUnsoldAsync(_unsold);
 

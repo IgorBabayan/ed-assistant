@@ -38,10 +38,13 @@ public sealed record SessionStats(DateTime Start, DateTime? End = null)
 		return end > Start ? end - Start : TimeSpan.Zero;
 	}
 
-	/// <summary>Credits earned per hour of play; null in the first minutes.</summary>
-	public double? CreditsPerHour(DateTime now)
+	/// <summary>
+	/// Credits earned per hour of play; null in the first minutes. <paramref name="collected"/> adds
+	/// what was collected this session and is not sold yet (organic samples carried).
+	/// </summary>
+	public double? CreditsPerHour(DateTime now, decimal collected = 0)
 	{
 		var duration = Duration(now);
-		return duration < MinimumForRate ? null : Earnings / duration.TotalHours;
+		return duration < MinimumForRate ? null : (Earnings + (double)collected) / duration.TotalHours;
 	}
 }

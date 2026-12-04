@@ -1,4 +1,5 @@
 using System.Globalization;
+using ED.Assistant.Application.Evaluation;
 using ED.Assistant.Domain.Session;
 using ED.Assistant.Extensions;
 
@@ -23,7 +24,7 @@ public sealed record SessionDisplay
 	/// <summary>"42 scanned · 6 mapped · 3 species".</summary>
 	public string Discoveries { get; init; } = string.Empty;
 
-	/// <summary>"312.5 M" or "—".</summary>
+	/// <summary>Sold this session plus this session's samples still carried: "312.5 M" or "—".</summary>
 	public string Earned { get; init; } = string.Empty;
 
 	/// <summary>"140 M/h"; "—" in the first minutes.</summary>
@@ -35,7 +36,17 @@ public sealed record SessionDisplay
 	/// <summary>Enough unsold data that dying would hurt.</summary>
 	public bool IsAtRisk { get; init; }
 
-	public static SessionDisplay From(SessionStats? session, DateTime nowUtc, decimal? unsold)
+	/// <summary>The strip for the session, with the carried value and this session's share of it.</summary>
+	public static SessionDisplay From(SessionStats? session, DateTime nowUtc, IUnsoldDataService? unsold) =>
+		session is null
+			? Hidden
+			: From(session, nowUtc, unsold?.UnsoldOrganicValue, unsold?.CollectedSince(session.Start) ?? 0);
+
+	/// <param name="session">The session, or null before a login.</param>
+	/// <param name="nowUtc">Now, for the time played.</param>
+	/// <param name="unsold">All organic data carried, or null when not read yet.</param>
+	/// <param name="collected">The part of <paramref name="unsold"/> sampled this session: earned, but not sold yet.</param>
+	public static SessionDisplay From(SessionStats? session, DateTime nowUtc, decimal? unsold, decimal collected = 0)
 	{
 		if (session is null)
 			return Hidden;
@@ -52,8 +63,8 @@ public sealed record SessionDisplay
 			Duration = duration,
 			Travel = $"{Plural(session.Jumps, "jump")} · {session.Distance.ToString("#,0", CultureInfo.InvariantCulture)} ly",
 			Discoveries = $"{Number(session.BodiesScanned)} scanned · {Number(session.BodiesMapped)} mapped · {Number(session.SpeciesAnalysed)} species",
-			Earned = Credits(session.Earnings),
-			Rate = session.CreditsPerHour(nowUtc) is { } rate && rate > 0 ? Credits((decimal)rate) + "/h" : "—",
+			Earned = Credits(session.Earnings + collected),
+			Rate = session.CreditsPerHour(nowUtc, collected) is { } rate && rate > 0 ? Credits((decimal)rate) + "/h" : "—",
 			Unsold = Credits(unsold ?? 0),
 			IsAtRisk = unsold >= AtRiskValue
 		};
