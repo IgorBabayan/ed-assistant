@@ -45,6 +45,8 @@ public sealed class OverlayViewModelTests
     private sealed class FakeUnsold : IUnsoldDataService
     {
         public decimal? UnsoldOrganicValue { get; set; }
+        public decimal Collected { get; set; }
+        public decimal CollectedSince(DateTime start) => Collected;
         public event EventHandler? Changed;
         public void Raise() => Changed?.Invoke(this, EventArgs.Empty);
         public Task RefreshAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
@@ -164,6 +166,21 @@ public sealed class OverlayViewModelTests
 
         Assert.Equal("75 M", vm.Session.Unsold);
         Assert.True(vm.Session.IsAtRisk);
+    }
+
+    [Fact]
+    public void CollectedSamples_AreShownAsEarned()
+    {
+        _state.Update(InSystem("Sol"));   // 100 M sold this session
+        using var vm = Create();
+        vm.Activate();
+        Assert.Equal("100 M", vm.Session.Earned);
+
+        _unsold.UnsoldOrganicValue = 75_000_000;
+        _unsold.Collected = 50_000_000;
+        _unsold.Raise();
+
+        Assert.Equal("150 M", vm.Session.Earned);
     }
 
     [Fact]

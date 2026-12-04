@@ -181,4 +181,53 @@ public sealed class EvaluatorSyncServiceTests : IDisposable
         Assert.Equal(2 * value, unsold.UnsoldOrganicValue);
         Assert.Equal(2, changes);
     }
+
+    [Fact]
+    public async Task CollectedSince_IsTheCarriedRowsTakenFromTheStart()
+    {
+        var sync = new EvaluatorSyncService(_services.GetRequiredService<IServiceScopeFactory>());
+        using var unsold = new UnsoldDataService(_services.GetRequiredService<IServiceScopeFactory>(), sync, new NoImports());
+        Assert.Equal(0m, unsold.CollectedSince(At("00:00")));   // not read yet
+
+        AddRow(At("03:00"));
+        AddRow(At("01:00"));
+        await unsold.RefreshAsync();
+
+        decimal value;
+        using (var scope = _services.CreateScope())
+            value = scope.ServiceProvider.GetRequiredService<AppDbContext>().Genuses.Single(g => g.CodexName == Aurasus).Value;
+
+        Assert.Equal(2 * value, unsold.CollectedSince(At("00:00")));
+        Assert.Equal(value, unsold.CollectedSince(At("02:00")));
+        Assert.Equal(value, unsold.CollectedSince(At("03:00")));
+        Assert.Equal(0m, unsold.CollectedSince(At("04:00")));
+    }
+
+    [Fact]
+    public async Task CollectedSince_DropsSoldRows_EvenWhenTheTotalStaysTheSame()
+    {
+        var sync = new EvaluatorSyncService(_services.GetRequiredService<IServiceScopeFactory>());
+        using var unsold = new UnsoldDataService(_services.GetRequiredService<IServiceScopeFactory>(), sync, new NoImports());
+        var changes = 0;
+        unsold.Changed += (_, _) => changes++;
+
+        AddRow(At("01:00"));
+        await unsold.RefreshAsync();
+        Assert.Equal(0m, unsold.CollectedSince(At("02:00")));
+
+        // The old sample is sold and a new one of the same species is taken: same total
+        using (var scope = _services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var row = db.Evaluators.Single();
+            row.IsActive = false;
+            row.DateSold = At("02:30");
+            db.SaveChanges();
+        }
+        AddRow(At("03:00"));
+        await unsold.RefreshAsync();
+
+        Assert.Equal(2, changes);
+        Assert.Equal<decimal?>(unsold.UnsoldOrganicValue, unsold.CollectedSince(At("02:00")));
+    }
 }

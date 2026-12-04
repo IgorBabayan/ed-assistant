@@ -135,7 +135,7 @@ public sealed partial class OverlayViewModel : ObservableObject, IDisposable
 	internal void Apply(JournalState state)
 	{
 		var system = OverlaySystemDisplay.From(state);
-		var session = SessionDisplay.From(state.Session, DateTime.UtcNow, _unsold?.UnsoldOrganicValue);
+		var session = SessionDisplay.From(state.Session, DateTime.UtcNow, _unsold);
 		if (system == CurrentSystem && session == Session)
 			return;
 

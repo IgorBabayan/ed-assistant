@@ -6,6 +6,12 @@ public interface IUnsoldDataService
 	/// <summary>Credits, or null until first read from the database.</summary>
 	decimal? UnsoldOrganicValue { get; }
 
+	/// <summary>
+	/// Credits of the carried samples taken at or after <paramref name="start"/> (journal time, UTC):
+	/// what this session collected and has not sold yet. 0 until first read.
+	/// </summary>
+	decimal CollectedSince(DateTime start);
+
 	/// <summary>Raised on a background thread when the value changed.</summary>
 	event EventHandler? Changed;
 
