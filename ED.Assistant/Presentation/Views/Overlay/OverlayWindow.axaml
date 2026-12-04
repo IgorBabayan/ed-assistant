@@ -4,6 +4,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
         xmlns:controls="using:ED.Assistant.Presentation.Controls"
+        xmlns:overlay="using:ED.Assistant.Presentation.Helpers.Overlay"
         xmlns:plugins="using:ED.Assistant.Plugins"
         xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Overlay"
         mc:Ignorable="d" d:DesignWidth="340" d:DesignHeight="300"
@@ -32,8 +33,13 @@
 			<!-- Current system and its biology -->
 			<Grid ColumnDefinitions="*,Auto" ColumnSpacing="2">
 				<StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
-					<TextBlock Classes="ed-text s16 bold" TextTrimming="CharacterEllipsis"
-					           Text="{Binding CurrentSystem.SystemName}"/>
+					<!-- The system name copies itself, like everywhere else; the placeholder before the game doesn't -->
+					<controls:CopyableTextBlock Classes="ed-text s16 bold" TextTrimming="CharacterEllipsis"
+					                            IsVisible="{Binding !CurrentSystem.IsWaiting}"
+					                            Text="{Binding CurrentSystem.SystemName}"/>
+					<TextBlock Classes="ed-text s16 bold muted" TextTrimming="CharacterEllipsis"
+					           IsVisible="{Binding CurrentSystem.IsWaiting}"
+					           Text="{x:Static overlay:OverlaySystemDisplay.WaitingText}"/>
 					<TextBlock Classes="ed-text s13 overlay-biology"
 					           IsVisible="{Binding CurrentSystem.HasBiology}"
 					           Text="{Binding CurrentSystem.Biology}"/>

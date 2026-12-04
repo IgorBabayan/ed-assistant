@@ -619,6 +619,9 @@ public sealed partial class DesignLayoutTests
         Assert.Contains("{Binding Sample.IsVisible}", sections);
         Assert.Contains("{Binding Session.IsVisible}", sections);
 
+        // The placeholder before the game is plain text: only real system names are copy links
+        Assert.Contains(window.Descendants(Avalonia + "TextBlock"), e => (string?)e.Attribute("Text") == "{x:Static overlay:OverlaySystemDisplay.WaitingText}");
+
         // Plugins' blocks (IPluginOverlaySection)
         var plugins = Assert.Single(window.Descendants(Avalonia + "ItemsControl"), e => (string?)e.Attribute("ItemsSource") == "{Binding PluginSections}");
         Assert.Equal("{Binding HasPluginSections}", (string?)plugins.Attribute("IsVisible"));
@@ -676,7 +679,7 @@ public sealed partial class DesignLayoutTests
             .Where(e => ((string?)e.Attribute("Text"))?.Contains("SystemName}", StringComparison.Ordinal) == true)
             .ToArray();
 
-        Assert.Equal(3, shown.Length); // header, current system card, CMDR profile location
+        Assert.Equal(4, shown.Length); // header, current system card, CMDR profile location, overlay
         Assert.All(shown, e => Assert.Equal(Controls + "CopyableTextBlock", e.Name));
     }
 

@@ -93,6 +93,8 @@ public sealed class OverlayViewModelTests
     {
         Assert.Same(OverlaySystemDisplay.Waiting, OverlaySystemDisplay.From(new JournalState()));
         Assert.False(OverlaySystemDisplay.Waiting.HasBiology);
+        Assert.True(OverlaySystemDisplay.Waiting.IsWaiting);
+        Assert.False(OverlaySystemDisplay.From(InSystem("Sol")).IsWaiting);
     }
 
     [Fact]

@@ -7,9 +7,15 @@ public sealed record OverlaySystemDisplay
 {
 	private const string Biological = "$SAA_SignalType_Biological;";
 
-	public static OverlaySystemDisplay Waiting { get; } = new() { SystemName = "Waiting for the game…" };
+	public const string WaitingText = "Waiting for the game…";
 
+	/// <summary>Before the journal names a system: the header shows <see cref="WaitingText"/>, which is not copyable.</summary>
+	public static OverlaySystemDisplay Waiting { get; } = new();
+
+	/// <summary>The current system; empty while <see cref="IsWaiting"/>.</summary>
 	public string SystemName { get; init; } = string.Empty;
+
+	public bool IsWaiting => SystemName.Length == 0;
 
 	/// <summary>"7 biological signals on 3 bodies"; empty when none.</summary>
 	public string Biology { get; init; } = string.Empty;
