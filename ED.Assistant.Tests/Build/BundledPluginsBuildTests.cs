@@ -1,0 +1,104 @@
+using System.Xml.Linq;
+
+namespace ED.Assistant.Tests.Build;
+
+/// <summary>
+/// Only Explorer and Market Connector ship with the app; every other plugin is download-only,
+/// in release packages and in Debug builds alike.
+/// </summary>
+public sealed class BundledPluginsBuildTests
+{
+    private static readonly string[] Bundled = ["ED.Assistant.Plugins.Explorer", "ED.Assistant.Plugins.MarketConnector"];
+
+    private static readonly string Root = FindRoot();
+    private static readonly string BuildWorkflow = File.ReadAllText(Path.Combine(Root, ".github", "workflows", "build.yml"));
+
+    private static IReadOnlyList<string> ProjectNames()
+        => [.. Directory.GetFiles(Path.Combine(Root, "Plugins"), "*.csproj", SearchOption.AllDirectories)
+            .Select(p => Path.GetFileNameWithoutExtension(p))
+            .Order(StringComparer.Ordinal)];
+
+    public static TheoryData<string> PluginProjects()
+    {
+        var data = new TheoryData<string>();
+        foreach (var name in ProjectNames())
+            data.Add(name);
+        return data;
+    }
+
+    [Fact]
+    public void OnlyExplorerAndMarketConnector_AreBundled()
+    {
+        var bundled = ProjectNames()
+            .Where(name => Property(name, "EdPluginBundled") == "true")
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal(Bundled, bundled);
+    }
+
+    [Theory]
+    [MemberData(nameof(PluginProjects))]
+    public void DebugBuilds_DeployOnlyBundledPlugins_ByDefault(string name)
+    {
+        var condition = DeployTarget(name)?.Attribute("Condition")?.Value ?? "";
+
+        Assert.Contains("'$(Configuration)' == 'Debug'", condition);
+        if (Bundled.Contains(name))
+            Assert.DoesNotContain("EdDeployPlugin", condition);
+        else
+            Assert.Contains("'$(EdDeployPlugin)' == 'true'", condition);
+    }
+
+    [Theory]
+    [InlineData("linux", "bash installer/bundle-plugins.sh publish/linux-x64/plugins")]
+    [InlineData("windows", "bash installer/bundle-plugins.sh publish/win-x64/plugins")]
+    [InlineData("macos", "cp -R build/bundled-plugins/. publish/$RID/plugins/")]
+    public void EveryPlatformPackage_ShipsTheBundledPlugins(string job, string command)
+    {
+        var section = Job(job);
+
+        Assert.Contains(command, section);
+        // Bundled after the app is published and before it is packaged
+        Assert.True(section.IndexOf("dotnet publish $PROJECT", StringComparison.Ordinal)
+                    < section.IndexOf("bundle-plugins.sh", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void BundleScript_SelectsPluginsByTheirProjectProperty()
+    {
+        var script = File.ReadAllText(Path.Combine(Root, "installer", "bundle-plugins.sh"));
+
+        Assert.Contains("-getProperty:EdPluginBundled", script);
+        Assert.Contains("Plugins/*/*.csproj", script);
+        Assert.Contains("$dest/$name/$name.dll", script);
+    }
+
+    private static string? Property(string name, string property)
+        => Project(name).Descendants(property).Select(e => e.Value.Trim()).LastOrDefault();
+
+    private static XElement? DeployTarget(string name)
+        => Project(name).Elements("Target").FirstOrDefault(t => (string?)t.Attribute("Name") == "DeployPluginLocally");
+
+    private static XElement Project(string name)
+        => XDocument.Load(Path.Combine(Root, "Plugins", name, name + ".csproj")).Root!;
+
+    private static string Job(string name)
+    {
+        var start = BuildWorkflow.IndexOf($"\n  {name}:\n", StringComparison.Ordinal);
+        Assert.True(start >= 0, $"job '{name}' not found");
+
+        var next = BuildWorkflow.IndexOf("\n  # ───", start + 1, StringComparison.Ordinal);
+        return next > 0 ? BuildWorkflow[start..next] : BuildWorkflow[start..];
+    }
+
+    private static string FindRoot()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "ED.Assistant", "ED.Assistant.csproj")))
+                return dir.FullName;
+        }
+
+        throw new DirectoryNotFoundException("Repository root not found above the test output folder");
+    }
+}

@@ -130,6 +130,9 @@ public class App : Avalonia.Application
 
         // Before discovery: updates installed while their plugin was running are swapped in now
         PluginInstaller.ApplyPendingInstalls(pluginsRoot);
+        // Explorer and Market Connector ship with the app: installed (and so enabled) on first start;
+        // every other plugin is only offered for download
+        BundledPlugins.Install(BundledPlugins.DefaultSource, pluginsRoot);
         var catalog = PluginCatalog.Create(pluginsRoot);
         // DbPathProvider has no dependencies; needed here because the container isn't built yet
         var databasePath = new DbPathProvider().GetDatabasePath();

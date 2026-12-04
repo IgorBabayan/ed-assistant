@@ -138,7 +138,7 @@ internal sealed class PluginInstaller(PluginCatalog catalog) : IPluginInstaller
 	/// Replaces <paramref name="target"/> with <paramref name="source"/> using two renames, so a failure leaves
 	/// the old version in place. The plugin's data folder (<c>_data</c>) is separate and untouched.
 	/// </summary>
-	private static bool TryReplace(string root, string target, string source)
+	internal static bool TryReplace(string root, string target, string source)
 	{
 		if (!Directory.Exists(target))
 		{
@@ -174,7 +174,7 @@ internal sealed class PluginInstaller(PluginCatalog catalog) : IPluginInstaller
 	private static PluginDescriptor Describe(string key, string directory)
 		=> PluginLoader.Describe(key, directory, IOPath.Combine(directory, key + ".dll"));
 
-	private static void TryDeleteDirectory(string path)
+	internal static void TryDeleteDirectory(string path)
 	{
 		try
 		{
@@ -187,7 +187,7 @@ internal sealed class PluginInstaller(PluginCatalog catalog) : IPluginInstaller
 		}
 	}
 
-	private static void TryDeleteIfEmpty(string path)
+	internal static void TryDeleteIfEmpty(string path)
 	{
 		try
 		{

@@ -85,6 +85,10 @@ jobs:
             -p:UpdatePublicKey=$UPDATE_KEY \
             -o publish/linux-x64
 
+      # Installed into the user's plugins folder on first start; the rest are download-only
+      - name: Bundle plugins
+        run: bash installer/bundle-plugins.sh publish/linux-x64/plugins
+
       - name: Build AppImage
         run: |
           APPDIR=ED.Assistant.AppDir
@@ -170,6 +174,11 @@ jobs:
             -p:UpdatePublicKey=$UPDATE_KEY \
             -o publish/win-x64
 
+      # In the zip and the installer: installed into the user's plugins folder on first start
+      - name: Bundle plugins
+        shell: bash
+        run: bash installer/bundle-plugins.sh publish/win-x64/plugins
+
       - name: Package portable zip
         shell: pwsh
         run: Compress-Archive -Path publish/win-x64/* -DestinationPath "ED.Assistant-$env:VERSION-win-x64.zip"
@@ -225,6 +234,15 @@ jobs:
               -p:UpdateRepository=$UPDATE_REPO \
               -p:UpdatePublicKey=$UPDATE_KEY \
               -o publish/$RID
+          done
+
+      # Plugins are RID-less: built once, copied into both app bundles (Contents/MacOS/plugins)
+      - name: Bundle plugins
+        run: |
+          bash installer/bundle-plugins.sh build/bundled-plugins
+          for RID in $RIDS; do
+            mkdir -p publish/$RID/plugins
+            cp -R build/bundled-plugins/. publish/$RID/plugins/
           done
 
       # Same for both architectures, so built once
@@ -402,7 +420,8 @@ jobs:
           ls -la dist
           cat > notes.md << 'EOF'
           ### Plugins
-          Install them in Settings → Plugins: from the Available list, or with “Install from file…” and an
+          Explorer and Market Connector come with the app and are enabled on first start. The others are
+          optional; install them in Settings → Plugins: from the Available list, or with “Install from file…” and an
           `ED.Assistant.Plugins.*.zip`. Or extract the zip into the plugins folder and restart ED Assistant
           (Settings → Plugins → folder button shows the exact location):
           - Windows: `%APPDATA%\ed-assistant\plugins`
