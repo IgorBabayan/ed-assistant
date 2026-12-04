@@ -350,14 +350,7 @@ public sealed partial class PluginsSettingsViewModel : ObservableObject, IDispos
 		e.SupportsCurrentPlatform && string.Equals(e.Id, key, StringComparison.OrdinalIgnoreCase));
 
 	/// <summary>"1.2.0", "1.2.0-beta" and "1.2.0+abc" all compare as 1.2.0.</summary>
-	internal static Version? ParseVersion(string? value)
-	{
-		if (string.IsNullOrWhiteSpace(value))
-			return null;
-
-		var core = value.Split('-', '+')[0].Trim().TrimStart('v', 'V');
-		return Version.TryParse(core, out var version) ? version : null;
-	}
+	internal static Version? ParseVersion(string? value) => PluginVersions.Parse(value);
 
 	// Saves on its own, independent of the Settings dialog's Save / Cancel
 	private async Task OpenSettingsAsync(AddonItemViewModel item)

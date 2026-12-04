@@ -37,14 +37,15 @@
         <None Update="addon.json" CopyToOutputDirectory="PreserveNewest"/>
     </ItemGroup>
 
-    <!-- Debug builds copy themselves into the app's plugins folder:
+    <!-- Not bundled with the app: Debug builds copy themselves into the app's plugins folder only on request
+         (dotnet build -p:EdDeployPlugin=true), so a dev install has the same plugins as a fresh release one:
          <AppData>/ed-assistant/plugins/ED.Assistant.Plugins.LinuxTextToSpeech/
          Override with: dotnet build -p:EdPluginsRoot=/some/path -->
     <PropertyGroup>
         <EdPluginsRoot Condition="'$(EdPluginsRoot)' == ''">$([System.Environment]::GetFolderPath(SpecialFolder.ApplicationData))/ed-assistant/plugins</EdPluginsRoot>
     </PropertyGroup>
 
-    <Target Name="DeployPluginLocally" AfterTargets="Build" Condition="'$(Configuration)' == 'Debug'">
+    <Target Name="DeployPluginLocally" AfterTargets="Build" Condition="'$(Configuration)' == 'Debug' And '$(EdDeployPlugin)' == 'true'">
         <ItemGroup>
             <_PluginOutput Include="$(OutDir)**/*.*"/>
         </ItemGroup>

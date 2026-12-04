@@ -10,6 +10,9 @@
         <AssemblyTitle>Market Connector</AssemblyTitle>
         <Description>Sends market, outfitting and exploration data to EDDN, EDSM and Inara.</Description>
         <Version>0.1.0</Version>
+        <!-- Ships inside the app and is installed on first start (installer/bundle-plugins.sh);
+             plugins without it are only offered for download -->
+        <EdPluginBundled>true</EdPluginBundled>
     </PropertyGroup>
 
     <ItemGroup>

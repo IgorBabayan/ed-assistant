@@ -1,0 +1,76 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <EnableDynamicLoading>true</EnableDynamicLoading>
+        <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+        <!-- The audio callback fills PortAudio's buffer in place, without a copy per buffer -->
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
+        <!-- Shown in Settings > Plugins (read without loading the assembly) -->
+        <AssemblyTitle>Neural Text-to-Speech</AssemblyTitle>
+        <Description>Speaks ED Assistant announcements with natural-sounding offline voices (Piper, Kokoro) through sherpa-onnx. Voice models are added in its Settings tab.</Description>
+        <!-- Operating systems the plugin runs on (plugin-catalog.json): windows, linux, osx -->
+        <EdPluginPlatforms>windows;linux;osx</EdPluginPlatforms>
+        <Version>1.0.0</Version>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\ED.Assistant.Plugins.Abstractions\ED.Assistant.Plugins.Abstractions.csproj">
+            <Private>false</Private>
+            <ExcludeAssets>runtime</ExcludeAssets>
+        </ProjectReference>
+    </ItemGroup>
+
+    <!-- Same versions as the host. ExcludeAssets="runtime": at runtime these come from the host
+         (see SharedPrefixes in PluginLoadContext), compile-time + XAML/MVVM generators still work. -->
+    <ItemGroup>
+        <PackageReference Include="Avalonia" Version="12.1.3" ExcludeAssets="runtime"/>
+        <PackageReference Include="Material.Icons.Avalonia" Version="3.0.3-nightly.0.2" ExcludeAssets="runtime"/>
+        <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" ExcludeAssets="runtime"/>
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.0-rc.1.26425.128" ExcludeAssets="runtime"/>
+    </ItemGroup>
+
+    <!-- Private to the plugin: loaded into its own load context, native libraries from runtimes/<rid>/native -->
+    <ItemGroup>
+        <PackageReference Include="org.k2fsa.sherpa.onnx" Version="2.0.3"/>
+        <PackageReference Include="PortAudioSharp2" Version="1.0.6"/>
+    </ItemGroup>
+
+    <!-- sherpa-onnx brings native runtimes for every platform it supports. The app ships for
+         win-x64, linux-x64/arm64 and osx-x64/arm64 only: leave the others out of the package
+         (a direct reference with ExcludeAssets="all" overrides the transitive one). -->
+    <ItemGroup>
+        <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.android-arm64" Version="2.0.3" ExcludeAssets="all"/>
+        <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.android-x64" Version="2.0.3" ExcludeAssets="all"/>
+        <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.win-x86" Version="2.0.3" ExcludeAssets="all"/>
+        <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.win-arm64" Version="2.0.3" ExcludeAssets="all"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="ED.Assistant.Tests"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <None Update="addon.json" CopyToOutputDirectory="PreserveNewest"/>
+    </ItemGroup>
+
+    <!-- Not bundled with the app: Debug builds copy themselves into the app's plugins folder only on request
+         (dotnet build -p:EdDeployPlugin=true), so a dev install has the same plugins as a fresh release one:
+         <AppData>/ed-assistant/plugins/ED.Assistant.Plugins.NeuralTextToSpeech/
+         Override with: dotnet build -p:EdPluginsRoot=/some/path -->
+    <PropertyGroup>
+        <EdPluginsRoot Condition="'$(EdPluginsRoot)' == ''">$([System.Environment]::GetFolderPath(SpecialFolder.ApplicationData))/ed-assistant/plugins</EdPluginsRoot>
+    </PropertyGroup>
+
+    <Target Name="DeployPluginLocally" AfterTargets="Build" Condition="'$(Configuration)' == 'Debug' And '$(EdDeployPlugin)' == 'true'">
+        <ItemGroup>
+            <_PluginOutput Include="$(OutDir)**/*.*"/>
+        </ItemGroup>
+        <Copy SourceFiles="@(_PluginOutput)"
+              DestinationFiles="@(_PluginOutput->'$(EdPluginsRoot)/$(AssemblyName)/%(RecursiveDir)%(Filename)%(Extension)')"
+              SkipUnchangedFiles="true"/>
+        <Message Importance="high" Text="Neural text-to-speech plugin deployed to $(EdPluginsRoot)/$(AssemblyName)"/>
+    </Target>
+</Project>
