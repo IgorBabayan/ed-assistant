@@ -5,6 +5,7 @@ using System.Threading.Channels;
 using ED.Assistant.Application.Evaluation;
 using ED.Assistant.Application.Exobiology;
 using ED.Assistant.Application.Notifications;
+using ED.Assistant.Application.Plugins;
 using ED.Assistant.Application.Route;
 using ED.Assistant.Application.Status;
 using ED.Assistant.Domain.Types;
@@ -22,6 +23,7 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 	private readonly ISampleDistanceTracker _sampleTracker;
 	private readonly INavRouteWatchService _routeWatch;
 	private readonly IRouteTracker _routeTracker;
+	private readonly IPluginJournalPublisher? _plugins;
 	
 	private FileSystemWatcher? _watcher;
 	private CancellationTokenSource? _cancellation;
@@ -32,7 +34,7 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 	public JournalWatchService(IJournalStateStore stateStore, IJournalStateApplier journalStateApplier,
 		IEvaluatorSyncService evaluatorSync, BioSignalAlerter bioAlerter, BioSignalAlerter alertService,
 		IStatusWatchService statusWatch, ISampleDistanceTracker sampleTracker,
-		INavRouteWatchService routeWatch, IRouteTracker routeTracker)
+		INavRouteWatchService routeWatch, IRouteTracker routeTracker, IPluginJournalPublisher? plugins = null)
 	{
 		_stateStore = stateStore;
 		_journalStateApplier = journalStateApplier;
@@ -42,6 +44,7 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 		_sampleTracker = sampleTracker;
 		_routeWatch = routeWatch;
 		_routeTracker = routeTracker;
+		_plugins = plugins;
 	}
 
 	public async Task StartAsync(string logFolder, CancellationToken cancellationToken = default)
@@ -180,6 +183,7 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 	private async Task<long> ReadNewLinesAsync(string path, long position, CancellationToken cancellationToken)
 	{
 		var (lines, nextPosition) = await ReadCompleteLinesAsync(path, position, cancellationToken);
+		PublishToPlugins(path, position, nextPosition, lines);
 		if (lines.Count == 0 && _stateStore.CurrentState.PendingEvaluatorChanges.Count == 0)
 			return nextPosition;
 
@@ -213,6 +217,25 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 				_stateStore.Update(state);
 		}
 		return nextPosition;
+	}
+
+	// Plugins get the lines already read here instead of reading the journal again
+	private void PublishToPlugins(string path, long position, long nextPosition, List<string> lines)
+	{
+		if (lines.Count == 0 || _plugins is not { HasLineSubscribers: true } plugins)
+			return;
+
+		// A truncated file is read again from 0 (see ReadCompleteLinesAsync)
+		var start = nextPosition < position ? 0 : position;
+
+		try
+		{
+			plugins.PublishLines(IOPath.GetFileName(path), start, nextPosition, lines);
+		}
+		catch (Exception ex)
+		{
+			Debug.WriteLine($"Plugin journal publish failed: {ex}");
+		}
 	}
 
 	// Pins each live sample to the current Status.json position (before the announcements are cleared)

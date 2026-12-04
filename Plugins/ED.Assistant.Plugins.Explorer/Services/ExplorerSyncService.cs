@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using ED.Assistant.Plugins.Explorer.Data;
 using ED.Assistant.Plugins.Explorer.Journal;
 using Microsoft.EntityFrameworkCore;
@@ -19,8 +21,10 @@ public sealed record ExplorerSyncResult(bool IsInitialImport, string? Folder, in
 
 /// <summary>
 /// Keeps the ExplorerBody table in step with the journals. The first run reads every journal
-/// in the folder; later runs continue from the saved cursor (file + byte offset), triggered
-/// whenever the host reads new journal lines.
+/// in the folder; later runs continue from the saved cursor (file + byte offset). While the host
+/// watches the journal, its live batches (<see cref="IPluginHost.JournalLinesRead"/>) are applied
+/// directly, with no file listing or reading; any gap between a batch and the cursor (a new
+/// journal file, a missed batch) falls back to reading the files from the cursor.
 /// </summary>
 public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
 {
@@ -35,6 +39,12 @@ public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
 
     private CancellationToken _lifetime;
     private int _syncRequested;
+
+    // Live batches waiting for the sync loop, and whether one came since the last JournalChanged
+    private readonly ConcurrentQueue<PluginJournalBatch> _batches = new();
+    private int _batchSinceChange;
+    private bool _linesSubscribed;
+    private string? _folder;
 
     // In-memory state, reloaded from the DB after any failure
     private ExplorerJournalProcessor? _processor;
@@ -72,6 +82,9 @@ public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
             return;
         }
 
+        // Before the first sync: batches read during the initial import queue up and are
+        // skipped afterwards if the import already covered them
+        _linesSubscribed = TrySubscribeToLines();
         _host.JournalChanged += OnJournalChanged;
         await SyncAsync(cancellationToken);
     }
@@ -79,10 +92,50 @@ public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
     public void Dispose()
     {
         _host.JournalChanged -= OnJournalChanged;
+        if (_linesSubscribed)
+            UnsubscribeFromLines();
         _gate.Dispose();
     }
 
-    private void OnJournalChanged(object? sender, EventArgs e) => RequestSync();
+    // An older host has no JournalLinesRead: then every change is read from the files, as before
+    private bool TrySubscribeToLines()
+    {
+        try
+        {
+            SubscribeToLines();
+            return true;
+        }
+        catch (MissingMethodException)
+        {
+            return false;
+        }
+    }
+
+    // Separate, not inlined: the missing member is only resolved when this method is compiled
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void SubscribeToLines() => _host.JournalLinesRead += OnLinesRead;
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void UnsubscribeFromLines() => _host.JournalLinesRead -= OnLinesRead;
+
+    private void OnLinesRead(object? sender, PluginJournalBatch batch)
+    {
+        // Only batches with something Explorer reads (or that move the cursor across a file) matter,
+        // but every batch moves the cursor, so all are queued; the work happens in the sync loop
+        _batches.Enqueue(batch);
+        Volatile.Write(ref _batchSinceChange, 1);
+        RequestSync();
+    }
+
+    private void OnJournalChanged(object? sender, EventArgs e)
+    {
+        // The batch that caused this change is already queued: no need to read the files.
+        // A startup load or manual reload comes without a batch and still reads them.
+        if (Interlocked.Exchange(ref _batchSinceChange, 0) == 1)
+            return;
+
+        RequestSync();
+    }
 
     /// <summary>Coalesces requests: at most one run waiting behind the one in progress.</summary>
     private void RequestSync()
@@ -119,7 +172,10 @@ public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
             ExplorerSyncResult result;
             try
             {
-                result = await CatchUpAsync(cancellationToken);
+                // Nothing loaded yet (first run, or after a failure), or no live batch: the files
+                result = _processor is null || _cursor is null || _batches.IsEmpty
+                    ? await CatchUpAsync(cancellationToken)
+                    : await ApplyBatchesAsync(cancellationToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -138,9 +194,66 @@ public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
         }
     }
 
+    /// <summary>
+    /// Applies the queued live batches that continue the cursor and saves once at the end. A
+    /// batch after a gap makes it read the files from the cursor, then carry on with the queue.
+    /// </summary>
+    private async Task<ExplorerSyncResult> ApplyBatchesAsync(CancellationToken cancellationToken)
+    {
+        var processor = _processor!;
+        int added = 0, changed = 0, filesRead = 0;
+        string? pendingFile = null;
+        long pendingPosition = 0;
+
+        while (_batches.TryDequeue(out var batch))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var cursorFile = pendingFile ?? _cursor?.FileName;
+            var cursorPosition = pendingFile is null ? _cursor?.Position ?? 0 : pendingPosition;
+
+            switch (JournalBatchPosition.Decide(cursorFile, cursorPosition, batch))
+            {
+                case JournalBatchAction.Skip:
+                    continue;
+
+                case JournalBatchAction.Apply:
+                    foreach (var entry in batch.Entries)
+                        processor.Apply(entry.Event, entry.Line);
+                    pendingFile = batch.FileName;
+                    pendingPosition = batch.EndPosition;
+                    continue;
+
+                case JournalBatchAction.CatchUp:
+                    if (pendingFile is not null)
+                        (added, changed) = Add((added, changed), await FlushAsync(processor, pendingFile, pendingPosition, cancellationToken));
+                    pendingFile = null;
+
+                    // The files from the cursor include this batch's lines
+                    var caughtUp = await CatchUpAsync(cancellationToken);
+                    if (!caughtUp.IsSuccess)
+                        return caughtUp;
+                    added += caughtUp.BodiesAdded;
+                    changed += caughtUp.BodiesChanged;
+                    filesRead += caughtUp.FilesRead;
+                    processor = _processor!;
+                    continue;
+            }
+        }
+
+        if (pendingFile is not null)
+            (added, changed) = Add((added, changed), await FlushAsync(processor, pendingFile, pendingPosition, cancellationToken));
+
+        return new ExplorerSyncResult(false, _folder, filesRead, added, changed, null);
+
+        static (int Added, int Changed) Add((int Added, int Changed) total, (int Added, int Updated) flushed) =>
+            (total.Added + flushed.Added, total.Changed + flushed.Added + flushed.Updated);
+    }
+
     private async Task<ExplorerSyncResult> CatchUpAsync(CancellationToken cancellationToken)
     {
         var folder = await _host.GetJournalFolderAsync(cancellationToken);
+        _folder = folder;
         if (!Directory.Exists(folder))
             return ExplorerSyncResult.Failed($"Journal folder not found: {folder}", folder);
 

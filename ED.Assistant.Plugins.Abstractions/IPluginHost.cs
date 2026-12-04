@@ -12,4 +12,12 @@ public interface IPluginHost
     /// plugin page is on screen.
     /// </summary>
     event EventHandler? JournalChanged;
+
+    /// <summary>
+    /// The new lines themselves, each with its event name, as the auto-watcher reads them; raised
+    /// before the matching <see cref="JournalChanged"/>. Lets a plugin follow the journal without
+    /// reading the files again. Runs on the watcher's thread: keep handlers short (queue the
+    /// work). For typed events see <see cref="PluginJournalExtensions.OnJournalEvent{T}"/>.
+    /// </summary>
+    event EventHandler<PluginJournalBatch>? JournalLinesRead;
 }

@@ -152,7 +152,9 @@ public class App : Avalonia.Application
         services.AddSingleton(catalog)
 	        .AddSingleton<IPluginCatalog>(catalog)
 	        .AddSingleton<IPluginUninstaller, PluginUninstaller>()
-	        .AddSingleton<IPluginHost, PluginHost>()
+	        .AddSingleton<PluginHost>()
+	        .AddSingleton<IPluginHost>(sp => sp.GetRequiredService<PluginHost>())
+	        .AddSingleton<IPluginJournalPublisher>(sp => sp.GetRequiredService<PluginHost>())
 	        .AddSingleton<IPluginRegistry, PluginRegistry>();
     }
 
