@@ -26,7 +26,7 @@ public sealed class VoiceTemplatesTests
     [Fact]
     public void EveryTemplate_UsesOnlyItsPlaceholders_AndHasExamples()
     {
-        Assert.Equal(5, VoiceTemplates.All.Count);
+        Assert.Equal(6, VoiceTemplates.All.Count);
         Assert.Equal(VoiceTemplates.All.Count, VoiceTemplates.All.Select(t => t.Key).Distinct().Count());
 
         foreach (var template in VoiceTemplates.All)
@@ -69,4 +69,10 @@ public sealed class VoiceTemplatesTests
         Assert.Equal(VoiceTemplates.Get(VoiceTemplates.SecondSample).Default,
             VoiceTemplates.SpokenTextOf(settings, VoiceTemplates.SecondSample));
     }
+
+    [Fact]
+    public void ClearToSample_NamesTheSpecies()
+        => Assert.Equal("Clear to sample Stratum Tectonicas.",
+            VoiceTemplates.Render(VoiceTemplates.Get(VoiceTemplates.ClearToSample).Default,
+                VoiceTemplates.Get(VoiceTemplates.ClearToSample).Example));
 }

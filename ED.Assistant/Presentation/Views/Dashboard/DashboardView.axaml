@@ -14,7 +14,7 @@
 		signals 721 x 297, recent events 660 x 297, quick actions 1402 x 90. Rows and columns
 		stretch with the window.
 	-->
-	<Grid RowDefinitions="Auto,253,*,90">
+	<Grid RowDefinitions="Auto,Auto,253,*,90">
 
 		<!-- Journal folder warning: only while the folder is missing -->
 		<Border Grid.Row="0"
@@ -60,8 +60,36 @@
 			</Grid>
 		</Border>
 
+		<!-- Sample distance: only while a species is being sampled (live Status.json position) -->
+		<Border Grid.Row="1"
+		        Classes="ed-card sample-distance"
+		        Classes.clear="{Binding SampleDistance.IsClear}"
+		        Height="74"
+		        Margin="0,0,0,18"
+		        IsVisible="{Binding SampleDistance.IsVisible}">
+			<Grid ColumnDefinitions="*,Auto,320" ColumnSpacing="24" Margin="27,0,27,0">
+				<StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="2">
+					<TextBlock Classes="ed-text s21 bold" Text="{Binding SampleDistance.Species}"/>
+					<TextBlock Classes="ed-text s15 muted" Text="{Binding SampleDistance.Stage}"/>
+				</StackPanel>
+
+				<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+					<TextBlock Classes="ed-text s21 bold" HorizontalAlignment="Right" Text="{Binding SampleDistance.Distance}"/>
+					<TextBlock Classes="ed-text s15 sample-hint"
+					           Classes.clear="{Binding SampleDistance.IsClear}"
+					           HorizontalAlignment="Right"
+					           Text="{Binding SampleDistance.Hint}"/>
+				</StackPanel>
+
+				<ProgressBar Grid.Column="2"
+				             Classes="ed-meter sample-range"
+				             Classes.too-close="{Binding SampleDistance.IsTooClose}"
+				             Value="{Binding SampleDistance.Percent}"/>
+			</Grid>
+		</Border>
+
 		<!-- Current system | CMDR profile -->
-		<Grid Grid.Row="1" ColumnDefinitions="726*,659*" ColumnSpacing="17">
+		<Grid Grid.Row="2" ColumnDefinitions="726*,659*" ColumnSpacing="17">
 
 			<Border Grid.Column="0" Classes="ed-card">
 				<Grid>
@@ -236,7 +264,7 @@
 		</Grid>
 
 		<!-- Signals | Recent events -->
-		<Grid Grid.Row="2" ColumnDefinitions="721*,660*" ColumnSpacing="21" Margin="0,16,0,15">
+		<Grid Grid.Row="3" ColumnDefinitions="721*,660*" ColumnSpacing="21" Margin="0,16,0,15">
 
 			<Border Grid.Column="0" Classes="ed-card">
 				<Grid>
@@ -429,7 +457,7 @@
 		</Grid>
 
 		<!-- Quick actions -->
-		<Border Grid.Row="3" Classes="ed-card actions">
+		<Border Grid.Row="4" Classes="ed-card actions">
 			<Grid ColumnDefinitions="Auto,*">
 				<Image Classes="ed-icon"
 				       Source="/Assets/UI/Icons/card-actions.png"

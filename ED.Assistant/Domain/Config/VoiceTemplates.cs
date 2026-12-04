@@ -23,6 +23,7 @@ public static partial class VoiceTemplates
     public const string FirstSample = "SampleFirst";
     public const string SecondSample = "SampleSecond";
     public const string SampleComplete = "SampleComplete";
+    public const string ClearToSample = "ClearToSample";
     public const string UndiscoveredSystem = "UndiscoveredSystem";
     public const string FirstFootfall = "FirstFootfall";
 
@@ -53,6 +54,18 @@ public static partial class VoiceTemplates
             "The third sample: the species is analysed. {value} includes the first footfall bonus.",
             "{species} analysed. All three samples collected, worth {value}.",
             SamplePlaceholders, new Dictionary<string, string>(SampleExample) { ["samples"] = "3", ["remaining"] = "0" }),
+        new(ClearToSample, "Clear to sample",
+            "You walked or drove outside the colony range of every earlier sample: the next sample counts.",
+            "Clear to sample {species}.",
+            ["species", "genus", "distance", "samples", "remaining"],
+            new Dictionary<string, string>
+            {
+                ["species"] = "Stratum Tectonicas",
+                ["genus"] = "Stratum",
+                ["distance"] = "500 metres",
+                ["samples"] = "1",
+                ["remaining"] = "2"
+            }),
         new(UndiscoveredSystem, "Undiscovered system",
             "Arrived in a system nobody has discovered before.",
             "Undiscovered system. {system} has never been visited.",

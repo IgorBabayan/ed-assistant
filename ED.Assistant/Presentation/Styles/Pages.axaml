@@ -295,6 +295,20 @@
 		<Setter Property="VerticalAlignment" Value="Center"/>
 	</Style>
 
+	<!-- Dashboard sample distance banner: accent once clear, warning while too close -->
+	<Style Selector="Border.ed-card.sample-distance.clear">
+		<Setter Property="BorderBrush" Value="{StaticResource PrimaryAccentBrush}"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.sample-hint">
+		<Setter Property="Foreground" Value="{StaticResource WarningBorderBrush}"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.sample-hint.clear">
+		<Setter Property="Foreground" Value="{StaticResource PrimaryAccentBrush}"/>
+	</Style>
+	<Style Selector="ProgressBar.ed-meter.sample-range.too-close">
+		<Setter Property="Foreground" Value="{StaticResource WarningBorderBrush}"/>
+	</Style>
+
 	<!-- Favourite star -->
 	<Style Selector="ToggleButton.ed-star">
 		<Setter Property="Width" Value="36"/>

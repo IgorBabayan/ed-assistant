@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using ED.Assistant.Application.Catalog;
+using ED.Assistant.Application.Exobiology;
 using ED.Assistant.Domain.Config;
 using ED.Assistant.Domain.Types;
 using ED.Assistant.Plugins;
@@ -9,7 +10,8 @@ namespace ED.Assistant.Application.Notifications;
 
 /// <summary>
 /// Speaks what happens in game through the voice chosen in Settings → Voice: biological signals,
-/// organic samples (with the colony range to the next one), undiscovered systems and first footfalls.
+/// organic samples (with the colony range to the next one), "clear to sample" once the commander is
+/// outside that range, undiscovered systems and first footfalls.
 /// The wording comes from the templates of Settings → Voice. Live journal lines only (the watcher);
 /// loading old journals never speaks. Without a text-to-speech plugin <see cref="ISpeechService.Say"/>
 /// returns at once, so this costs nothing.
@@ -79,6 +81,22 @@ public sealed class VoiceAnnouncer(ISpeechService speech, Func<VoiceSettings?> s
         {
             Trace.WriteLine($"Announcing {announcement} failed: {ex}");
         }
+    }
+
+    /// <summary>
+    /// The commander is outside the colony range of every earlier sample of <paramref name="progress"/>.
+    /// The range is already known here: no catalog lookup.
+    /// </summary>
+    public void ClearToSample(SampleProgress progress)
+    {
+        Say(VoiceTemplates.ClearToSample, new Dictionary<string, string>
+        {
+            ["species"] = progress.Species,
+            ["genus"] = progress.Species.Split(' ', 2)[0],
+            ["distance"] = SpokenDistance(progress.ColonyRange),
+            ["samples"] = progress.Samples.ToString(CultureInfo.InvariantCulture),
+            ["remaining"] = (3 - progress.Samples).ToString(CultureInfo.InvariantCulture)
+        }, SpeechPriority.High);
     }
 
     private async Task SampleAsync(SampleAlert alert, string? systemName)

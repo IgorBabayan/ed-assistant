@@ -3,7 +3,10 @@ using System.IO;
 using System.Text;
 using System.Threading.Channels;
 using ED.Assistant.Application.Evaluation;
+using ED.Assistant.Application.Exobiology;
 using ED.Assistant.Application.Notifications;
+using ED.Assistant.Application.Status;
+using ED.Assistant.Domain.Types;
 
 namespace ED.Assistant.Application.JournalLoading;
 
@@ -14,6 +17,8 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 	private readonly IJournalStateApplier _journalStateApplier;
 	private readonly IEvaluatorSyncService _evaluatorSync;
 	private readonly BioSignalAlerter _alertService;
+	private readonly IStatusWatchService _statusWatch;
+	private readonly ISampleDistanceTracker _sampleTracker;
 	
 	private FileSystemWatcher? _watcher;
 	private CancellationTokenSource? _cancellation;
@@ -22,12 +27,15 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 	public bool IsRunning => _watcher is not null;
 
 	public JournalWatchService(IJournalStateStore stateStore, IJournalStateApplier journalStateApplier,
-		IEvaluatorSyncService evaluatorSync, BioSignalAlerter bioAlerter, BioSignalAlerter alertService)
+		IEvaluatorSyncService evaluatorSync, BioSignalAlerter bioAlerter, BioSignalAlerter alertService,
+		IStatusWatchService statusWatch, ISampleDistanceTracker sampleTracker)
 	{
 		_stateStore = stateStore;
 		_journalStateApplier = journalStateApplier;
 		_evaluatorSync = evaluatorSync;
 		_alertService = alertService;
+		_statusWatch = statusWatch;
+		_sampleTracker = sampleTracker;
 	}
 
 	public async Task StartAsync(string logFolder, CancellationToken cancellationToken = default)
@@ -73,6 +81,16 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 		_worker = Task.Run(() => WatchAsync(logFolder, currentFile, position, changes.Reader, token), token);
 		// Catch writes/rotation between taking the initial position and enabling the watcher.
 		changes.Writer.TryWrite(true);
+
+		// Status.json lives next to the journals: positions for the sample distance tracker
+		try
+		{
+			await _statusWatch.StartAsync(logFolder, cancellationToken);
+		}
+		catch (Exception ex) when (ex is not OperationCanceledException)
+		{
+			Debug.WriteLine($"Status watcher failed to start: {ex}");
+		}
 	}
 
 	private void Stop()
@@ -85,6 +103,7 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 	public async Task StopAsync()
 	{
 		Stop();
+		await _statusWatch.StopAsync().ConfigureAwait(false);
 		try
 		{
 			await _worker.ConfigureAwait(false);
@@ -151,6 +170,7 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 		await _journalStateApplier.ApplyFromLinesAsync(state, AsAsyncLines(lines, cancellationToken), cancellationToken);
 		
 		var systemName = state.FSDJump?.StarSystem ?? state.Location?.StarSystem;
+		await TrackSamplesAsync(state.PendingAnnouncements, cancellationToken);
 		_alertService.Publish(state.PendingAlerts, systemName);
 		state.PendingAlerts.Clear();
 		_alertService.PublishAnnouncements(state.PendingAnnouncements, systemName);
@@ -172,6 +192,26 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 				_stateStore.Update(state);
 		}
 		return nextPosition;
+	}
+
+	// Pins each live sample to the current Status.json position (before the announcements are cleared)
+	private async Task TrackSamplesAsync(List<Announcement> announcements, CancellationToken cancellationToken)
+	{
+		if (announcements.Count == 0)
+			return;
+
+		var samples = announcements.OfType<SampleAlert>().ToArray();
+		if (samples.Length == 0)
+			return;
+
+		try
+		{
+			await _sampleTracker.OnSamplesAsync(samples, cancellationToken);
+		}
+		catch (Exception ex) when (ex is not OperationCanceledException)
+		{
+			Debug.WriteLine($"Sample tracking failed: {ex}");
+		}
 	}
 
 	// Internal (not private) so ED.Assistant.Tests can exercise partial-line handling directly

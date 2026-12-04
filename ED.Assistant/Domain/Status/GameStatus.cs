@@ -1,0 +1,30 @@
+namespace ED.Assistant.Domain.Status;
+
+/// <summary>
+/// The part of the game's Status.json the assistant uses. The game rewrites the file whenever one
+/// of its values changes (several times a second while moving), so this is a small value type.
+/// </summary>
+/// <param name="Latitude">Degrees; only while near a planet surface.</param>
+/// <param name="Longitude">Degrees; only while near a planet surface.</param>
+/// <param name="PlanetRadius">Metres; only while near a planet surface.</param>
+/// <param name="BodyName">The body the position is on, when the game says it.</param>
+public readonly record struct GameStatus(
+	DateTimeOffset Timestamp,
+	uint Flags,
+	uint Flags2,
+	double? Latitude,
+	double? Longitude,
+	double? PlanetRadius,
+	string? BodyName)
+{
+	/// <summary>Flags bit 21: latitude and longitude are present.</summary>
+	public const uint HasLatLongFlag = 1u << 21;
+
+	/// <summary>Flags2 bit 0: the commander is on foot.</summary>
+	public const uint OnFootFlag = 1u;
+
+	/// <summary>A position on a planet surface that distances can be measured from.</summary>
+	public bool HasPosition => Latitude is not null && Longitude is not null && PlanetRadius is > 0;
+
+	public bool IsOnFoot => (Flags2 & OnFootFlag) != 0;
+}

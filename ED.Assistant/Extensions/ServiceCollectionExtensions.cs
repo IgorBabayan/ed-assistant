@@ -2,6 +2,7 @@
 using ED.Assistant.Application.Catalog;
 using ED.Assistant.Application.Dialog;
 using ED.Assistant.Application.Evaluation;
+using ED.Assistant.Application.Exobiology;
 using ED.Assistant.Application.Favorites;
 using ED.Assistant.Application.Linux;
 using ED.Assistant.Application.Navigation;
@@ -9,6 +10,7 @@ using ED.Assistant.Application.Notifications;
 using ED.Assistant.Application.Path;
 using ED.Assistant.Application.Settings;
 using ED.Assistant.Application.Speech;
+using ED.Assistant.Application.Status;
 using ED.Assistant.Application.Storage;
 using ED.Assistant.Application.Updates;
 using ED.Assistant.Data.Repository;
@@ -90,6 +92,12 @@ internal static class ServiceCollectionExtensions
 					() => sp.GetRequiredService<SpeechService>().CurrentSettings,
 					sp.GetRequiredService<IGenusCatalog>()))
 				.AddSingleton<BioSignalAlerter>()
+				.AddSingleton<IStatusWatchService, StatusWatchService>()
+				.AddSingleton(sp => new SampleDistanceTracker(
+					sp.GetRequiredService<IStatusWatchService>(),
+					sp.GetRequiredService<IGenusCatalog>(),
+					sp.GetRequiredService<VoiceAnnouncer>()))
+				.AddSingleton<ISampleDistanceTracker>(sp => sp.GetRequiredService<SampleDistanceTracker>())
 				.AddSingleton<IUpdateService, UpdateService>()
 				.AddSingleton<ISystemStructureBuilder, SystemStructureBuilder>()
 				.AddSingleton<IPluginInstaller, PluginInstaller>()

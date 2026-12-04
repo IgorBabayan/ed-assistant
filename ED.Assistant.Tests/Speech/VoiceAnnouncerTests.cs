@@ -1,4 +1,5 @@
 using ED.Assistant.Application.Catalog;
+using ED.Assistant.Application.Exobiology;
 using ED.Assistant.Application.Notifications;
 using ED.Assistant.Application.Speech;
 using ED.Assistant.Domain.Config;
@@ -53,6 +54,32 @@ public sealed class VoiceAnnouncerTests
         var said = Assert.Single(_speech.Said);
         Assert.Equal(text, said.Text);
         Assert.Equal(samples == 3 ? SpeechPriority.High : SpeechPriority.Normal, said.Priority);
+    }
+
+    [Fact]
+    public void ClearToSample_IsSpokenWithHighPriority()
+    {
+        Create().ClearToSample(new SampleProgress("Stratum Tectonicas", Tectonicas, System + " 2 a", 1, 500, 512));
+
+        var said = Assert.Single(_speech.Said);
+        Assert.Equal("Clear to sample Stratum Tectonicas.", said.Text);
+        Assert.Equal(SpeechPriority.High, said.Priority);
+    }
+
+    [Fact]
+    public void ClearToSample_CanBeReworded_OrMuted()
+    {
+        var progress = new SampleProgress("Stratum Tectonicas", Tectonicas, "", 2, 500, 600);
+        _settings = new VoiceSettings
+        {
+            Templates = new Dictionary<string, string> { [VoiceTemplates.ClearToSample] = "Go: {genus}, {remaining} left, range {distance}." }
+        };
+        Create().ClearToSample(progress);
+
+        _settings = new VoiceSettings { MutedAnnouncements = [VoiceTemplates.ClearToSample] };
+        Create().ClearToSample(progress);
+
+        Assert.Equal(new[] { "Go: Stratum, 1 left, range 500 metres." }, _speech.Said.Select(s => s.Text));
     }
 
     [Fact]
