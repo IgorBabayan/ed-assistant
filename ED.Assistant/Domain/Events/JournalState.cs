@@ -1,4 +1,5 @@
-﻿using ED.Assistant.Domain.Types;
+﻿using ED.Assistant.Domain.Engineering;
+using ED.Assistant.Domain.Types;
 
 namespace ED.Assistant.Domain.Events;
 
@@ -14,6 +15,12 @@ public sealed class JournalState
     public CommanderEvent? Commander { get; set; }
     public LoadGameEvent? LoadGame { get; set; }
     public MaterialsEvent? Materials { get; set; }
+
+    /// <summary>
+    /// Material counts: the last Materials event plus every change since (collected, traded,
+    /// crafted...). Immutable, shared by snapshots.
+    /// </summary>
+    public MaterialInventory Inventory { get; set; } = MaterialInventory.Unknown;
     public RankEvent? Ranks { get; set; }
     public FSDJumpEvent? FSDJump { get; set; }
     public ShipLockerEvent? ShipLocker { get; set; }
@@ -58,7 +65,7 @@ public sealed class JournalState
         var copy = new JournalState
         {
             FileName = FileName, LastEvent = LastEvent, Commander = Commander,
-            LoadGame = LoadGame, Materials = Materials, Ranks = Ranks, FSDJump = FSDJump,
+            LoadGame = LoadGame, Materials = Materials, Inventory = Inventory, Ranks = Ranks, FSDJump = FSDJump,
             ShipLocker = ShipLocker, Location = Location, Log = Log
         };
         copy.Organics.AddRange(Organics);

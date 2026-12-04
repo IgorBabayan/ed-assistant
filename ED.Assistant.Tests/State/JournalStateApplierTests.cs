@@ -303,4 +303,52 @@ public class JournalStateApplierTests
             folder.Delete(recursive: true);
         }
     }
+
+    private const string MaterialsAtLogin =
+        """{"timestamp":"2026-01-01T10:00:00Z","event":"Materials","Raw":[{"Name":"iron","Count":10},{"Name":"arsenic","Count":4}],"Manufactured":[{"Name":"chemicalmanipulators","Name_Localised":"Chemical Manipulators","Count":2}],"Encoded":[{"Name":"dataminedwake","Name_Localised":"Datamined Wake Exceptions","Count":3}]}""";
+
+    [Fact]
+    public async Task MaterialCounts_FollowEveryChangeAfterLogin()
+    {
+        var state = await ApplyAsync(
+            // Before the snapshot: nothing to apply it to
+            """{"timestamp":"2026-01-01T09:59:00Z","event":"MaterialCollected","Category":"Raw","Name":"iron","Count":50}""",
+            MaterialsAtLogin,
+            """{"timestamp":"2026-01-01T10:01:00Z","event":"MaterialCollected","Category":"Raw","Name":"iron","Count":3}""",
+            """{"timestamp":"2026-01-01T10:02:00Z","event":"MaterialDiscarded","Category":"Raw","Name":"arsenic","Count":1}""",
+            """{"timestamp":"2026-01-01T10:03:00Z","event":"MaterialTrade","MarketID":1,"TraderType":"raw","Paid":{"Material":"iron","Category":"Raw","Quantity":6},"Received":{"Material":"zinc","Category":"Raw","Quantity":1}}""",
+            """{"timestamp":"2026-01-01T10:04:00Z","event":"EngineerCraft","Slot":"FrameShiftDrive","Module":"int_hyperdrive_size5_class5","Ingredients":[{"Name":"arsenic","Count":1},{"Name":"chemicalmanipulators","Name_Localised":"Chemical Manipulators","Count":1},{"Name":"dataminedwake","Name_Localised":"Datamined Wake Exceptions","Count":1}],"Engineer":"Felicity Farseer","EngineerID":300100,"BlueprintID":128673694,"BlueprintName":"FSD_LongRange","Level":5,"Quality":0.5}""",
+            """{"timestamp":"2026-01-01T10:05:00Z","event":"Synthesis","Name":"FSD Basic","Materials":[{"Name":"iron","Count":1},{"Name":"vanadium","Count":1}]}""",
+            """{"timestamp":"2026-01-01T10:06:00Z","event":"MissionCompleted","Faction":"F","Name":"Mission_Delivery","MissionID":1,"MaterialsReward":[{"Name":"dataminedwake","Name_Localised":"Datamined Wake Exceptions","Category":"$MICRORESOURCE_CATEGORY_Encoded;","Count":2}]}""",
+            """{"timestamp":"2026-01-01T10:07:00Z","event":"TechnologyBroker","BrokerType":"guardian","Materials":[{"Name":"iron","Count":2,"Category":"Raw"}],"Commodities":[{"Name":"gold","Count":10}]}""",
+            """{"timestamp":"2026-01-01T10:08:00Z","event":"EngineerContribution","Engineer":"Felicity Farseer","EngineerID":300100,"Type":"Materials","Material":"chemicalmanipulators","Quantity":1,"TotalQuantity":1}""",
+            """{"timestamp":"2026-01-01T10:09:00Z","event":"EngineerContribution","Engineer":"Elvira Martuuk","EngineerID":300160,"Type":"Commodity","Commodity":"soontillrelics","Quantity":3,"TotalQuantity":3}""",
+            """{"timestamp":"2026-01-01T10:10:00Z","event":"ScientificResearch","MarketID":1,"Name":"arsenic","Category":"Raw","Count":1}""");
+
+        var inventory = state.Inventory;
+        Assert.True(inventory.IsKnown);
+        Assert.Equal(10 + 3 - 6 - 1 - 2, inventory["iron"]);
+        Assert.Equal(1, inventory["zinc"]);
+        Assert.Equal(4 - 1 - 1 - 1, inventory["arsenic"]);
+        Assert.Equal(0, inventory["chemicalmanipulators"]);
+        Assert.Equal(3 - 1 + 2, inventory["dataminedwake"]);
+        Assert.Equal(0, inventory["vanadium"]);
+        Assert.Equal(0, inventory["gold"]);
+
+        // Read for the counts only: not recent events
+        Assert.DoesNotContain(state.RecentEvents, e => e.Event is "MaterialCollected" or "EngineerCraft" or "MissionCompleted");
+    }
+
+    [Fact]
+    public async Task MaterialCounts_RestartAtEachLogin_AndSnapshotsShareThem()
+    {
+        var state = await ApplyAsync(
+            MaterialsAtLogin,
+            """{"timestamp":"2026-01-01T10:01:00Z","event":"MaterialCollected","Category":"Raw","Name":"iron","Count":3}""",
+            MaterialsAtLogin);
+
+        Assert.Equal(10, state.Inventory["iron"]);
+        Assert.Same(state.Inventory, state.CreateSnapshot().Inventory);
+        Assert.False(new JournalState().Inventory.IsKnown);
+    }
 }

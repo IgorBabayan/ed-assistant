@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-		xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+		xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+		xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia">
 	<!--
 		Building blocks of the redesigned pages (System, Materials, Ship Locker, Settings):
 		page header, inputs, stat tiles, filter lists, table rows, meters and type / grade pills.
@@ -333,6 +334,52 @@
 	</Style>
 	<Style Selector="TextBlock.ed-text.route-kind">
 		<Setter Property="Opacity" Value="0.7"/>
+	</Style>
+
+	<!-- Engineering page: shopping list lines, material rows, accent when held, warning when missing -->
+	<Style Selector="Border.engineering-goal">
+		<Setter Property="Background" Value="{StaticResource CardBackgroundAltBrush}"/>
+		<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
+		<Setter Property="Padding" Value="12,8,6,8"/>
+	</Style>
+	<Style Selector="Border.engineering-need">
+		<Setter Property="Background" Value="{StaticResource CardBackgroundAltBrush}"/>
+		<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
+		<Setter Property="Padding" Value="12,8"/>
+	</Style>
+	<Style Selector="Border.engineering-need.missing">
+		<Setter Property="BorderBrush" Value="{StaticResource WarningBorderBrush}"/>
+	</Style>
+	<Style Selector="Button.engineering-icon">
+		<Setter Property="Background" Value="Transparent"/>
+		<Setter Property="BorderThickness" Value="0"/>
+		<Setter Property="Padding" Value="6"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+		<Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
+		<Setter Property="Cursor" Value="Hand"/>
+	</Style>
+	<Style Selector="Button.engineering-icon:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="Transparent"/>
+		<Setter Property="Foreground" Value="{StaticResource PrimaryAccentBrush}"/>
+	</Style>
+	<Style Selector="Button.engineering-icon:pressed /template/ ContentPresenter#PART_ContentPresenter">
+		<Setter Property="Background" Value="Transparent"/>
+	</Style>
+	<Style Selector="TextBlock.engineering-status">
+		<Setter Property="Foreground" Value="{StaticResource PrimaryAccentBrush}"/>
+	</Style>
+	<Style Selector="TextBlock.engineering-status.missing">
+		<Setter Property="Foreground" Value="{StaticResource WarningBorderBrush}"/>
+	</Style>
+	<Style Selector="materialIcons|MaterialIcon.engineering-status">
+		<Setter Property="Foreground" Value="{StaticResource PrimaryAccentBrush}"/>
+	</Style>
+	<Style Selector="materialIcons|MaterialIcon.engineering-status.missing">
+		<Setter Property="Foreground" Value="{StaticResource WarningBorderBrush}"/>
 	</Style>
 
 	<!-- Favourite star -->

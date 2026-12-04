@@ -1,5 +1,6 @@
 ﻿using System.IO;
 using System.Runtime.CompilerServices;
+using ED.Assistant.Domain.Engineering;
 using ED.Assistant.Domain.Types;
 
 namespace ED.Assistant.Application.State;
@@ -15,7 +16,17 @@ internal class JournalStateApplier : IJournalStateApplier
 		RankEvent.EventName,
 		ShipLockerEvent.EventName,
 		BaryCentreEvent.EventName,
-		FSSSignalDiscoveredEvent.EventName
+		FSSSignalDiscoveredEvent.EventName,
+		// Read only to keep material counts current; not shown as recent events
+		MaterialCountEvent.CollectedEventName,
+		MaterialCountEvent.DiscardedEventName,
+		MaterialTradeEvent.EventName,
+		EngineerCraftEvent.EventName,
+		MaterialsSpentEvent.SynthesisEventName,
+		MaterialsSpentEvent.TechnologyBrokerEventName,
+		MissionMaterialsEvent.EventName,
+		EngineerContributionEvent.EventName,
+		ScientificResearchEvent.EventName
 	};
 
 	public Task ApplyFromFilesAsync(JournalState state, IEnumerable<string> filePaths,
@@ -106,7 +117,13 @@ internal class JournalStateApplier : IJournalStateApplier
 
 		aggregator.RegisterLast<MaterialsEvent>(
 			MaterialsEvent.EventName,
-			e => state.Materials = e);
+			e =>
+			{
+				state.Materials = e;
+				state.Inventory = MaterialInventory.From(e);
+			});
+
+		RegisterMaterialChanges(dispatcher, state);
 
 		aggregator.RegisterLast<RankEvent>(
 			RankEvent.EventName,
@@ -202,6 +219,49 @@ internal class JournalStateApplier : IJournalStateApplier
 		}
 	}
 	
+	/// <summary>Every event that changes material counts between two Materials events.</summary>
+	private static void RegisterMaterialChanges(IJournalEventDispatcher dispatcher, JournalState state)
+	{
+		dispatcher.On<MaterialCountEvent>(MaterialCountEvent.CollectedEventName,
+			e => state.Inventory = state.Inventory.With((e.Name, e.Count)));
+		dispatcher.On<MaterialCountEvent>(MaterialCountEvent.DiscardedEventName,
+			e => state.Inventory = state.Inventory.With((e.Name, -e.Count)));
+		dispatcher.On<MaterialTradeEvent>(MaterialTradeEvent.EventName,
+			e => state.Inventory = state.Inventory.With(
+				(e.Paid?.Material ?? string.Empty, -(e.Paid?.Quantity ?? 0)),
+				(e.Received?.Material ?? string.Empty, e.Received?.Quantity ?? 0)));
+		dispatcher.On<EngineerCraftEvent>(EngineerCraftEvent.EventName,
+			e => Spend(e.Ingredients));
+		dispatcher.On<MaterialsSpentEvent>(MaterialsSpentEvent.SynthesisEventName,
+			e => Spend(e.Materials));
+		dispatcher.On<MaterialsSpentEvent>(MaterialsSpentEvent.TechnologyBrokerEventName,
+			e => Spend(e.Materials));
+		dispatcher.On<MissionMaterialsEvent>(MissionMaterialsEvent.EventName,
+			e => Change(e.MaterialsReward, 1));
+		dispatcher.On<EngineerContributionEvent>(EngineerContributionEvent.EventName, e =>
+		{
+			if (string.Equals(e.Type, "Materials", StringComparison.OrdinalIgnoreCase) && e.Material is { } material)
+				state.Inventory = state.Inventory.With((material, -e.Quantity));
+		});
+		dispatcher.On<ScientificResearchEvent>(ScientificResearchEvent.EventName,
+			e => state.Inventory = state.Inventory.With((e.Name, -e.Count)));
+		return;
+
+		void Spend(List<MaterialAmount>? materials) => Change(materials, -1);
+
+		void Change(List<MaterialAmount>? materials, int sign)
+		{
+			if (materials is not { Count: > 0 })
+				return;
+
+			// Unknown names (an Odyssey item, say) only ever drop out: counts never go below zero
+			var changes = new (string, int)[materials.Count];
+			for (var i = 0; i < materials.Count; i++)
+				changes[i] = (materials[i].Name, sign * materials[i].Count);
+			state.Inventory = state.Inventory.With(changes);
+		}
+	}
+
 	private static async IAsyncEnumerable<string> CaptureAsync(JournalLog log, IAsyncEnumerable<string> lines,
 		[EnumeratorCancellation] CancellationToken cancellationToken = default)
 	{

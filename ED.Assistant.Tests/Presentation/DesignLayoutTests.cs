@@ -547,6 +547,23 @@ public sealed partial class DesignLayoutTests
     }
 
     [Fact]
+    public void Engineering_HasItsIcon_PickerAndLists()
+    {
+        var view = Load("Presentation/Views/Engineering/EngineeringView.axaml");
+
+        Assert.Contains(view.Descendants(Avalonia + "Image"), e => (string?)e.Attribute("Source") == "/Assets/UI/Icons/nav-engineering.png");
+        Assert.Equal(NavigationIcons.Engineering, "avares://ED.Assistant/Assets/UI/Icons/nav-engineering.png");
+
+        var sources = view.Descendants(Avalonia + "ItemsControl").Select(e => (string?)e.Attribute("ItemsSource")).ToArray();
+        Assert.Equal(new[] { "{Binding Goals}", "{Binding Needs}", "{Binding Trades}" }, sources);
+
+        var commands = view.Descendants(Avalonia + "Button").Select(e => (string?)e.Attribute("Command")).ToArray();
+        Assert.Contains("{Binding AddBlueprintCommand}", commands);
+        Assert.Contains("{Binding AddExperimentalCommand}", commands);
+        Assert.Contains("{Binding ClearGoalsCommand}", commands);
+    }
+
+    [Fact]
     public void Dashboard_WarningOnlyWhileTheJournalFolderIsMissing()
     {
         var view = Load("Presentation/Views/Dashboard/DashboardView.axaml");

@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics;
 using ED.Assistant.Application.Catalog;
 using ED.Assistant.Application.Dialog;
+using ED.Assistant.Application.Engineering;
 using ED.Assistant.Application.Evaluation;
 using ED.Assistant.Application.Exobiology;
 using ED.Assistant.Application.Favorites;
@@ -19,6 +20,7 @@ using ED.Assistant.Data.Storage;
 using ED.Assistant.Domain.System;
 using ED.Assistant.Presentation.ViewModels.ConfirmDialog;
 using ED.Assistant.Presentation.ViewModels.Dashboard;
+using ED.Assistant.Presentation.ViewModels.Engineering;
 using ED.Assistant.Presentation.ViewModels.Evaluator;
 using ED.Assistant.Presentation.ViewModels.Exobiology;
 using ED.Assistant.Presentation.ViewModels.Journal;
@@ -60,6 +62,7 @@ internal static class ServiceCollectionExtensions
 				.AddSingleton<DashboardViewModel>()
 				.AddSingleton<SystemViewModel>()
 				.AddSingleton<ExobiologyViewModel>()
+				.AddSingleton<EngineeringViewModel>()
 				.AddSingleton<JournalViewModel>()
 				.AddSingleton<MaterialViewModel>()
 				.AddSingleton<EvaluatorViewModel>()
@@ -72,6 +75,7 @@ internal static class ServiceCollectionExtensions
 			services.AddSingleton<IPathFinder, PathFinder>()
 				.AddSingleton<ISettingsStorage, SettingsStorage>()
 				.AddSingleton<IFavoritesStore, FavoritesStore>()
+				.AddSingleton<IEngineeringPlanStore, EngineeringPlanStore>()
 				.AddSingleton<ILogStorage, LogStorage>()
 				.AddSingleton<IDialogService, DialogService>()
 				.AddSingleton<IFolderPickerService, FolderPickerService>()

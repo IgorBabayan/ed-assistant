@@ -55,6 +55,7 @@ public static class NavigationIcons
     public const string Materials = Root + "nav-materials.png";
     public const string ShipLocker = Root + "nav-shiplocker.png";
     public const string Exobiology = Root + "nav-exobiology.png";
+    public const string Engineering = Root + "nav-engineering.png";
     public const string Evaluator = Root + "nav-evaluator.png";
     public const string Journal = Root + "button-guide.png";
 }
