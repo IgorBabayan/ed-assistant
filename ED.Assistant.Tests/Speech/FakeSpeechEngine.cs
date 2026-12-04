@@ -11,6 +11,7 @@ internal sealed class FakeSpeechEngine(string id, bool isAvailable = true) : ITe
     public string Id { get; } = id;
     public string Name => "Fake " + Id;
     public bool IsAvailable { get; set; } = isAvailable;
+    public bool IsReady { get; set; } = true;
 
     public IReadOnlyList<SpeechVoice> Voices { get; set; } = [];
 

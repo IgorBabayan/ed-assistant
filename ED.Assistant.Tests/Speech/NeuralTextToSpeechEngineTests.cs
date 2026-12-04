@@ -172,7 +172,7 @@ public sealed class NeuralTextToSpeechEngineTests : IDisposable
     {
         AddVoice("amy");
         using var engine = CreateEngine();
-        Assert.True(engine.IsAvailable); // the catalog is now cached
+        Assert.True(engine.IsReady); // the catalog is now cached
 
         AddVoice("bob");
         await engine.SpeakAsync("Hello", new SpeechOptions(VoiceId: "bob")).WaitAsync(Timeout);
@@ -192,17 +192,40 @@ public sealed class NeuralTextToSpeechEngineTests : IDisposable
     }
 
     [Fact]
-    public void IsAvailable_NeedsAVoiceAndASupportedPlatform()
+    public void IsAvailable_OnSupportedPlatforms_EvenWithoutVoices_SoSettingsListsIt()
     {
-        using (var engine = CreateEngine())
-            Assert.False(engine.IsAvailable);
-
-        AddVoice("amy");
         using (var engine = CreateEngine())
             Assert.True(engine.IsAvailable);
 
         using (var engine = CreateEngine(platformSupported: false))
             Assert.False(engine.IsAvailable);
+    }
+
+    [Fact]
+    public void IsReady_NeedsAUsableVoice()
+    {
+        ITextToSpeechEngine engine = CreateEngine();
+        Assert.False(engine.IsReady); // through the interface, as the host asks
+
+        AddVoice("amy");
+        using (var withVoice = CreateEngine())
+            Assert.True(((ITextToSpeechEngine)withVoice).IsReady);
+
+        using (var unsupported = CreateEngine(platformSupported: false))
+            Assert.False(unsupported.IsReady);
+
+        ((IDisposable)engine).Dispose();
+    }
+
+    [Fact]
+    public async Task GetVoices_WithoutVoices_SaysHowToAddOne()
+    {
+        using var engine = CreateEngine();
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => engine.GetVoicesAsync().WaitAsync(Timeout));
+
+        Assert.Contains("Settings → Plugins → Neural Text-to-Speech", error.Message);
+        Assert.Contains(_root, error.Message);
     }
 
     [Fact]

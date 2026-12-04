@@ -203,13 +203,65 @@ public sealed class NeuralVoicesTests : IDisposable
 
         var models = VoiceCatalog.Scan(_root);
 
-        Assert.Equal(new[] { "a-no-lexicon", "b-no-tokens", "c-no-model" }, models.Select(m => m.Key));
+        Assert.Equal(new[] { "a-no-lexicon", "b-no-tokens", "c-no-model", "d-not-a-model" }, models.Select(m => m.Key));
         Assert.All(models, m => Assert.False(m.IsUsable));
         Assert.Contains("lexicon", models[0].Problem);
         Assert.Contains("tokens.txt", models[1].Problem);
         Assert.Contains(".onnx", models[2].Problem);
+        Assert.Contains("no voice model here", models[3].Problem); // shown, so a wrong folder doesn't go unnoticed
         Assert.All(models, m => Assert.Empty(m.Voices()));
     }
+
+    [Fact]
+    public void Scan_ModelExtractedOneFolderTooDeep_IsFound()
+    {
+        // voices/vits-piper-en_US-amy-low/vits-piper-en_US-amy-low/...: what "Extract to <name>" tools produce
+        var outer = Folder("vits-piper-en_US-amy-low");
+        var inner = Directory.CreateDirectory(Path.Combine(outer, "vits-piper-en_US-amy-low")).FullName;
+        File.WriteAllText(Path.Combine(inner, "en_US-amy-low.onnx"), "");
+        File.WriteAllText(Path.Combine(inner, "tokens.txt"), "");
+        File.WriteAllText(Path.Combine(inner, "lexicon.txt"), "");
+
+        var model = Assert.Single(VoiceCatalog.Scan(_root));
+
+        Assert.True(model.IsUsable);
+        Assert.Equal("vits-piper-en_US-amy-low", model.Key);
+        Assert.Equal(inner, model.Directory);
+        Assert.Equal(Path.Combine(inner, "en_US-amy-low.onnx"), model.ModelPath);
+    }
+
+    [Fact]
+    public void Scan_OnlyOneExtraLevelIsSearched()
+    {
+        var deeper = Directory.CreateDirectory(Path.Combine(_root, "a", "b", "c")).FullName;
+        File.WriteAllText(Path.Combine(deeper, "m.onnx"), "");
+        File.WriteAllText(Path.Combine(deeper, "tokens.txt"), "");
+
+        var model = Assert.Single(VoiceCatalog.Scan(_root));
+
+        Assert.False(model.IsUsable);
+    }
+
+    [Fact]
+    public void Snapshot_ListsArchivesStillToExtract()
+    {
+        File.WriteAllText(Path.Combine(_root, "vits-piper-en_US-amy-low.tar.bz2"), "");
+        File.WriteAllText(Path.Combine(_root, "lexicon-en-us.txt"), "");
+
+        var snapshot = new VoiceCatalog(_root).GetSnapshot();
+
+        Assert.Equal(new[] { "vits-piper-en_US-amy-low.tar.bz2" }, snapshot.Archives);
+        Assert.Empty(snapshot.Models);
+    }
+
+    [Theory]
+    [InlineData("vits-piper-en_US-amy-low.tar.bz2", true)]
+    [InlineData("kokoro-en-v0_19.TAR.BZ2", true)]
+    [InlineData("voices.zip", true)]
+    [InlineData("model.tar", true)]
+    [InlineData("lexicon-en-us.txt", false)]
+    [InlineData("model.onnx", false)]
+    public void IsArchive(string name, bool expected) => Assert.Equal(expected, VoiceCatalog.IsArchive(name));
 
     [Fact]
     public void PickModel_PrefersTheQuantizedModel()
@@ -487,28 +539,82 @@ public sealed class NeuralVoicesTests : IDisposable
         Piper("vits-piper-en_US-amy-low");
         File.WriteAllText(Path.Combine(Folder("z-broken"), "tokens.txt"), "");
 
-        var vm = new NeuralVoicesSettingsViewModel(new VoiceCatalog(_root));
+        File.WriteAllText(Path.Combine(_root, "kokoro-en-v0_19.tar.bz2"), "");
+
+        var vm = Settings(_root);
         vm.Show(new VoiceCatalog(_root).GetSnapshot());
 
         Assert.Equal(_root, vm.VoicesFolder);
         Assert.True(vm.HasModels);
-        Assert.Null(vm.StatusText);
+        Assert.StartsWith("1 voice ready", vm.StatusText);
         Assert.Equal(new[]
         {
             new VoiceModelRow("en_US-amy-low", "Piper/VITS · en-US · 1 voice", true),
-            new VoiceModelRow("z-broken", "Can't be used: no .onnx model file", false)
+            new VoiceModelRow("z-broken", "Can't be used: no .onnx model file", false),
+            new VoiceModelRow("kokoro-en-v0_19.tar.bz2", "Downloaded archive: extract it into its own folder here, then press Refresh.", false)
         }, vm.Models);
     }
 
     [Fact]
-    public async Task Settings_WithoutUsableVoices_ExplainsWhereTheEngineIs()
+    public async Task Settings_WithoutUsableVoices_SaysSo_WithTheTimeItLooked()
     {
-        var vm = new NeuralVoicesSettingsViewModel(new VoiceCatalog(Path.Combine(_root, "missing")));
+        var vm = Settings(Path.Combine(_root, "missing"));
 
         await vm.LoadAsync(CancellationToken.None);
 
         Assert.False(vm.HasModels);
-        Assert.NotNull(vm.StatusText);
+        Assert.StartsWith("No usable voice model", vm.StatusText);
+        Assert.Contains(_checkedAt.ToString("T"), vm.StatusText);
+    }
+
+    [Fact]
+    public async Task Settings_Refresh_FindsModelsAddedMeanwhile()
+    {
+        var vm = Settings(_root);
+        await vm.LoadAsync(CancellationToken.None);
+        Assert.False(vm.HasModels);
+
+        Piper("vits-piper-en_US-amy-low", lexicon: true);
+        _checkedAt = _checkedAt.AddMinutes(1);
+        await vm.RefreshCommand.ExecuteAsync(null);
+
+        Assert.Single(vm.Models);
+        Assert.Contains(_checkedAt.ToString("T"), vm.StatusText);
+    }
+
+    [Fact]
+    public void Settings_OpenFolder_CreatesAndOpensTheVoicesFolder()
+    {
+        var root = Path.Combine(_root, "voices");
+        var vm = Settings(root);
+
+        vm.OpenFolderCommand.Execute(null);
+
+        Assert.True(Directory.Exists(root));
+        Assert.Equal(new[] { root }, _opened);
+    }
+
+    [Fact]
+    public void Settings_DownloadVoices_OpensTheModelsPage()
+    {
+        var vm = Settings(_root);
+
+        vm.OpenModelsPageCommand.Execute(null);
+
+        Assert.Equal(new[] { NeuralVoicesSettingsViewModel.ModelsUrl }, _opened);
+    }
+
+    [Fact]
+    public void Settings_WhenNothingCanBeOpened_SaysSo()
+    {
+        var vm = new NeuralVoicesSettingsViewModel(new VoiceCatalog(_root),
+            _ => throw new InvalidOperationException("no file manager"), () => _checkedAt);
+
+        vm.OpenFolderCommand.Execute(null);
+        Assert.Contains("no file manager", vm.StatusText);
+
+        vm.OpenModelsPageCommand.Execute(null);
+        Assert.Contains(NeuralVoicesSettingsViewModel.ModelsUrl, vm.StatusText); // the address, to copy by hand
     }
 
     [Fact]
@@ -519,7 +625,36 @@ public sealed class NeuralVoicesTests : IDisposable
         Assert.Equal(new VoiceModelRow("m", "Kokoro · 11 voices", true), row);
     }
 
+    // ───────────── Opening folders and pages ─────────────
+
+    [Fact]
+    public void Launcher_Windows_LetsTheShellOpenIt()
+    {
+        var info = ShellLauncher.StartInfo(@"C:\voices", OSPlatform.Windows);
+
+        Assert.True(info.UseShellExecute);
+        Assert.Equal(@"C:\voices", info.FileName);
+    }
+
+    [Theory]
+    [InlineData("OSX", "open")]
+    [InlineData("LINUX", "xdg-open")]
+    public void Launcher_MacAndLinux_PassTheTargetAsOneArgument(string os, string command)
+    {
+        var info = ShellLauncher.StartInfo("/home/cmdr/voices with spaces", OSPlatform.Create(os));
+
+        Assert.False(info.UseShellExecute);
+        Assert.Equal(command, info.FileName);
+        Assert.Equal(new[] { "/home/cmdr/voices with spaces" }, info.ArgumentList);
+    }
+
     // ───────────── Helpers ─────────────
+
+    private readonly List<string> _opened = [];
+    private DateTime _checkedAt = new(2026, 12, 4, 11, 13, 5);
+
+    private NeuralVoicesSettingsViewModel Settings(string root)
+        => new(new VoiceCatalog(root), _opened.Add, () => _checkedAt);
 
     private string Folder(string name) => Directory.CreateDirectory(Path.Combine(_root, name)).FullName;
 

@@ -3,12 +3,15 @@ using System.Diagnostics;
 namespace ED.Assistant.Plugins.NeuralTextToSpeech.Voices;
 
 /// <summary>The voice models found under the voices root at one moment.</summary>
-internal sealed class VoiceSnapshot(IReadOnlyList<VoiceModel> models)
+internal sealed class VoiceSnapshot(IReadOnlyList<VoiceModel> models, IReadOnlyList<string>? archives = null)
 {
     public static VoiceSnapshot Empty { get; } = new([]);
 
     /// <summary>Every model folder, unusable ones included (Settings shows why).</summary>
     public IReadOnlyList<VoiceModel> Models { get; } = models;
+
+    /// <summary>Downloaded model archives still waiting to be extracted (file names).</summary>
+    public IReadOnlyList<string> Archives { get; } = archives ?? [];
 
     public bool HasUsableVoices { get; } = models.Any(m => m.IsUsable);
 
@@ -94,7 +97,7 @@ internal sealed class VoiceCatalog
                 return _snapshot;
         }
 
-        var snapshot = new VoiceSnapshot(Scan(Root));
+        var snapshot = new VoiceSnapshot(Scan(Root), FindArchives(Root));
         lock (_lock)
         {
             _snapshot = snapshot;
@@ -128,17 +131,27 @@ internal sealed class VoiceCatalog
         }
     }
 
-    /// <summary>The model in <paramref name="directory"/>, or null when the folder isn't a TTS model at all.</summary>
-    internal static VoiceModel? Read(string directory, IReadOnlyList<string> sharedLexicons)
+    /// <summary>
+    /// The model in <paramref name="directory"/>. A folder holding no model files is reported as unusable, unless
+    /// its only sub-folder is the model (an archive extracted into a folder of its own name): that one is used.
+    /// </summary>
+    /// <param name="key">The voice id: the folder directly under the voices root.</param>
+    internal static VoiceModel? Read(string directory, IReadOnlyList<string> sharedLexicons, string? key = null)
     {
         try
         {
+            key ??= Path.GetFileName(directory);
             var modelPath = PickModel(Directory.GetFiles(directory, "*.onnx"));
             var tokensPath = Path.Combine(directory, TokensFile);
             if (modelPath is null && !File.Exists(tokensPath))
-                return null; // something else the user keeps here
+            {
+                var inner = Directory.GetDirectories(directory);
+                if (key == Path.GetFileName(directory) && inner.Length == 1 && HasModelFiles(inner[0]))
+                    return Read(inner[0], sharedLexicons, key);
 
-            var key = Path.GetFileName(directory);
+                return NotAModel(key, directory);
+            }
+
             var voicesPath = Path.Combine(directory, KokoroVoicesFile);
             var kind = File.Exists(voicesPath) ? VoiceModelKind.Kokoro : VoiceModelKind.Vits;
 
@@ -176,6 +189,36 @@ internal sealed class VoiceCatalog
             return null;
         }
     }
+
+    /// <summary>Files listed in the voices folder itself that are archives to extract, not models.</summary>
+    internal static IReadOnlyList<string> FindArchives(string root)
+    {
+        try
+        {
+            return Directory.Exists(root)
+                ? [.. Directory.EnumerateFiles(root).Select(Path.GetFileName).OfType<string>().Where(IsArchive).Order(StringComparer.OrdinalIgnoreCase)]
+                : [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    internal static bool IsArchive(string fileName)
+        => fileName.EndsWith(".tar.bz2", StringComparison.OrdinalIgnoreCase)
+           || fileName.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase)
+           || fileName.EndsWith(".tar", StringComparison.OrdinalIgnoreCase)
+           || fileName.EndsWith(".bz2", StringComparison.OrdinalIgnoreCase)
+           || fileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+           || fileName.EndsWith(".7z", StringComparison.OrdinalIgnoreCase);
+
+    private static bool HasModelFiles(string directory)
+        => File.Exists(Path.Combine(directory, TokensFile)) || Directory.EnumerateFiles(directory, "*.onnx").Any();
+
+    private static VoiceModel NotAModel(string key, string directory)
+        => new(key, directory, VoiceModelKind.Vits, string.Empty, string.Empty, null, [], [], [], 1, [],
+            VoiceNames.Culture(key), "no voice model here (no .onnx model or tokens.txt): extract a model archive into its own folder");
 
     /// <summary>
     /// The quantized model when there is one (faster, a quarter of the memory, barely audible difference),

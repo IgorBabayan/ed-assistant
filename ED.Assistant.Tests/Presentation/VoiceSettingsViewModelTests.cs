@@ -194,6 +194,21 @@ public sealed class VoiceSettingsViewModelTests
     }
 
     [Fact]
+    public async Task Load_AgainListsTheVoicesAgain_SoNewlyInstalledOnesShowUp()
+    {
+        using var vm = CreateViewModel();
+        vm.Load(new VoiceSettings { EngineId = "first" });
+        await vm.VoicesLoading;
+
+        _first.Voices = [new SpeechVoice("f1", "Freya", "en-GB"), new SpeechVoice("f2", "Amy", "en-US")];
+        vm.Load(new VoiceSettings { EngineId = "first", VoiceId = "f2" });
+        await vm.VoicesLoading;
+
+        Assert.Contains(vm.Voices, v => v.Id == "f2");
+        Assert.Equal("f2", vm.SelectedVoice?.Id);
+    }
+
+    [Fact]
     public async Task Load_UninstalledVoice_FallsBackToTheDefault()
     {
         using var vm = CreateViewModel();

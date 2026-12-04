@@ -118,8 +118,10 @@ public sealed partial class VoiceSettingsViewModel : ObservableObject, IDisposab
 		_applyingSettings = true;
 		try
 		{
+			// Listed again on every opening: voices installed since (e.g. a neural voice model) show up
+			// without a restart. Off the UI thread, and the saved voice stays selected meanwhile.
 			if (ReferenceEquals(engine, SelectedEngine))
-				SelectVoice(); // the voices are loaded already
+				VoicesLoading = LoadVoicesAsync(engine);
 			else
 				SelectedEngine = engine; // loads its voices, then selects the saved one
 		}

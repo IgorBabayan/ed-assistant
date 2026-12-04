@@ -188,6 +188,27 @@ public sealed class SpeechServiceTests
     }
 
     [Fact]
+    public void SelectEngine_NeverFallsBackToAnEngineThatIsNotReady()
+    {
+        // e.g. the neural engine before a voice model is installed: it would only stay silent
+        var waiting = new FakeSpeechEngine("waiting") { IsReady = false };
+        var ready = new FakeSpeechEngine("ready");
+
+        Assert.Same(ready, SpeechService.SelectEngine([waiting, ready], null));
+        Assert.Same(ready, SpeechService.SelectEngine([waiting, ready], "uninstalled"));
+        Assert.Null(SpeechService.SelectEngine([waiting], null));
+    }
+
+    [Fact]
+    public void SelectEngine_ChosenEngine_IsUsedEvenIfNotReady()
+    {
+        // The user picked it: its own error ("no voice model installed") says what is missing
+        var waiting = new FakeSpeechEngine("waiting") { IsReady = false };
+
+        Assert.Same(waiting, SpeechService.SelectEngine([new FakeSpeechEngine("other"), waiting], "waiting"));
+    }
+
+    [Fact]
     public void SelectEngine_SkipsEnginesWhoseAvailabilityCheckThrows()
     {
         var available = new FakeSpeechEngine("available");

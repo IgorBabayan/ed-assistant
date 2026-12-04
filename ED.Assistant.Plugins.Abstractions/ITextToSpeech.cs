@@ -47,6 +47,14 @@ public interface ITextToSpeechEngine
     /// <summary>Whether the engine can speak on this machine. Must be cheap: cache the check.</summary>
     bool IsAvailable { get; }
 
+    /// <summary>
+    /// Whether the engine can speak right now without more setup (e.g. it needs a voice model and has one).
+    /// An available engine that isn't ready is still listed in Settings → Voice, so the user can find and set
+    /// it up, but the host never falls back to it when no engine was chosen. Must be cheap. Default: true,
+    /// a default member, so engines built against an older Abstractions still load.
+    /// </summary>
+    bool IsReady => true;
+
     /// <summary>Voices installed on this machine. Called off the UI thread; may be slow the first time.</summary>
     Task<IReadOnlyList<SpeechVoice>> GetVoicesAsync(CancellationToken cancellationToken = default);
 
