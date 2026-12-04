@@ -1,4 +1,5 @@
 ﻿using ED.Assistant.Domain.Carriers;
+using ED.Assistant.Domain.Colonisation;
 using ED.Assistant.Domain.Engineering;
 using ED.Assistant.Domain.Mining;
 using ED.Assistant.Domain.Missions;
@@ -54,6 +55,9 @@ public sealed class JournalState
     /// <summary>The commander's fleet carrier; null before one is seen. Immutable, shared by snapshots.</summary>
     public FleetCarrier? Carrier { get; set; }
 
+    /// <summary>Construction sites and claimed systems. Immutable, shared by snapshots.</summary>
+    public ColonisationLog Colonisation { get; set; } = ColonisationLog.Empty;
+
     public List<ScanOrganicEvent> Organics { get; } = [];
     public List<EvaluatorChange> PendingEvaluatorChanges { get; } = [];
     
@@ -97,7 +101,8 @@ public sealed class JournalState
             LoadGame = LoadGame, Materials = Materials, Inventory = Inventory, Session = Session, PastSessions = PastSessions,
             Ranks = Ranks, FSDJump = FSDJump,
             ShipLocker = ShipLocker, Location = Location, Log = Log,
-            Ship = Ship, Fleet = Fleet, Missions = Missions, Mining = Mining, Carrier = Carrier
+            Ship = Ship, Fleet = Fleet, Missions = Missions, Mining = Mining, Carrier = Carrier,
+            Colonisation = Colonisation
         };
         copy.Organics.AddRange(Organics);
         copy.Footfalls.UnionWith(Footfalls);

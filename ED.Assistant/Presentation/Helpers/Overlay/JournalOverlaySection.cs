@@ -29,6 +29,9 @@ public abstract class JournalOverlaySection : IPluginOverlaySection, IDisposable
 	/// <summary>The part of the state the block shows; the block is rebuilt only when it changes (by reference).</summary>
 	protected abstract object? SourceOf(JournalState state);
 
+	/// <summary>Whether two sources are the same state: by reference, unless the block shows several parts.</summary>
+	protected virtual bool SameSource(object? previous, object? current) => ReferenceEquals(previous, current);
+
 	/// <summary>The block for <paramref name="state"/>; null hides it.</summary>
 	protected abstract PluginOverlayContent? Build(JournalState state, DateTime utcNow);
 
@@ -113,7 +116,7 @@ public abstract class JournalOverlaySection : IPluginOverlaySection, IDisposable
 	private bool Refresh(JournalState state, bool force)
 	{
 		var source = SourceOf(state);
-		if (_isBuilt && !force && ReferenceEquals(source, _source))
+		if (_isBuilt && !force && SameSource(_source, source))
 			return false;
 
 		var content = Build(state, DateTime.UtcNow);

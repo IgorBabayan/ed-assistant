@@ -30,6 +30,8 @@
              xmlns:carriers="using:ED.Assistant.Presentation.Views.Carriers"
              xmlns:historyVm="using:ED.Assistant.Presentation.ViewModels.History"
              xmlns:history="using:ED.Assistant.Presentation.Views.History"
+             xmlns:colonisationVm="using:ED.Assistant.Presentation.ViewModels.Colonisation"
+             xmlns:colonisation="using:ED.Assistant.Presentation.Views.Colonisation"
              RequestedThemeVariant="Default">
 	<!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
 
@@ -110,6 +112,10 @@
 
 		<DataTemplate DataType="{x:Type historyVm:SessionsViewModel}">
 			<history:SessionsView />
+		</DataTemplate>
+
+		<DataTemplate DataType="{x:Type colonisationVm:ColonisationViewModel}">
+			<colonisation:ColonisationView />
 		</DataTemplate>
 		
 		<DataTemplate DataType="plugin:PluginPageHostViewModel">

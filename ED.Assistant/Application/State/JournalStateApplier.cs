@@ -76,7 +76,13 @@ internal class JournalStateApplier : IJournalStateApplier
 		CarrierUpdateEvent.CancelledEventName,
 		CarrierUpdateEvent.FuelEventName,
 		CarrierFinance.EventName,
-		CarrierBankTransferEvent.EventName
+		CarrierBankTransferEvent.EventName,
+		// Colonisation page
+		DockedEvent.EventName,
+		ColonisationConstructionDepotEvent.EventName,
+		ColonisationContributionEvent.EventName,
+		ColonisationClaimEvent.ClaimEventName,
+		ColonisationClaimEvent.ReleaseEventName
 	};
 
 	/// <summary>The limpets' name in the cargo hold.</summary>
@@ -207,6 +213,7 @@ internal class JournalStateApplier : IJournalStateApplier
 		RegisterMiningEvents(dispatcher, state);
 		RegisterSafetyEvents(dispatcher, state);
 		RegisterCarrierEvents(dispatcher, state);
+		RegisterColonisationEvents(dispatcher, state);
 
 		aggregator.RegisterLast<RankEvent>(
 			RankEvent.EventName,
@@ -469,6 +476,20 @@ internal class JournalStateApplier : IJournalStateApplier
 			if (string.Equals(e.Type, LimpetCargo, StringComparison.OrdinalIgnoreCase))
 				state.Mining = state.Mining.WithLimpetChange(-e.Count);
 		});
+	}
+
+	/// <summary>Construction sites (depot, deliveries, named by the station docked at) and claimed systems.</summary>
+	private static void RegisterColonisationEvents(IJournalEventDispatcher dispatcher, JournalState state)
+	{
+		dispatcher.On<DockedEvent>(DockedEvent.EventName, e => state.Colonisation = state.Colonisation.WithDocked(e));
+		dispatcher.On<ColonisationConstructionDepotEvent>(ColonisationConstructionDepotEvent.EventName,
+			e => state.Colonisation = state.Colonisation.WithDepot(e));
+		dispatcher.On<ColonisationContributionEvent>(ColonisationContributionEvent.EventName,
+			e => state.Colonisation = state.Colonisation.WithContribution(e));
+		dispatcher.On<ColonisationClaimEvent>(ColonisationClaimEvent.ClaimEventName,
+			e => state.Colonisation = state.Colonisation.WithClaim(e));
+		dispatcher.On<ColonisationClaimEvent>(ColonisationClaimEvent.ReleaseEventName,
+			e => state.Colonisation = state.Colonisation.WithRelease(e));
 	}
 
 	/// <summary>

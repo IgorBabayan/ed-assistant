@@ -1,0 +1,144 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:controls="using:ED.Assistant.Presentation.Controls"
+             xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Colonisation"
+             xmlns:colonisation="using:ED.Assistant.Presentation.Helpers.Colonisation"
+             mc:Ignorable="d" d:DesignWidth="1402" d:DesignHeight="780"
+             x:Class="ED.Assistant.Presentation.Views.Colonisation.ColonisationView"
+             x:DataType="vm:ColonisationViewModel">
+	<!-- Colonisation page: the construction sites (left) and the selected one's tiles and commodities -->
+	<Grid RowDefinitions="Auto,*" RowSpacing="16">
+
+		<!-- Header -->
+		<Grid Grid.Row="0" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+			<materialIcons:MaterialIcon Grid.Column="0" Kind="OfficeBuildingCog" Width="44" Height="44"
+			                            VerticalAlignment="Center"
+			                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+
+			<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+				<TextBlock Classes="ed-page-title" Text="Colonisation"/>
+				<TextBlock Classes="ed-page-subtitle" Text="Construction sites, what they still need and how many trips that is."/>
+				<TextBlock Classes="ed-text s13 muted" IsVisible="{Binding HasClaims}" Text="{Binding Claims}"/>
+			</StackPanel>
+		</Grid>
+
+		<Grid Grid.Row="1" ColumnDefinitions="320,*" ColumnSpacing="16">
+
+			<!-- Sites -->
+			<Border Grid.Column="0" Classes="ed-panel" Padding="12">
+				<Grid RowDefinitions="Auto,*" RowSpacing="8">
+					<TextBlock Classes="ed-heading" Margin="4,0" Text="SITES"/>
+					<ListBox Grid.Row="1" Classes="ed-table"
+					         ItemsSource="{Binding Projects}"
+					         SelectedItem="{Binding SelectedProject}">
+						<ListBox.ItemTemplate>
+							<DataTemplate x:DataType="colonisation:ProjectRow">
+								<StackPanel Margin="12,0" VerticalAlignment="Center" Spacing="3">
+									<Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+										<TextBlock Classes="ed-text s15 bold" Classes.muted="{Binding !IsActive}"
+										           TextTrimming="CharacterEllipsis" Text="{Binding Name}"/>
+										<TextBlock Grid.Column="1" Classes="ed-text s14" Text="{Binding Status}"/>
+									</Grid>
+									<ProgressBar Classes="ed-meter" Value="{Binding Percent}"/>
+								</StackPanel>
+							</DataTemplate>
+						</ListBox.ItemTemplate>
+					</ListBox>
+
+					<TextBlock Grid.Row="1" Classes="ed-text s14 muted" TextWrapping="Wrap"
+					           HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12"
+					           IsVisible="{Binding !HasProjects}"
+					           Text="Dock at a construction site in the game: its needs are read from the journal."/>
+				</Grid>
+			</Border>
+
+			<!-- Selected site -->
+			<Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="16" IsVisible="{Binding Detail.HasProject}">
+				<Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
+					<Border Grid.Column="0" Classes="ed-stat">
+						<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+							<materialIcons:MaterialIcon Kind="MapMarker" Width="36" Height="36"
+							                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+							<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+								<TextBlock Classes="ed-text s14 muted" TextTrimming="CharacterEllipsis" Text="{Binding Detail.Name}"/>
+								<controls:CopyableTextBlock Classes="ed-stat-value" HorizontalAlignment="Left"
+								                            TextTrimming="CharacterEllipsis"
+								                            Text="{Binding Detail.System}"/>
+							</StackPanel>
+						</Grid>
+					</Border>
+
+					<Border Grid.Column="1" Classes="ed-stat">
+						<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+							<materialIcons:MaterialIcon Kind="ProgressClock" Width="36" Height="36"
+							                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+							<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+								<TextBlock Classes="ed-text s14 muted" Text="Progress"/>
+								<TextBlock Classes="ed-stat-value" Text="{Binding Detail.Progress}"/>
+							</StackPanel>
+						</Grid>
+					</Border>
+
+					<Border Grid.Column="2" Classes="ed-stat">
+						<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+							<materialIcons:MaterialIcon Kind="PackageVariantClosed" Width="36" Height="36"
+							                            Foreground="{StaticResource SecondaryAccentBrush}"/>
+							<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+								<TextBlock Classes="ed-text s14 muted" Text="Still needed"/>
+								<TextBlock Classes="ed-stat-value" Text="{Binding Detail.Remaining}"/>
+								<TextBlock Classes="ed-text s12 muted" Text="{Binding Detail.Trips}"/>
+							</StackPanel>
+						</Grid>
+					</Border>
+
+					<Border Grid.Column="3" Classes="ed-stat">
+						<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+							<materialIcons:MaterialIcon Kind="Cash" Width="36" Height="36"
+							                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+							<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+								<TextBlock Classes="ed-text s14 muted" Text="Payment left"/>
+								<TextBlock Classes="ed-stat-value" Text="{Binding Detail.Payment}"/>
+							</StackPanel>
+						</Grid>
+					</Border>
+				</Grid>
+
+				<Border Grid.Row="1" Classes="ed-panel" Padding="12,8,12,12">
+					<Grid RowDefinitions="Auto,*" RowSpacing="6">
+						<Grid ColumnDefinitions="2*,*,120,110,100" ColumnSpacing="10" Margin="12,0,18,0">
+							<TextBlock Grid.Column="0" Classes="ed-column-title" Text="COMMODITY"/>
+							<TextBlock Grid.Column="1" Classes="ed-column-title" Text="DELIVERED"/>
+							<TextBlock Grid.Column="2" Classes="ed-column-title" Text="TONS"/>
+							<TextBlock Grid.Column="3" Classes="ed-column-title" Text="LEFT"/>
+							<TextBlock Grid.Column="4" Classes="ed-column-title" Text="PAYS"/>
+						</Grid>
+
+						<ListBox Grid.Row="1" Classes="ed-table" ItemsSource="{Binding Detail.Resources}">
+							<ListBox.ItemTemplate>
+								<DataTemplate x:DataType="colonisation:ResourceRow">
+									<Grid ColumnDefinitions="2*,*,120,110,100" ColumnSpacing="10" Margin="12,0,6,0">
+										<StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+											<materialIcons:MaterialIcon Kind="CheckCircleOutline" Width="16" Height="16"
+											                            Foreground="{StaticResource PrimaryAccentBrush}"
+											                            IsVisible="{Binding IsDone}"/>
+											<TextBlock Classes="ed-text s15" Classes.bold="{Binding !IsDone}" Classes.muted="{Binding IsDone}"
+											           TextTrimming="CharacterEllipsis" Text="{Binding Name}"/>
+										</StackPanel>
+										<ProgressBar Grid.Column="1" Classes="ed-meter" VerticalAlignment="Center" Value="{Binding Percent}"/>
+										<TextBlock Grid.Column="2" Classes="ed-text s14" VerticalAlignment="Center" Text="{Binding Delivered}"/>
+										<TextBlock Grid.Column="3" Classes="ed-text s15 bold" Classes.muted="{Binding IsDone}"
+										           VerticalAlignment="Center" Text="{Binding Remaining}"/>
+										<TextBlock Grid.Column="4" Classes="ed-text s13 muted" VerticalAlignment="Center" Text="{Binding Payment}"/>
+									</Grid>
+								</DataTemplate>
+							</ListBox.ItemTemplate>
+						</ListBox>
+					</Grid>
+				</Border>
+			</Grid>
+		</Grid>
+	</Grid>
+</UserControl>
