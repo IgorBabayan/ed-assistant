@@ -56,7 +56,7 @@
 			</Border>
 
 			<!-- Selected site -->
-			<Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="16" IsVisible="{Binding Detail.HasProject}">
+			<Grid Grid.Column="1" RowDefinitions="Auto,Auto,*" RowSpacing="16" IsVisible="{Binding Detail.HasProject}">
 				<Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
 					<Border Grid.Column="0" Classes="ed-stat">
 						<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
@@ -106,7 +106,33 @@
 					</Border>
 				</Grid>
 
-				<Border Grid.Row="1" Classes="ed-panel" Padding="12,8,12,12">
+				<!-- The last commodity market opened in game: what it sells of this site's needs -->
+				<Border Grid.Row="1" Classes="ed-panel" Padding="16,12" IsVisible="{Binding Detail.HasMarket}">
+					<StackPanel Spacing="8">
+						<Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+							<materialIcons:MaterialIcon Kind="StorefrontOutline" Width="24" Height="24"
+							                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+							<StackPanel Grid.Column="1" Spacing="2">
+								<TextBlock Classes="ed-text s15 bold" TextTrimming="CharacterEllipsis" Text="{Binding Detail.MarketTitle}"/>
+								<TextBlock Classes="ed-text s13 muted" TextWrapping="Wrap" Text="{Binding Detail.MarketSummary}"/>
+							</StackPanel>
+						</Grid>
+						<ItemsControl ItemsSource="{Binding Detail.MarketRows}">
+							<ItemsControl.ItemTemplate>
+								<DataTemplate x:DataType="colonisation:MarketRow">
+									<Grid ColumnDefinitions="2*,*,*,*" ColumnSpacing="10" Margin="36,2,0,2">
+										<TextBlock Classes="ed-text s14 bold" TextTrimming="CharacterEllipsis" Text="{Binding Name}"/>
+										<TextBlock Grid.Column="1" Classes="ed-text s14" Text="{Binding Buy}"/>
+										<TextBlock Grid.Column="2" Classes="ed-text s14 muted" Text="{Binding Price}"/>
+										<TextBlock Grid.Column="3" Classes="ed-text s13 muted" Text="{Binding Stock}"/>
+									</Grid>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+					</StackPanel>
+				</Border>
+
+				<Border Grid.Row="2" Classes="ed-panel" Padding="12,8,12,12">
 					<Grid RowDefinitions="Auto,*" RowSpacing="6">
 						<Grid ColumnDefinitions="2*,*,120,110,100" ColumnSpacing="10" Margin="12,0,18,0">
 							<TextBlock Grid.Column="0" Classes="ed-column-title" Text="COMMODITY"/>

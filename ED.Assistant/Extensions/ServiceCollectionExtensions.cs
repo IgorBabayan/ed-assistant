@@ -1,11 +1,13 @@
 ﻿using System.Diagnostics;
 using ED.Assistant.Application.Catalog;
+using ED.Assistant.Application.Colonisation;
 using ED.Assistant.Application.Dialog;
 using ED.Assistant.Application.Engineering;
 using ED.Assistant.Application.Evaluation;
 using ED.Assistant.Application.Exobiology;
 using ED.Assistant.Application.Favorites;
 using ED.Assistant.Application.History;
+using ED.Assistant.Application.Hotkeys;
 using ED.Assistant.Application.Linux;
 using ED.Assistant.Application.Missions;
 using ED.Assistant.Application.Safety;
@@ -73,6 +75,7 @@ internal static class ServiceCollectionExtensions
 				.AddSingleton<SettingsViewModel>()
 				.AddSingleton<PluginsSettingsViewModel>()
 				.AddSingleton<VoiceSettingsViewModel>()
+				.AddSingleton<HotkeysSettingsViewModel>()
 				.AddSingleton<DashboardViewModel>()
 				.AddSingleton<SystemViewModel>()
 				.AddSingleton<ExobiologyViewModel>()
@@ -152,6 +155,9 @@ internal static class ServiceCollectionExtensions
 					sp.GetRequiredService<VoiceAnnouncer>()))
 				.AddSingleton<ISampleDistanceTracker>(sp => sp.GetRequiredService<SampleDistanceTracker>())
 				.AddSingleton<INavRouteWatchService, NavRouteWatchService>()
+				.AddSingleton<IMarketWatchService, MarketWatchService>()
+				.AddSingleton<IHotkeyActions, AppHotkeyActions>()
+				.AddSingleton<HotkeyService>()
 				.AddSingleton(sp => new RouteTracker(
 					sp.GetRequiredService<INavRouteWatchService>(),
 					sp.GetRequiredService<IStatusWatchService>(),

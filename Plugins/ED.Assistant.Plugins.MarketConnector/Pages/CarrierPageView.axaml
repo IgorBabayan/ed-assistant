@@ -1,0 +1,125 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:materialIcons="using:Material.Icons.Avalonia"
+             xmlns:p="using:ED.Assistant.Plugins.MarketConnector.Pages"
+             mc:Ignorable="d" d:DesignWidth="1402" d:DesignHeight="780"
+             x:Class="ED.Assistant.Plugins.MarketConnector.Pages.CarrierPageView"
+             x:DataType="p:CarrierPageViewModel">
+    <!-- The ed-* classes and brushes come from the host theme, looked up at run time -->
+    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
+
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+            <materialIcons:MaterialIcon Kind="Ferry" Width="46" Height="46" VerticalAlignment="Center"
+                                        Foreground="{DynamicResource PrimaryAccentBrush}"/>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Classes="ed-page-title" Text="{Binding Title}"/>
+                <TextBlock Classes="ed-page-subtitle" Text="{Binding Subtitle}" IsVisible="{Binding HasCarrier}"/>
+                <TextBlock Classes="ed-text s13 muted" TextWrapping="Wrap" Text="{Binding Status}"/>
+            </StackPanel>
+            <Button Grid.Column="2" Classes="ed-button" VerticalAlignment="Center"
+                    ToolTip.Tip="Read the carrier from Frontier now"
+                    Command="{Binding RefreshCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <materialIcons:MaterialIcon Kind="Refresh" Width="18" Height="18"/>
+                    <TextBlock Text="Refresh" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <Grid Grid.Row="1" ColumnDefinitions="1.3*,*,*,*" ColumnSpacing="12" IsVisible="{Binding HasCarrier}">
+            <Border Grid.Column="0" Classes="ed-stat">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <materialIcons:MaterialIcon Kind="Bank" Width="38" Height="38" Foreground="{DynamicResource PrimaryAccentBrush}"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Classes="ed-text s14 muted" Text="Carrier balance"/>
+                        <TextBlock Classes="ed-stat-value" Text="{Binding Balance}"/>
+                        <TextBlock Classes="ed-text s13 muted" Text="{Binding BalanceNote}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Border Grid.Column="1" Classes="ed-stat">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <materialIcons:MaterialIcon Kind="GasStation" Width="38" Height="38" Foreground="{DynamicResource PrimaryAccentBrush}"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                        <TextBlock Classes="ed-text s14 muted" Text="Tritium"/>
+                        <TextBlock Classes="ed-stat-value" Text="{Binding Fuel}"/>
+                        <ProgressBar Classes="ed-meter" Value="{Binding FuelPercent}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Border Grid.Column="2" Classes="ed-stat">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <materialIcons:MaterialIcon Kind="PackageVariantClosed" Width="38" Height="38" Foreground="{DynamicResource PrimaryAccentBrush}"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Classes="ed-text s14 muted" Text="Cargo"/>
+                        <TextBlock Classes="ed-stat-value" Text="{Binding CargoTons}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Border Grid.Column="3" Classes="ed-stat">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <materialIcons:MaterialIcon Kind="CubeOutline" Width="38" Height="38" Foreground="{DynamicResource PrimaryAccentBrush}"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Classes="ed-text s14 muted" Text="Free space"/>
+                        <TextBlock Classes="ed-stat-value" Text="{Binding FreeSpace}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="16" IsVisible="{Binding HasCarrier}">
+            <Border Grid.Column="0" Classes="ed-panel" Padding="12,8,12,12">
+                <Grid RowDefinitions="Auto,Auto,*" RowSpacing="6">
+                    <TextBlock Classes="ed-heading" Margin="12,4" Text="CARGO"/>
+                    <Grid Grid.Row="1" ColumnDefinitions="2*,*,*,80" ColumnSpacing="10" Margin="13,0,23,0">
+                        <TextBlock Classes="ed-column-title" Text="COMMODITY"/>
+                        <TextBlock Grid.Column="1" Classes="ed-column-title" Text="TONS"/>
+                        <TextBlock Grid.Column="2" Classes="ed-column-title" Text="VALUE"/>
+                    </Grid>
+                    <ListBox Grid.Row="2" Classes="ed-table" ItemsSource="{Binding Cargo}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="p:CarrierCargoRow">
+                                <Grid ColumnDefinitions="2*,*,*,80" ColumnSpacing="10" Margin="12,0,6,0">
+                                    <TextBlock Classes="ed-text s15 bold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding Name}"/>
+                                    <TextBlock Grid.Column="1" Classes="ed-text s14" VerticalAlignment="Center" Text="{Binding Tons}"/>
+                                    <TextBlock Grid.Column="2" Classes="ed-text s14 muted" VerticalAlignment="Center" Text="{Binding Value}"/>
+                                    <TextBlock Grid.Column="3" Classes="ed-text s13 muted" VerticalAlignment="Center" Text="{Binding Note}"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Grid.Row="2" Classes="ed-text s14 muted" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               IsVisible="{Binding !HasCargo}" Text="The carrier's hold is empty."/>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="1" Classes="ed-panel" Padding="12,8,12,12">
+                <Grid RowDefinitions="Auto,Auto,*" RowSpacing="6">
+                    <TextBlock Classes="ed-heading" Margin="12,4" Text="MARKET ORDERS"/>
+                    <Grid Grid.Row="1" ColumnDefinitions="90,2*,*,*" ColumnSpacing="10" Margin="13,0,23,0">
+                        <TextBlock Classes="ed-column-title" Text="ORDER"/>
+                        <TextBlock Grid.Column="1" Classes="ed-column-title" Text="COMMODITY"/>
+                        <TextBlock Grid.Column="2" Classes="ed-column-title" Text="TONS"/>
+                        <TextBlock Grid.Column="3" Classes="ed-column-title" Text="PRICE"/>
+                    </Grid>
+                    <ListBox Grid.Row="2" Classes="ed-table" ItemsSource="{Binding Orders}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="p:CarrierOrderRow">
+                                <Grid ColumnDefinitions="90,2*,*,*" ColumnSpacing="10" Margin="12,0,6,0">
+                                    <TextBlock Classes="ed-text s14" Classes.bold="{Binding IsSale}" VerticalAlignment="Center" Text="{Binding Kind}"/>
+                                    <TextBlock Grid.Column="1" Classes="ed-text s15 bold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding Name}"/>
+                                    <TextBlock Grid.Column="2" Classes="ed-text s14" VerticalAlignment="Center" Text="{Binding Tons}"/>
+                                    <TextBlock Grid.Column="3" Classes="ed-text s14 muted" VerticalAlignment="Center" Text="{Binding Price}"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Grid.Row="2" Classes="ed-text s14 muted" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               IsVisible="{Binding !HasOrders}" Text="No buy or sell orders."/>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

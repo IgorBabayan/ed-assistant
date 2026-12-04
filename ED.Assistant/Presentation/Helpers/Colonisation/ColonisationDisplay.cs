@@ -13,6 +13,12 @@ public sealed record ProjectRow(long MarketId, string Name, string System, doubl
 /// <param name="Remaining">"390 t", or "Done".</param>
 public sealed record ResourceRow(string Name, string Delivered, string Remaining, double Percent, bool IsDone, string Payment);
 
+/// <summary>A needed commodity the last market opened sells.</summary>
+/// <param name="Stock">"12,400 t in stock".</param>
+/// <param name="Price">"3,412 cr".</param>
+/// <param name="Buy">"Buy 390 t": what is left to deliver, up to the stock.</param>
+public sealed record MarketRow(string Name, string Stock, string Price, string Buy);
+
 /// <summary>The selected construction site, ready to bind.</summary>
 public sealed record ProjectDetail
 {
@@ -38,10 +44,28 @@ public sealed record ProjectDetail
 
 	public IReadOnlyList<ResourceRow> Resources { get; init; } = [];
 
-	public static ProjectDetail From(ConstructionProject? project, int cargoCapacity)
+	/// <summary>A market was opened since the app started (and the site still needs something).</summary>
+	public bool HasMarket { get; init; }
+
+	/// <summary>"Jameson Memorial · Shinrarta Dezhra".</summary>
+	public string MarketTitle { get; init; } = string.Empty;
+
+	/// <summary>"Sells 3 of the 9 commodities still needed · a hold: 720 t for 1.9 M cr".</summary>
+	public string MarketSummary { get; init; } = string.Empty;
+
+	public IReadOnlyList<MarketRow> MarketRows { get; init; } = [];
+
+	public static ProjectDetail From(ConstructionProject? project, int cargoCapacity) => From(project, cargoCapacity, null);
+
+	/// <param name="market">The last market opened: what of the site's needs it sells.</param>
+	public static ProjectDetail From(ConstructionProject? project, int cargoCapacity, StationMarket? market)
 	{
 		if (project is null)
 			return Empty;
+
+		var shopping = market is not null && project.IsActive && market.MarketId != project.MarketId
+			? ConstructionShopping.For(project, market, cargoCapacity)
+			: null;
 
 		var trips = project.TripsLeft(cargoCapacity);
 		return new ProjectDetail
@@ -56,8 +80,37 @@ public sealed record ProjectDetail
 				? $"{(count == 1 ? "1 trip" : $"{ColonisationDisplay.Number(count)} trips")} of {ColonisationDisplay.Tons(cargoCapacity)}"
 				: "—",
 			Payment = project.RemainingPayment > 0 ? ((decimal)project.RemainingPayment).ToCompact() : "—",
-			Resources = [.. project.Resources.Select(Row)]
+			Resources = [.. project.Resources.Select(Row)],
+			HasMarket = shopping is not null,
+			MarketTitle = shopping is null ? string.Empty : TitleOf(shopping.Market),
+			MarketSummary = shopping is null ? string.Empty : SummaryOf(project, shopping, cargoCapacity),
+			MarketRows = shopping is null ? [] : [.. shopping.Matches.Select(m => new MarketRow(
+				m.Name,
+				$"{ColonisationDisplay.Tons(m.Stock)} in stock",
+				$"{ColonisationDisplay.Number(m.BuyPrice)} cr",
+				$"Buy {ColonisationDisplay.Tons(m.Buy)}"))]
 		};
+	}
+
+	private static string TitleOf(StationMarket market) =>
+		string.IsNullOrWhiteSpace(market.StarSystem) ? market.StationName : $"{market.StationName} · {market.StarSystem}";
+
+	/// <summary>"36,000 cr" below a million, "1.9 M cr" above.</summary>
+	internal static string Credits(long credits) =>
+		credits < 1_000_000
+			? $"{credits.ToString("#,0", CultureInfo.InvariantCulture)} cr"
+			: $"{((decimal)credits).ToCompact()} cr";
+
+	internal static string SummaryOf(ConstructionProject project, ConstructionShopping shopping, int cargoCapacity)
+	{
+		var needed = project.Resources.Count(r => !r.IsDone);
+		if (shopping.Matches.Count == 0)
+			return "Sells none of the commodities still needed.";
+
+		var sells = $"Sells {shopping.Matches.Count} of the {needed} commodities still needed";
+		return cargoCapacity > 0 && shopping.HoldTons > 0
+			? $"{sells} · a hold here: {ColonisationDisplay.Tons(shopping.HoldTons)} for {Credits(shopping.HoldCost)}"
+			: sells + ".";
 	}
 
 	private static ResourceRow Row(ConstructionResource resource) => new(

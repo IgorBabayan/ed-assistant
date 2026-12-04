@@ -36,5 +36,9 @@ public class AppSettings
 	[JsonPropertyName(nameof(Voice))]
 	public VoiceSettings Voice { get; set; } = new();
 
+	/// <summary>Global hotkeys: <see cref="ED.Assistant.Domain.Hotkeys.HotkeyAction"/> name → "Ctrl+Shift+O". None by default.</summary>
+	[JsonPropertyName(nameof(Hotkeys))]
+	public Dictionary<string, string> Hotkeys { get; set; } = new();
+
 	public bool IsAddonEnabled(string key) => !Addons.TryGetValue(key, out var enabled) || enabled;
 }

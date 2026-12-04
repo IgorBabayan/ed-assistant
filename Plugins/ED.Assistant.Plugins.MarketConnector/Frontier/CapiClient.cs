@@ -16,7 +16,7 @@ public sealed class CapiException(string message, Exception? inner = null) : Exc
 /// <summary>Frontier's Companion API, the "cAPI" EDMC reads the docked station from.</summary>
 public interface ICapiClient
 {
-    /// <summary>GET <paramref name="endpoint"/> ("/profile", "/market", "/shipyard"); null when signed out.</summary>
+    /// <summary>GET <paramref name="endpoint"/> ("/profile", "/market", "/shipyard", "/fleetcarrier"); null when signed out.</summary>
     /// <exception cref="CapiException">Frontier can't be reached or refused the request.</exception>
     /// <exception cref="FrontierAuthException">The sign-in can't be refreshed.</exception>
     Task<JsonObject?> GetAsync(Galaxy galaxy, string endpoint, CancellationToken cancellationToken = default);
@@ -30,6 +30,7 @@ internal sealed class CapiClient : ICapiClient
     public const string Profile = "/profile";
     public const string Market = "/market";
     public const string Shipyard = "/shipyard";
+    public const string FleetCarrier = "/fleetcarrier";
 
     private readonly IFrontierSession _session;
     private readonly HttpClient _http;

@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using ED.Assistant.Plugins.MarketConnector.Edsm;
+using ED.Assistant.Plugins.MarketConnector.Inara;
 
 namespace ED.Assistant.Plugins.MarketConnector.Settings;
 
@@ -61,6 +62,34 @@ public sealed partial class EdsmSettingsViewModel(IPluginSettings<EdsmSettings> 
         {
             Enabled = Enabled,
             CommanderName = CommanderName?.Trim(),
+            ApiKey = ApiKey?.Trim()
+        }, cancellationToken);
+}
+
+public sealed partial class InaraSettingsViewModel(IPluginSettings<InaraSettings> settings, IInaraStatus status)
+    : ObservableObject, IPluginSettingsViewModel
+{
+    [ObservableProperty] public partial bool Enabled { get; set; }
+    [ObservableProperty] public partial string? ApiKey { get; set; }
+
+    /// <summary>What the last upload did (or why nothing was sent).</summary>
+    [ObservableProperty] public partial string? LastResult { get; private set; }
+
+    public Task LoadAsync(CancellationToken cancellationToken)
+    {
+        var current = settings.Current;
+        Enabled = current.Enabled;
+        ApiKey = current.ApiKey;
+        LastResult = status.LastResult;
+        return Task.CompletedTask;
+    }
+
+    public string? Validate() => Enabled && string.IsNullOrWhiteSpace(ApiKey) ? "Inara API key is required" : null;
+
+    public Task SaveAsync(CancellationToken cancellationToken) =>
+        settings.SaveAsync(settings.Current with
+        {
+            Enabled = Enabled,
             ApiKey = ApiKey?.Trim()
         }, cancellationToken);
 }

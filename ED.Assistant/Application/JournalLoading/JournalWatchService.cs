@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Threading.Channels;
+using ED.Assistant.Application.Colonisation;
 using ED.Assistant.Application.Evaluation;
 using ED.Assistant.Application.Exobiology;
 using ED.Assistant.Application.Missions;
@@ -29,6 +30,8 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 	private readonly IMissionExpiryWatcher? _missionExpiry;
 	// Listens to the Status.json this service starts watching; stops with the app
 	private readonly ShipSafetyMonitor? _safety;
+	// Market.json: what the last market opened sells, for the Colonisation page
+	private readonly IMarketWatchService? _marketWatch;
 	
 	private FileSystemWatcher? _watcher;
 	private CancellationTokenSource? _cancellation;
@@ -40,7 +43,8 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 		IEvaluatorSyncService evaluatorSync, BioSignalAlerter bioAlerter, BioSignalAlerter alertService,
 		IStatusWatchService statusWatch, ISampleDistanceTracker sampleTracker,
 		INavRouteWatchService routeWatch, IRouteTracker routeTracker, IPluginJournalPublisher? plugins = null,
-		IMissionExpiryWatcher? missionExpiry = null, ShipSafetyMonitor? safety = null)
+		IMissionExpiryWatcher? missionExpiry = null, ShipSafetyMonitor? safety = null,
+		IMarketWatchService? marketWatch = null)
 	{
 		_stateStore = stateStore;
 		_journalStateApplier = journalStateApplier;
@@ -53,6 +57,7 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 		_plugins = plugins;
 		_missionExpiry = missionExpiry;
 		_safety = safety;
+		_marketWatch = marketWatch;
 	}
 
 	public async Task StartAsync(string logFolder, CancellationToken cancellationToken = default)
@@ -122,6 +127,18 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 		{
 			Debug.WriteLine($"Route watcher failed to start: {ex}");
 		}
+
+		if (_marketWatch is not null)
+		{
+			try
+			{
+				await _marketWatch.StartAsync(logFolder, cancellationToken);
+			}
+			catch (Exception ex) when (ex is not OperationCanceledException)
+			{
+				Debug.WriteLine($"Market watcher failed to start: {ex}");
+			}
+		}
 	}
 
 	private void Stop()
@@ -137,6 +154,8 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 		Stop();
 		await _statusWatch.StopAsync().ConfigureAwait(false);
 		await _routeWatch.StopAsync().ConfigureAwait(false);
+		if (_marketWatch is not null)
+			await _marketWatch.StopAsync().ConfigureAwait(false);
 		try
 		{
 			await _worker.ConfigureAwait(false);

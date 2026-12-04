@@ -8,8 +8,8 @@
 
         <!-- Shown in Settings > Addons (read without loading the assembly) -->
         <AssemblyTitle>Market Connector</AssemblyTitle>
-        <Description>Sends market, outfitting and exploration data to EDDN, EDSM and Inara.</Description>
-        <Version>0.3.0</Version>
+        <Description>Sends market, outfitting and exploration data to EDDN, EDSM and Inara, and reads your fleet carrier from Frontier.</Description>
+        <Version>0.4.0</Version>
         <!-- Ships inside the app and is installed on first start (installer/bundle-plugins.sh);
              plugins without it are only offered for download -->
         <EdPluginBundled>true</EdPluginBundled>

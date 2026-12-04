@@ -1,8 +1,12 @@
+using ED.Assistant.Plugins.MarketConnector.Carrier;
 using ED.Assistant.Plugins.MarketConnector.Eddn;
 using ED.Assistant.Plugins.MarketConnector.Edsm;
 using ED.Assistant.Plugins.MarketConnector.Frontier;
+using ED.Assistant.Plugins.MarketConnector.Inara;
+using ED.Assistant.Plugins.MarketConnector.Pages;
 using ED.Assistant.Plugins.MarketConnector.Services;
 using ED.Assistant.Plugins.MarketConnector.Settings;
+using Material.Icons;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ED.Assistant.Plugins.MarketConnector;
@@ -18,6 +22,7 @@ public sealed class MarketConnectorPlugin : IPlugin
         // Singletons: senders and settings pages share one store per settings type
         services.AddSingleton(context.GetSettings<EddnSettings>());
         services.AddSingleton(context.GetSettings<EdsmSettings>());
+        services.AddSingleton(context.GetSettings<InaraSettings>());
 
         // Frontier account (EDMC's "Frontier" sign-in) and its Companion API
         services.AddSingleton<IFrontierTokenStore>(new FrontierTokenStore(context));
@@ -37,20 +42,38 @@ public sealed class MarketConnectorPlugin : IPlugin
         services.AddSingleton<IEdsmStatus>(sp => sp.GetRequiredService<EdsmJournalService>());
         services.AddSingleton<IPluginBackgroundService>(sp => sp.GetRequiredService<EdsmJournalService>());
 
+        // Inara's API: location, ship, credits, ranks and statistics of the commander playing
+        services.AddSingleton<IInaraApi, InaraClient>();
+        services.AddSingleton<InaraService>();
+        services.AddSingleton<IInaraStatus>(sp => sp.GetRequiredService<InaraService>());
+        services.AddSingleton<IPluginBackgroundService>(sp => sp.GetRequiredService<InaraService>());
+
+        // The fleet carrier from CAPI (/fleetcarrier): its own page; the last answer is kept in the data folder
+        services.AddSingleton(sp => new CarrierDataService(sp.GetRequiredService<IPluginHost>(),
+            sp.GetRequiredService<IFrontierSession>(), sp.GetRequiredService<ICapiClient>(), context));
+        services.AddSingleton<ICarrierData>(sp => sp.GetRequiredService<CarrierDataService>());
+        services.AddSingleton<IPluginBackgroundService>(sp => sp.GetRequiredService<CarrierDataService>());
+        services.AddSingleton<CarrierPageViewModel>();
+
         // Transient: the host resolves a fresh one each time Settings opens
         services.AddTransient<FrontierSettingsViewModel>();
         services.AddTransient<EddnSettingsViewModel>();
         services.AddTransient<EdsmSettingsViewModel>();
+        services.AddTransient<InaraSettingsViewModel>();
 
-        // Next: EDDN system/scan data and Inara as IPluginBackgroundService, subscribed to settings.Changed
+        // Next: EDDN system/scan data as IPluginBackgroundService, subscribed to settings.Changed
     }
 
-    public IEnumerable<PluginPage> GetPages() => [];
+    public IEnumerable<PluginPage> GetPages() =>
+    [
+        new PluginPage("Carrier Cargo", MaterialIconKind.Ferry, typeof(CarrierPageViewModel), () => new CarrierPageView())
+    ];
 
     public IEnumerable<PluginSettingsPage> GetSettingsPages() =>
     [
         new PluginSettingsPage("Frontier", typeof(FrontierSettingsViewModel), () => new FrontierSettingsView()),
         new PluginSettingsPage("EDDN", typeof(EddnSettingsViewModel), () => new EddnSettingsView()),
-        new PluginSettingsPage("EDSM", typeof(EdsmSettingsViewModel), () => new EdsmSettingsView())
+        new PluginSettingsPage("EDSM", typeof(EdsmSettingsViewModel), () => new EdsmSettingsView()),
+        new PluginSettingsPage("Inara", typeof(InaraSettingsViewModel), () => new InaraSettingsView())
     ];
 }

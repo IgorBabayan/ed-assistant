@@ -20,3 +20,10 @@ public sealed record EdsmSettings
     public string? CommanderName { get; init; }
     public string? ApiKey { get; init; }
 }
+
+/// <summary>EDMC "Inara" tab: the commander comes from the journal, only the personal API key is needed.</summary>
+public sealed record InaraSettings
+{
+    public bool Enabled { get; init; }
+    public string? ApiKey { get; init; }
+}

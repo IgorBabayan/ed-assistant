@@ -39,6 +39,24 @@ public sealed class ColonisationPageTests
     }
 
     [Fact]
+    public async Task OpeningAMarket_ShowsWhatItSellsOfTheSelectedSitesNeeds()
+    {
+        using var vm = Create();
+        vm.Apply((await ColonisationTests.ApplyAsync(ColonisationTests.Docked, ColonisationTests.Depot)).Colonisation, 720);
+        Assert.False(vm.Detail.HasMarket);
+
+        vm.ApplyMarket(ColonisationMarketTests.Market());
+
+        Assert.True(vm.Detail.HasMarket);
+        Assert.Equal(2, vm.Detail.MarketRows.Count);
+
+        // Kept across later journal updates
+        vm.Apply((await ColonisationTests.ApplyAsync(ColonisationTests.Docked, ColonisationTests.Depot, ColonisationTests.Delivered)).Colonisation, 720);
+        Assert.True(vm.Detail.HasMarket);
+        Assert.Equal("Buy 250 t", vm.Detail.MarketRows[0].Buy);
+    }
+
+    [Fact]
     public void WithoutSites_NothingIsSelected()
     {
         using var vm = Create();
