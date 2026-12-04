@@ -1,14 +1,19 @@
 ﻿using System.Diagnostics;
 using ED.Assistant.Application.Catalog;
 using ED.Assistant.Application.Dialog;
+using ED.Assistant.Application.Engineering;
 using ED.Assistant.Application.Evaluation;
+using ED.Assistant.Application.Exobiology;
 using ED.Assistant.Application.Favorites;
 using ED.Assistant.Application.Linux;
 using ED.Assistant.Application.Navigation;
 using ED.Assistant.Application.Notifications;
+using ED.Assistant.Application.Overlay;
 using ED.Assistant.Application.Path;
+using ED.Assistant.Application.Route;
 using ED.Assistant.Application.Settings;
 using ED.Assistant.Application.Speech;
+using ED.Assistant.Application.Status;
 using ED.Assistant.Application.Storage;
 using ED.Assistant.Application.Updates;
 using ED.Assistant.Data.Repository;
@@ -16,10 +21,12 @@ using ED.Assistant.Data.Storage;
 using ED.Assistant.Domain.System;
 using ED.Assistant.Presentation.ViewModels.ConfirmDialog;
 using ED.Assistant.Presentation.ViewModels.Dashboard;
+using ED.Assistant.Presentation.ViewModels.Engineering;
 using ED.Assistant.Presentation.ViewModels.Evaluator;
 using ED.Assistant.Presentation.ViewModels.Exobiology;
 using ED.Assistant.Presentation.ViewModels.Journal;
 using ED.Assistant.Presentation.ViewModels.Material;
+using ED.Assistant.Presentation.ViewModels.Overlay;
 using ED.Assistant.Presentation.ViewModels.Settings;
 using ED.Assistant.Presentation.ViewModels.Shell;
 using ED.Assistant.Presentation.ViewModels.ShipLocker;
@@ -57,6 +64,7 @@ internal static class ServiceCollectionExtensions
 				.AddSingleton<DashboardViewModel>()
 				.AddSingleton<SystemViewModel>()
 				.AddSingleton<ExobiologyViewModel>()
+				.AddSingleton<EngineeringViewModel>()
 				.AddSingleton<JournalViewModel>()
 				.AddSingleton<MaterialViewModel>()
 				.AddSingleton<EvaluatorViewModel>()
@@ -69,6 +77,10 @@ internal static class ServiceCollectionExtensions
 			services.AddSingleton<IPathFinder, PathFinder>()
 				.AddSingleton<ISettingsStorage, SettingsStorage>()
 				.AddSingleton<IFavoritesStore, FavoritesStore>()
+				.AddSingleton<IEngineeringPlanStore, EngineeringPlanStore>()
+				.AddSingleton<IOverlayStateStore, OverlayStateStore>()
+				.AddSingleton<OverlayViewModel>()
+				.AddSingleton<IOverlayService, OverlayService>()
 				.AddSingleton<ILogStorage, LogStorage>()
 				.AddSingleton<IDialogService, DialogService>()
 				.AddSingleton<IFolderPickerService, FolderPickerService>()
@@ -82,14 +94,28 @@ internal static class ServiceCollectionExtensions
 				.AddSingleton<IGenusCatalog, GenusCatalog>()
 				.AddSingleton<IEvaluatorSyncService, EvaluatorSyncService>()
 				.AddSingleton<IEvaluatorImportService, EvaluatorImportService>()
+				.AddSingleton<IUnsoldDataService, UnsoldDataService>()
 				.AddSingleton<InAppNotificationService>()
 				.AddSingleton(DesktopNotifierFactory.Create())
 				.AddSingleton<AlertService>()
 				.AddSingleton(sp => new VoiceAnnouncer(
 					sp.GetRequiredService<ISpeechService>(),
 					() => sp.GetRequiredService<SpeechService>().CurrentSettings,
-					sp.GetRequiredService<IGenusCatalog>()))
+					sp.GetRequiredService<IGenusCatalog>(),
+					sp.GetRequiredService<IUnsoldDataService>()))
 				.AddSingleton<BioSignalAlerter>()
+				.AddSingleton<IStatusWatchService, StatusWatchService>()
+				.AddSingleton(sp => new SampleDistanceTracker(
+					sp.GetRequiredService<IStatusWatchService>(),
+					sp.GetRequiredService<IGenusCatalog>(),
+					sp.GetRequiredService<VoiceAnnouncer>()))
+				.AddSingleton<ISampleDistanceTracker>(sp => sp.GetRequiredService<SampleDistanceTracker>())
+				.AddSingleton<INavRouteWatchService, NavRouteWatchService>()
+				.AddSingleton(sp => new RouteTracker(
+					sp.GetRequiredService<INavRouteWatchService>(),
+					sp.GetRequiredService<IStatusWatchService>(),
+					sp.GetRequiredService<VoiceAnnouncer>()))
+				.AddSingleton<IRouteTracker>(sp => sp.GetRequiredService<RouteTracker>())
 				.AddSingleton<IUpdateService, UpdateService>()
 				.AddSingleton<ISystemStructureBuilder, SystemStructureBuilder>()
 				.AddSingleton<IPluginInstaller, PluginInstaller>()

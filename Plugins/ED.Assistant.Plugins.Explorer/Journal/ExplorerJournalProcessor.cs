@@ -17,6 +17,13 @@ internal sealed class ExplorerJournalProcessor
         "FSDJump", "\"Location\"", "CarrierJump"
     ];
 
+    // The events Apply handles: the host names each live line's event, so these skip the scan
+    private static readonly HashSet<string> Events = new(StringComparer.Ordinal)
+    {
+        "Scan", "SAAScanComplete", "SellExplorationData", "MultiSellExplorationData", "Died",
+        "FSDJump", "Location", "CarrierJump"
+    };
+
     private readonly Dictionary<(long SystemAddress, int BodyId), ExplorerBody> _bodies = new();
     private readonly Dictionary<string, HashSet<ExplorerBody>> _unsoldBySystem = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<ExplorerBody> _added = [];
@@ -48,11 +55,26 @@ internal sealed class ExplorerJournalProcessor
         _modified.Clear();
     }
 
+    /// <summary>A line read from a journal file: a substring check stands in for its event name.</summary>
     public void Apply(string line)
     {
         if (!Markers.Any(m => line.Contains(m, StringComparison.Ordinal)))
             return;
 
+        ApplyParsed(line);
+    }
+
+    /// <summary>A line whose event name the host already read: other events cost one set lookup.</summary>
+    public void Apply(string eventName, string line)
+    {
+        if (Events.Contains(eventName))
+            ApplyParsed(line);
+    }
+
+    internal static bool Handles(string eventName) => Events.Contains(eventName);
+
+    private void ApplyParsed(string line)
+    {
         JsonDocument document;
         try
         {

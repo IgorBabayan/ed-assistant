@@ -1,0 +1,127 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+        xmlns:controls="using:ED.Assistant.Presentation.Controls"
+        xmlns:overlay="using:ED.Assistant.Presentation.Helpers.Overlay"
+        xmlns:plugins="using:ED.Assistant.Plugins"
+        xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Overlay"
+        mc:Ignorable="d" d:DesignWidth="340" d:DesignHeight="300"
+        x:Class="ED.Assistant.Presentation.Views.Overlay.OverlayWindow"
+        x:DataType="vm:OverlayViewModel"
+        Title="ED Assistant overlay"
+        Icon="/Assets/logo.ico"
+        Width="340"
+        SizeToContent="Height"
+        Topmost="True"
+        ShowInTaskbar="False"
+        CanResize="False"
+        CanMinimize="False"
+        CanMaximize="False"
+        WindowStartupLocation="CenterScreen"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent">
+	<!-- Compact always-on-top window for a second monitor or a VR desktop overlay. The OS title bar
+	     moves and closes it, like every window of the app. The client area is see-through where the
+	     platform allows it (Windows, macOS, Linux with a compositor); elsewhere a lower opacity only
+	     darkens it. -->
+	<Border Classes="overlay"
+	        Opacity="{Binding Opacity}">
+		<StackPanel Spacing="10">
+
+			<!-- Current system and its biology -->
+			<Grid ColumnDefinitions="*,Auto" ColumnSpacing="2">
+				<StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
+					<!-- The system name copies itself, like everywhere else; the placeholder before the game doesn't -->
+					<controls:CopyableTextBlock Classes="ed-text s16 bold" TextTrimming="CharacterEllipsis"
+					                            IsVisible="{Binding !CurrentSystem.IsWaiting}"
+					                            Text="{Binding CurrentSystem.SystemName}"/>
+					<TextBlock Classes="ed-text s16 bold muted" TextTrimming="CharacterEllipsis"
+					           IsVisible="{Binding CurrentSystem.IsWaiting}"
+					           Text="{x:Static overlay:OverlaySystemDisplay.WaitingText}"/>
+					<TextBlock Classes="ed-text s13 overlay-biology"
+					           IsVisible="{Binding CurrentSystem.HasBiology}"
+					           Text="{Binding CurrentSystem.Biology}"/>
+				</StackPanel>
+				<Button Grid.Column="1" Classes="overlay-button"
+				        ToolTip.Tip="{Binding OpacityText}"
+				        Command="{Binding CycleOpacityCommand}">
+					<materialIcons:MaterialIcon Kind="CircleHalfFull" Width="15" Height="15"/>
+				</Button>
+			</Grid>
+
+			<!-- Plotted route: next jump and whether the fuel lasts -->
+			<StackPanel Spacing="1" IsVisible="{Binding Route.IsVisible}">
+				<TextBlock Classes="ed-column-title" Text="ROUTE"/>
+				<TextBlock Classes="ed-text s15 bold" TextTrimming="CharacterEllipsis" Text="{Binding NextJump}"/>
+				<TextBlock Classes="ed-text s13 muted" Text="{Binding Route.Summary}"/>
+				<TextBlock Classes="ed-text s13 route-fuel" TextWrapping="Wrap"
+				           Classes.low="{Binding Route.IsFuelLow}"
+				           Text="{Binding Route.Fuel}"/>
+			</StackPanel>
+
+			<!-- Sample distance while sampling -->
+			<StackPanel Spacing="3" IsVisible="{Binding Sample.IsVisible}">
+				<TextBlock Classes="ed-column-title" Text="SAMPLING"/>
+				<TextBlock Classes="ed-text s15 bold" TextTrimming="CharacterEllipsis" Text="{Binding Sample.Species}"/>
+				<Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+					<TextBlock Classes="ed-text s13 muted" Text="{Binding Sample.Distance}"/>
+					<TextBlock Grid.Column="1" Classes="ed-text s13 sample-hint"
+					           Classes.clear="{Binding Sample.IsClear}"
+					           Text="{Binding Sample.Hint}"/>
+				</Grid>
+				<ProgressBar Classes="ed-meter sample-range"
+				             Classes.too-close="{Binding Sample.IsTooClose}"
+				             Value="{Binding Sample.Percent}"/>
+			</StackPanel>
+
+			<!-- Blocks added by plugins (IPluginOverlaySection) -->
+			<ItemsControl ItemsSource="{Binding PluginSections}"
+			              IsVisible="{Binding HasPluginSections}">
+				<ItemsControl.ItemsPanel>
+					<ItemsPanelTemplate>
+						<StackPanel Spacing="10"/>
+					</ItemsPanelTemplate>
+				</ItemsControl.ItemsPanel>
+				<ItemsControl.ItemTemplate>
+					<DataTemplate x:DataType="plugins:PluginOverlayContent">
+						<StackPanel Spacing="1">
+							<TextBlock Classes="ed-column-title" Text="{Binding Title}"/>
+							<controls:CopyableTextBlock Classes="ed-text s15 bold" TextTrimming="CharacterEllipsis"
+							                            IsVisible="{Binding CopyHeadline}"
+							                            Text="{Binding Headline}"/>
+							<TextBlock Classes="ed-text s15 bold" TextTrimming="CharacterEllipsis"
+							           IsVisible="{Binding !CopyHeadline}"
+							           Text="{Binding Headline}"/>
+							<ItemsControl ItemsSource="{Binding Lines}">
+								<ItemsControl.ItemTemplate>
+									<DataTemplate x:DataType="x:String">
+										<TextBlock Classes="ed-text s13 muted" TextTrimming="CharacterEllipsis" Text="{Binding}"/>
+									</DataTemplate>
+								</ItemsControl.ItemTemplate>
+							</ItemsControl>
+						</StackPanel>
+					</DataTemplate>
+				</ItemsControl.ItemTemplate>
+			</ItemsControl>
+
+			<!-- This session: earnings and the unsold data a death would lose -->
+			<Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding Session.IsVisible}">
+				<StackPanel Grid.Column="0" Spacing="1">
+					<TextBlock Classes="ed-column-title" Text="EARNED"/>
+					<StackPanel Orientation="Horizontal" Spacing="6">
+						<TextBlock Classes="ed-text s15 bold" Text="{Binding Session.Earned}"/>
+						<TextBlock Classes="ed-text s13 muted" VerticalAlignment="Bottom" Text="{Binding Session.Rate}"/>
+					</StackPanel>
+				</StackPanel>
+				<StackPanel Grid.Column="1" Spacing="1">
+					<TextBlock Classes="ed-column-title" Text="UNSOLD ORGANIC"/>
+					<TextBlock Classes="ed-text s15 bold session-unsold"
+					           Classes.at-risk="{Binding Session.IsAtRisk}"
+					           Text="{Binding Session.Unsold}"/>
+				</StackPanel>
+			</Grid>
+		</StackPanel>
+	</Border>
+</Window>

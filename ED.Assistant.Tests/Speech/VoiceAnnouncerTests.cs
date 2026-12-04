@@ -1,4 +1,8 @@
 using ED.Assistant.Application.Catalog;
+using ED.Assistant.Application.Evaluation;
+using ED.Assistant.Application.Exobiology;
+using ED.Assistant.Application.Route;
+using ED.Assistant.Domain.Route;
 using ED.Assistant.Application.Notifications;
 using ED.Assistant.Application.Speech;
 using ED.Assistant.Domain.Config;
@@ -53,6 +57,77 @@ public sealed class VoiceAnnouncerTests
         var said = Assert.Single(_speech.Said);
         Assert.Equal(text, said.Text);
         Assert.Equal(samples == 3 ? SpeechPriority.High : SpeechPriority.Normal, said.Priority);
+    }
+
+    [Theory]
+    [InlineData(4, "Low fuel. Enough for 2 jumps, next scoopable star in 4 jumps.")]
+    [InlineData(1, "Low fuel. Enough for 0 jumps, next scoopable star in 1 jump.")]
+    [InlineData(null, "Low fuel. Enough for 2 jumps, next scoopable star not on the route.")]
+    public void FuelLow_SaysHowFarTheNextScoopableStarIs(int? toScoopable, string expected)
+    {
+        var colonia = new NavRouteEntry("Colonia", 3238296097059, "K", -9530.5, -910.28, 19808.13);
+        var fuel = toScoopable == 1 ? 0 : 2;
+        Create().FuelLow(new RouteProgress(colonia, 23, 812, [colonia], toScoopable, fuel));
+
+        var said = Assert.Single(_speech.Said);
+        Assert.Equal(expected, said.Text);
+        Assert.Equal(SpeechPriority.High, said.Priority);
+    }
+
+    private sealed class Unsold(decimal? value) : IUnsoldDataService
+    {
+        public decimal? UnsoldOrganicValue => value;
+        public event EventHandler? Changed { add { } remove { } }
+        public Task RefreshAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task HullDamage_SaysTheUnsoldDataAtRisk()
+    {
+        var voice = new VoiceAnnouncer(_speech, () => _settings, new Catalog(), new Unsold(120_400_000));
+
+        await voice.AnnounceAsync(new HullDamageAlert(1, 0.384), System);
+
+        var said = Assert.Single(_speech.Said);
+        Assert.Equal("Hull at 38 percent. 120.4 million credits of unsold organic data on board.", said.Text);
+        Assert.Equal(SpeechPriority.High, said.Priority);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    public async Task HullDamage_WithNothingToLose_IsSilent(int? value)
+    {
+        await new VoiceAnnouncer(_speech, () => _settings, new Catalog(), new Unsold(value)).AnnounceAsync(new HullDamageAlert(1, 0.2), System);
+        await Create().AnnounceAsync(new HullDamageAlert(1, 0.2), System);   // no unsold service at all
+
+        Assert.Empty(_speech.Said);
+    }
+
+    [Fact]
+    public void ClearToSample_IsSpokenWithHighPriority()
+    {
+        Create().ClearToSample(new SampleProgress("Stratum Tectonicas", Tectonicas, System + " 2 a", 1, 500, 512));
+
+        var said = Assert.Single(_speech.Said);
+        Assert.Equal("Clear to sample Stratum Tectonicas.", said.Text);
+        Assert.Equal(SpeechPriority.High, said.Priority);
+    }
+
+    [Fact]
+    public void ClearToSample_CanBeReworded_OrMuted()
+    {
+        var progress = new SampleProgress("Stratum Tectonicas", Tectonicas, "", 2, 500, 600);
+        _settings = new VoiceSettings
+        {
+            Templates = new Dictionary<string, string> { [VoiceTemplates.ClearToSample] = "Go: {genus}, {remaining} left, range {distance}." }
+        };
+        Create().ClearToSample(progress);
+
+        _settings = new VoiceSettings { MutedAnnouncements = [VoiceTemplates.ClearToSample] };
+        Create().ClearToSample(progress);
+
+        Assert.Equal(new[] { "Go: Stratum, 1 left, range 500 metres." }, _speech.Said.Select(s => s.Text));
     }
 
     [Fact]

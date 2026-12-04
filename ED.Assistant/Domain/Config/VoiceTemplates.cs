@@ -23,6 +23,9 @@ public static partial class VoiceTemplates
     public const string FirstSample = "SampleFirst";
     public const string SecondSample = "SampleSecond";
     public const string SampleComplete = "SampleComplete";
+    public const string ClearToSample = "ClearToSample";
+    public const string FuelLow = "FuelLow";
+    public const string DataAtRisk = "DataAtRisk";
     public const string UndiscoveredSystem = "UndiscoveredSystem";
     public const string FirstFootfall = "FirstFootfall";
 
@@ -53,6 +56,38 @@ public static partial class VoiceTemplates
             "The third sample: the species is analysed. {value} includes the first footfall bonus.",
             "{species} analysed. All three samples collected, worth {value}.",
             SamplePlaceholders, new Dictionary<string, string>(SampleExample) { ["samples"] = "3", ["remaining"] = "0" }),
+        new(ClearToSample, "Clear to sample",
+            "You walked or drove outside the colony range of every earlier sample: the next sample counts.",
+            "Clear to sample {species}.",
+            ["species", "genus", "distance", "samples", "remaining"],
+            new Dictionary<string, string>
+            {
+                ["species"] = "Stratum Tectonicas",
+                ["genus"] = "Stratum",
+                ["distance"] = "500 metres",
+                ["samples"] = "1",
+                ["remaining"] = "2"
+            }),
+        new(DataAtRisk, "Unsold data at risk",
+            "The hull dropped to half or less while you carry unsold organic data: a death would lose it.",
+            "Hull at {hull}. {value} of unsold organic data on board.",
+            ["hull", "value"],
+            new Dictionary<string, string>
+            {
+                ["hull"] = "40 percent",
+                ["value"] = "120 million credits"
+            }),
+        new(FuelLow, "Low fuel on route",
+            "At your recent fuel use, the tank runs dry before the next scoopable star on the plotted route.",
+            "Low fuel. Enough for {fuel} jumps, next scoopable star {scoopable}.",
+            ["fuel", "scoopable", "destination", "jumps"],
+            new Dictionary<string, string>
+            {
+                ["fuel"] = "2",
+                ["scoopable"] = "in 4 jumps",
+                ["destination"] = "Colonia",
+                ["jumps"] = "23"
+            }),
         new(UndiscoveredSystem, "Undiscovered system",
             "Arrived in a system nobody has discovered before.",
             "Undiscovered system. {system} has never been visited.",

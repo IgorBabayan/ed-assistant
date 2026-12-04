@@ -518,7 +518,124 @@ public sealed partial class DesignLayoutTests
         Assert.Equal(new[] { "CURRENT SYSTEM", "CMDR PROFILE", "SIGNALS", "RECENT EVENTS", "QUICK ACTIONS" }, headings);
 
         var root = Assert.Single(view.Elements(Avalonia + "Grid"));
-        Assert.Equal("Auto,253,*,90", (string?)root.Attribute("RowDefinitions"));
+        // Warning, sample distance, route and session rows size to content and collapse when hidden
+        Assert.Equal("Auto,Auto,Auto,Auto,253,*,90", (string?)root.Attribute("RowDefinitions"));
+    }
+
+    [Fact]
+    public void Dashboard_LiveCardsOnlyWhileTheyHaveSomethingToShow()
+    {
+        var view = Load("Presentation/Views/Dashboard/DashboardView.axaml");
+        var root = Assert.Single(view.Elements(Avalonia + "Grid"));
+
+        Border(root, "ed-card sample-distance", "1", "{Binding SampleDistance.IsVisible}");
+        var route = Border(root, "ed-card route", "2", "{Binding Route.IsVisible}");
+        var session = Border(root, "ed-card session", "3", "{Binding ThisSession.IsVisible}");
+        Assert.Equal("{Binding ThisSession.IsAtRisk}", (string?)session.Attribute("Classes.at-risk"));
+        Assert.Equal("{Binding Route.IsFuelLow}", (string?)route.Attribute("Classes.fuel-low"));
+
+        var stops = Assert.Single(route.Descendants(Avalonia + "ItemsControl"));
+        Assert.Equal("{Binding Route.Upcoming}", (string?)stops.Attribute("ItemsSource"));
+        Assert.Equal("helpers:RouteStopDisplay",
+            (string?)Assert.Single(stops.Descendants(Avalonia + "DataTemplate")).Attribute(Xaml + "DataType"));
+
+        static XElement Border(XElement root, string classes, string row, string visible)
+        {
+            var border = Assert.Single(root.Elements(Avalonia + "Border"), e => (string?)e.Attribute("Classes") == classes);
+            Assert.Equal(row, (string?)border.Attribute("Grid.Row"));
+            Assert.Equal(visible, (string?)border.Attribute("IsVisible"));
+            return border;
+        }
+    }
+
+    [Fact]
+    public void Engineering_HasItsIcon_PickerAndLists()
+    {
+        var view = Load("Presentation/Views/Engineering/EngineeringView.axaml");
+
+        Assert.Contains(view.Descendants(Avalonia + "Image"), e => (string?)e.Attribute("Source") == "/Assets/UI/Icons/nav-engineering.png");
+        Assert.Equal(NavigationIcons.Engineering, "avares://ED.Assistant/Assets/UI/Icons/nav-engineering.png");
+
+        var sources = view.Descendants(Avalonia + "ItemsControl").Select(e => (string?)e.Attribute("ItemsSource")).ToArray();
+        Assert.Equal(new[] { "{Binding Goals}", "{Binding Needs}", "{Binding Trades}" }, sources);
+
+        var commands = view.Descendants(Avalonia + "Button").Select(e => (string?)e.Attribute("Command")).ToArray();
+        Assert.Contains("{Binding AddBlueprintCommand}", commands);
+        Assert.Contains("{Binding AddExperimentalCommand}", commands);
+        Assert.Contains("{Binding ClearGoalsCommand}", commands);
+    }
+
+    public static TheoryData<string> Views()
+    {
+        var data = new TheoryData<string>();
+        foreach (var file in Directory.EnumerateFiles(Path.Combine(ProjectFolder, "Presentation", "Views"), "*.axaml", SearchOption.AllDirectories)
+                     .Order(StringComparer.Ordinal))
+            data.Add(Path.GetRelativePath(ProjectFolder, file).Replace('\\', '/'));
+        return data;
+    }
+
+    /// <summary>
+    /// The ed-combo style has a MinWidth of 150: a combo box in a narrower fixed-width grid column
+    /// would spill over its neighbour unless it lowers its own MinWidth.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Views))]
+    public void ComboBoxes_FitTheirFixedWidthColumns(string view)
+    {
+        const double StyleMinWidth = 150;
+
+        foreach (var combo in Load(view).Descendants(Avalonia + "ComboBox"))
+        {
+            if (combo.Parent is not { } grid || grid.Name != Avalonia + "Grid" ||
+                (string?)grid.Attribute("ColumnDefinitions") is not { } columns)
+                continue;
+
+            var column = int.TryParse((string?)combo.Attribute("Grid.Column"), out var index) ? index : 0;
+            var widths = columns.Split(',');
+            if (column >= widths.Length || !double.TryParse(widths[column], System.Globalization.CultureInfo.InvariantCulture, out var width))
+                continue;   // Auto or star: sized to fit
+
+            var minWidth = double.TryParse((string?)combo.Attribute("MinWidth"), System.Globalization.CultureInfo.InvariantCulture, out var own)
+                ? own
+                : ((string?)combo.Attribute("Classes"))?.Split(' ').Contains("ed-combo") == true ? StyleMinWidth : 0;
+            Assert.True(minWidth <= width, $"{view}: a ComboBox needs {minWidth} px in a {width} px column");
+        }
+    }
+
+    [Fact]
+    public void Overlay_IsAlwaysOnTop_WithTheOsTitleBar()
+    {
+        var window = Load("Presentation/Views/Overlay/OverlayWindow.axaml");
+
+        Assert.Equal("True", (string?)window.Attribute("Topmost"));
+        Assert.Equal("False", (string?)window.Attribute("ShowInTaskbar"));
+        Assert.Equal("Height", (string?)window.Attribute("SizeToContent"));
+        // Moved and closed by the native title bar, as every window of the app
+        Assert.Null(window.Attribute("WindowDecorations"));
+        Assert.Equal("{Binding Opacity}", (string?)window.Descendants(Avalonia + "Border").First().Attribute("Opacity"));
+
+        var sections = window.Descendants().Select(e => (string?)e.Attribute("IsVisible")).OfType<string>().ToArray();
+        Assert.Contains("{Binding Route.IsVisible}", sections);
+        Assert.Contains("{Binding Sample.IsVisible}", sections);
+        Assert.Contains("{Binding Session.IsVisible}", sections);
+
+        // The placeholder before the game is plain text: only real system names are copy links
+        Assert.Contains(window.Descendants(Avalonia + "TextBlock"), e => (string?)e.Attribute("Text") == "{x:Static overlay:OverlaySystemDisplay.WaitingText}");
+
+        // Plugins' blocks (IPluginOverlaySection)
+        var plugins = Assert.Single(window.Descendants(Avalonia + "ItemsControl"), e => (string?)e.Attribute("ItemsSource") == "{Binding PluginSections}");
+        Assert.Equal("{Binding HasPluginSections}", (string?)plugins.Attribute("IsVisible"));
+    }
+
+    [Fact]
+    public void Toolbar_TogglesTheOverlay()
+    {
+        var window = Load("Presentation/Views/Shell/MainWindow.axaml");
+
+        var button = Assert.Single(window.Descendants(Avalonia + "Button"),
+            e => (string?)e.Attribute("Command") == "{Binding ToggleOverlayCommand}");
+        Assert.Equal("{Binding IsOverlayOpen}", (string?)button.Attribute("Classes.active"));
+        Assert.Equal("/Assets/UI/Icons/toolbar-overlay.png", (string?)button.Descendants(Avalonia + "Image").Single().Attribute("Source"));
     }
 
     [Fact]
@@ -562,7 +679,7 @@ public sealed partial class DesignLayoutTests
             .Where(e => ((string?)e.Attribute("Text"))?.Contains("SystemName}", StringComparison.Ordinal) == true)
             .ToArray();
 
-        Assert.Equal(3, shown.Length); // header, current system card, CMDR profile location
+        Assert.Equal(4, shown.Length); // header, current system card, CMDR profile location, overlay
         Assert.All(shown, e => Assert.Equal(Controls + "CopyableTextBlock", e.Name));
     }
 

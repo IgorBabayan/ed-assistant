@@ -9,7 +9,7 @@
         <!-- Shown in Settings > Addons (read without loading the assembly) -->
         <AssemblyTitle>Explorer</AssemblyTitle>
         <Description>Tracks unsold exploration data (FSS / DSS scans) and estimates its value.</Description>
-        <Version>1.1.0</Version>
+        <Version>1.2.0</Version>
     </PropertyGroup>
 
     <ItemGroup>
@@ -39,6 +39,10 @@
 
     <ItemGroup>
         <None Update="addon.json" CopyToOutputDirectory="PreserveNewest"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="ED.Assistant.Tests"/>
     </ItemGroup>
 
     <!-- Debug builds copy themselves into the app's plugins folder:

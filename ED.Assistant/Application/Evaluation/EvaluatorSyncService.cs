@@ -54,6 +54,10 @@ internal sealed class EvaluatorSyncService : IEvaluatorSyncService, IDisposable
 					case OrganicSampleIncomplete incomplete:
 						await RemoveIncompleteAsync(incomplete, catalog, evaluatorRepository, cancellationToken);
 						break;
+
+					case OrganicDataLost lost:
+						await ApplyDeathAsync(lost, evaluatorRepository, cancellationToken);
+						break;
 				}
 
 				// Save per change so later changes in the same batch see rows inserted before them
@@ -161,6 +165,24 @@ internal sealed class EvaluatorSyncService : IEvaluatorSyncService, IDisposable
 
 		foreach (var row in rows)
 			repository.Remove(row);
+	}
+
+	/// <summary>
+	/// Death loses all unsold samples. They stay in the table (sold date empty) but no longer count
+	/// as carried; a replay changes nothing, as those rows are already inactive, and samples taken
+	/// after the death are untouched.
+	/// </summary>
+	private static async Task ApplyDeathAsync(OrganicDataLost lost, IRepository<EvaluatorEntity> repository,
+		CancellationToken cancellationToken)
+	{
+		// Query filter keeps this to active (carried) rows
+		var carried = await repository.ListAsync(
+			x => x.DateCreation <= lost.Timestamp,
+			tracking: true,
+			cancellationToken: cancellationToken);
+
+		foreach (var row in carried)
+			row.IsActive = false;
 	}
 
 	private static async Task ApplySaleAsync(OrganicDataSold sold,

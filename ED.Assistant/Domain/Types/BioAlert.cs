@@ -28,6 +28,12 @@ public sealed record UndiscoveredSystemAlert(
     string SystemName,
     string StarType) : Announcement(SystemAddress);
 
+/// <summary>
+/// The commander's ship hull dropped to <paramref name="Health"/> (0…1): said with the value of the
+/// unsold data that a death would lose.
+/// </summary>
+public sealed record HullDamageAlert(long SystemAddress, double Health) : Announcement(SystemAddress);
+
 /// <summary>Stepped onto a body nobody had walked on before.</summary>
 public sealed record FirstFootfallAlert(
     long SystemAddress,

@@ -3,7 +3,12 @@ using System.IO;
 using System.Text;
 using System.Threading.Channels;
 using ED.Assistant.Application.Evaluation;
+using ED.Assistant.Application.Exobiology;
 using ED.Assistant.Application.Notifications;
+using ED.Assistant.Application.Plugins;
+using ED.Assistant.Application.Route;
+using ED.Assistant.Application.Status;
+using ED.Assistant.Domain.Types;
 
 namespace ED.Assistant.Application.JournalLoading;
 
@@ -14,6 +19,11 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 	private readonly IJournalStateApplier _journalStateApplier;
 	private readonly IEvaluatorSyncService _evaluatorSync;
 	private readonly BioSignalAlerter _alertService;
+	private readonly IStatusWatchService _statusWatch;
+	private readonly ISampleDistanceTracker _sampleTracker;
+	private readonly INavRouteWatchService _routeWatch;
+	private readonly IRouteTracker _routeTracker;
+	private readonly IPluginJournalPublisher? _plugins;
 	
 	private FileSystemWatcher? _watcher;
 	private CancellationTokenSource? _cancellation;
@@ -22,12 +32,19 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 	public bool IsRunning => _watcher is not null;
 
 	public JournalWatchService(IJournalStateStore stateStore, IJournalStateApplier journalStateApplier,
-		IEvaluatorSyncService evaluatorSync, BioSignalAlerter bioAlerter, BioSignalAlerter alertService)
+		IEvaluatorSyncService evaluatorSync, BioSignalAlerter bioAlerter, BioSignalAlerter alertService,
+		IStatusWatchService statusWatch, ISampleDistanceTracker sampleTracker,
+		INavRouteWatchService routeWatch, IRouteTracker routeTracker, IPluginJournalPublisher? plugins = null)
 	{
 		_stateStore = stateStore;
 		_journalStateApplier = journalStateApplier;
 		_evaluatorSync = evaluatorSync;
 		_alertService = alertService;
+		_statusWatch = statusWatch;
+		_sampleTracker = sampleTracker;
+		_routeWatch = routeWatch;
+		_routeTracker = routeTracker;
+		_plugins = plugins;
 	}
 
 	public async Task StartAsync(string logFolder, CancellationToken cancellationToken = default)
@@ -73,6 +90,28 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 		_worker = Task.Run(() => WatchAsync(logFolder, currentFile, position, changes.Reader, token), token);
 		// Catch writes/rotation between taking the initial position and enabling the watcher.
 		changes.Writer.TryWrite(true);
+
+		// Status.json lives next to the journals: positions for the sample distance tracker
+		try
+		{
+			await _statusWatch.StartAsync(logFolder, cancellationToken);
+		}
+		catch (Exception ex) when (ex is not OperationCanceledException)
+		{
+			Debug.WriteLine($"Status watcher failed to start: {ex}");
+		}
+
+		// NavRoute.json too: the plotted route for the route tracker, placed by the loaded journals
+		var loaded = _stateStore.CurrentState;
+		_routeTracker.OnJournal(loaded.CurrentSystemAddress, loaded.FSDJump);
+		try
+		{
+			await _routeWatch.StartAsync(logFolder, cancellationToken);
+		}
+		catch (Exception ex) when (ex is not OperationCanceledException)
+		{
+			Debug.WriteLine($"Route watcher failed to start: {ex}");
+		}
 	}
 
 	private void Stop()
@@ -85,6 +124,8 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 	public async Task StopAsync()
 	{
 		Stop();
+		await _statusWatch.StopAsync().ConfigureAwait(false);
+		await _routeWatch.StopAsync().ConfigureAwait(false);
 		try
 		{
 			await _worker.ConfigureAwait(false);
@@ -142,6 +183,7 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 	private async Task<long> ReadNewLinesAsync(string path, long position, CancellationToken cancellationToken)
 	{
 		var (lines, nextPosition) = await ReadCompleteLinesAsync(path, position, cancellationToken);
+		PublishToPlugins(path, position, nextPosition, lines);
 		if (lines.Count == 0 && _stateStore.CurrentState.PendingEvaluatorChanges.Count == 0)
 			return nextPosition;
 
@@ -151,6 +193,9 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 		await _journalStateApplier.ApplyFromLinesAsync(state, AsAsyncLines(lines, cancellationToken), cancellationToken);
 		
 		var systemName = state.FSDJump?.StarSystem ?? state.Location?.StarSystem;
+		await TrackSamplesAsync(state.PendingAnnouncements, cancellationToken);
+		// Cheap when nothing moved: the tracker ignores a jump it has already seen
+		_routeTracker.OnJournal(state.CurrentSystemAddress, state.FSDJump);
 		_alertService.Publish(state.PendingAlerts, systemName);
 		state.PendingAlerts.Clear();
 		_alertService.PublishAnnouncements(state.PendingAnnouncements, systemName);
@@ -172,6 +217,45 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 				_stateStore.Update(state);
 		}
 		return nextPosition;
+	}
+
+	// Plugins get the lines already read here instead of reading the journal again
+	private void PublishToPlugins(string path, long position, long nextPosition, List<string> lines)
+	{
+		if (lines.Count == 0 || _plugins is not { HasLineSubscribers: true } plugins)
+			return;
+
+		// A truncated file is read again from 0 (see ReadCompleteLinesAsync)
+		var start = nextPosition < position ? 0 : position;
+
+		try
+		{
+			plugins.PublishLines(IOPath.GetFileName(path), start, nextPosition, lines);
+		}
+		catch (Exception ex)
+		{
+			Debug.WriteLine($"Plugin journal publish failed: {ex}");
+		}
+	}
+
+	// Pins each live sample to the current Status.json position (before the announcements are cleared)
+	private async Task TrackSamplesAsync(List<Announcement> announcements, CancellationToken cancellationToken)
+	{
+		if (announcements.Count == 0)
+			return;
+
+		var samples = announcements.OfType<SampleAlert>().ToArray();
+		if (samples.Length == 0)
+			return;
+
+		try
+		{
+			await _sampleTracker.OnSamplesAsync(samples, cancellationToken);
+		}
+		catch (Exception ex) when (ex is not OperationCanceledException)
+		{
+			Debug.WriteLine($"Sample tracking failed: {ex}");
+		}
 	}
 
 	// Internal (not private) so ED.Assistant.Tests can exercise partial-line handling directly

@@ -2,6 +2,8 @@
              xmlns:converters="using:ED.Assistant.Presentation.Converters"
              xmlns:dashboard="using:ED.Assistant.Presentation.Views.Dashboard"
              xmlns:exobiologyVm="using:ED.Assistant.Presentation.ViewModels.Exobiology"
+             xmlns:engineeringVm="using:ED.Assistant.Presentation.ViewModels.Engineering"
+             xmlns:engineering="using:ED.Assistant.Presentation.Views.Engineering"
              xmlns:exobiology="using:ED.Assistant.Presentation.Views.Exobiology"
              xmlns:journalVm="using:ED.Assistant.Presentation.ViewModels.Journal"
              xmlns:journal="using:ED.Assistant.Presentation.Views.Journal"
@@ -57,6 +59,9 @@
 			<system:SystemView />
 		</DataTemplate>
 
+		<DataTemplate DataType="{x:Type engineeringVm:EngineeringViewModel}">
+			<engineering:EngineeringView />
+		</DataTemplate>
 		<DataTemplate DataType="{x:Type exobiologyVm:ExobiologyViewModel}">
 			<exobiology:ExobiologyView />
 		</DataTemplate>
