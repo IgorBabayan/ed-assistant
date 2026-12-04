@@ -13,7 +13,9 @@ public sealed partial class VoiceTemplateViewModel(VoiceTemplate template) : Obs
 
 	public string Description => Template.Description;
 
-	public string PlaceholdersText => "Placeholders: " + string.Join(", ", Template.Placeholders.Select(p => "{" + p + "}"));
+	public string PlaceholdersText => Template.Placeholders.Count == 0
+		? "No placeholders: a fixed warning."
+		: "Placeholders: " + string.Join(", ", Template.Placeholders.Select(p => "{" + p + "}"));
 
 	/// <summary>What is said; empty keeps the announcement silent.</summary>
 	[ObservableProperty]

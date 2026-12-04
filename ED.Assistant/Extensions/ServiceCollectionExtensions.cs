@@ -7,6 +7,7 @@ using ED.Assistant.Application.Exobiology;
 using ED.Assistant.Application.Favorites;
 using ED.Assistant.Application.Linux;
 using ED.Assistant.Application.Missions;
+using ED.Assistant.Application.Safety;
 using ED.Assistant.Application.Navigation;
 using ED.Assistant.Application.Notifications;
 using ED.Assistant.Application.Overlay;
@@ -140,6 +141,14 @@ internal static class ServiceCollectionExtensions
 					sp.GetRequiredService<IStatusWatchService>(),
 					sp.GetRequiredService<VoiceAnnouncer>()))
 				.AddSingleton<IRouteTracker>(sp => sp.GetRequiredService<RouteTracker>())
+				// Overheating, interdiction and low fuel off a route, from the live Status.json flags
+				.AddSingleton(sp =>
+				{
+					var voice = sp.GetRequiredService<VoiceAnnouncer>();
+					var route = sp.GetRequiredService<IRouteTracker>();
+					return new ShipSafetyMonitor(sp.GetRequiredService<IStatusWatchService>(), voice.Warn,
+						() => route.Current is not null);
+				})
 				.AddSingleton<IUpdateService, UpdateService>()
 				.AddSingleton<ISystemStructureBuilder, SystemStructureBuilder>()
 				.AddSingleton<IPluginInstaller, PluginInstaller>()

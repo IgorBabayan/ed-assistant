@@ -1,6 +1,7 @@
 ﻿using System.IO;
 using System.Runtime.CompilerServices;
 using ED.Assistant.Domain.Engineering;
+using ED.Assistant.Domain.Exploration;
 using ED.Assistant.Domain.Mining;
 using ED.Assistant.Domain.Session;
 using ED.Assistant.Domain.Ships;
@@ -60,7 +61,10 @@ internal class JournalStateApplier : IJournalStateApplier
 		CargoEvent.EventName,
 		DronesTradeEvent.BuyEventName,
 		DronesTradeEvent.SellEventName,
-		EjectCargoEvent.EventName
+		EjectCargoEvent.EventName,
+		// Safety alerts
+		ApproachBodyEvent.EventName,
+		InterdictedEvent.EventName
 	};
 
 	/// <summary>The limpets' name in the cargo hold.</summary>
@@ -68,6 +72,11 @@ internal class JournalStateApplier : IJournalStateApplier
 
 	/// <summary>The hull warning is said from this health down (0…1).</summary>
 	internal const double HullWarningHealth = 0.5;
+
+	/// <summary>Surface gravity (in g) from which an approach is announced: landing gets risky.</summary>
+	internal const double HighGravity = 1.5;
+
+	private const double StandardGravity = 9.80665;
 
 	public Task ApplyFromFilesAsync(JournalState state, IEnumerable<string> filePaths,
 		CancellationToken cancellationToken = default) => ApplyFromLinesAsync(state,
@@ -181,6 +190,7 @@ internal class JournalStateApplier : IJournalStateApplier
 		RegisterShipEvents(dispatcher, state);
 		RegisterMissionEvents(dispatcher, state);
 		RegisterMiningEvents(dispatcher, state);
+		RegisterSafetyEvents(dispatcher, state);
 
 		aggregator.RegisterLast<RankEvent>(
 			RankEvent.EventName,
@@ -212,6 +222,10 @@ internal class JournalStateApplier : IJournalStateApplier
 				// The arrival star is scanned on arrival: never discovered means nobody was here before
 				if (IsUndiscoveredArrivalStar(state, e))
 					state.PendingAnnouncements.Add(new UndiscoveredSystemAlert(e.SystemAddress, e.StarSystem, e.StarType));
+
+				// A planet worth mapping, said on its first scan of the visit
+				if (ValuableBody(state, e) is { } valuable)
+					state.PendingAnnouncements.Add(valuable);
 
 				return e.BodyId;
 			},
@@ -430,6 +444,55 @@ internal class JournalStateApplier : IJournalStateApplier
 			if (string.Equals(e.Type, LimpetCargo, StringComparison.OrdinalIgnoreCase))
 				state.Mining = state.Mining.WithLimpetChange(-e.Count);
 		});
+	}
+
+	/// <summary>A player interdiction (who did it), and the approach to a high-gravity body.</summary>
+	private static void RegisterSafetyEvents(IJournalEventDispatcher dispatcher, JournalState state)
+	{
+		dispatcher.On<InterdictedEvent>(InterdictedEvent.EventName, e =>
+		{
+			// NPC interdictions are routine; another commander may well be back
+			if (!e.IsPlayer)
+				return;
+
+			var name = !string.IsNullOrWhiteSpace(e.InterdictorLocalised) ? e.InterdictorLocalised : e.Interdictor;
+			state.PendingAnnouncements.Add(new PlayerInterdictionAlert(state.CurrentSystemAddress ?? 0,
+				string.IsNullOrWhiteSpace(name) ? "a commander" : name.Trim(), e.Submitted));
+		});
+
+		dispatcher.On<ApproachBodyEvent>(ApproachBodyEvent.EventName, e =>
+		{
+			// Only bodies scanned this visit: the gravity is in their scan
+			if (!state.Scans.TryGetValue(e.BodyId, out var scan) || scan.SystemAddress != e.SystemAddress)
+				return;
+
+			var gravity = scan.SurfaceGravity / StandardGravity;
+			if (gravity >= HighGravity)
+			{
+				state.PendingAnnouncements.Add(new HighGravityAlert(e.SystemAddress, e.BodyId,
+					string.IsNullOrWhiteSpace(e.Body) ? scan.BodyName : e.Body, gravity));
+			}
+		});
+	}
+
+	/// <summary>
+	/// A planet worth mapping (a kind explorers look for, or worth <see cref="BodyValues.NotableValue"/>
+	/// mapped), on its first scan of the visit; nav beacon data, scanned in bulk, isn't announced.
+	/// </summary>
+	private static BodyValueAlert? ValuableBody(JournalState state, ScanEvent e)
+	{
+		if (string.IsNullOrWhiteSpace(e.PlanetClass) || e.ScanType == "NavBeaconDetail" ||
+		    (state.Scans.TryGetValue(e.BodyId, out var known) && known.SystemAddress == e.SystemAddress))
+			return null;
+
+		var terraformable = BodyValues.IsTerraformable(e.TerraformState);
+		var value = BodyValues.Planet(e.PlanetClass, terraformable, e.MassEM,
+			firstDiscoverer: !e.WasDiscovered, mapped: true, firstMapped: !e.WasMapped);
+		if (!BodyValues.IsNotableKind(e.PlanetClass, terraformable) && value < BodyValues.NotableValue)
+			return null;
+
+		return new BodyValueAlert(e.SystemAddress, e.BodyId, e.BodyName,
+			BodyValues.KindName(e.PlanetClass, terraformable), value, !e.WasDiscovered, e.WasMapped);
 	}
 
 	private static async IAsyncEnumerable<string> CaptureAsync(JournalLog log, IAsyncEnumerable<string> lines,

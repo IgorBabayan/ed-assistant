@@ -26,7 +26,7 @@ public sealed class VoiceTemplatesTests
     [Fact]
     public void EveryTemplate_UsesOnlyItsPlaceholders_AndHasExamples()
     {
-        Assert.Equal(11, VoiceTemplates.All.Count);
+        Assert.Equal(18, VoiceTemplates.All.Count);
         Assert.Equal(VoiceTemplates.All.Count, VoiceTemplates.All.Select(t => t.Key).Distinct().Count());
 
         foreach (var template in VoiceTemplates.All)

@@ -8,6 +8,7 @@ using ED.Assistant.Application.Missions;
 using ED.Assistant.Application.Notifications;
 using ED.Assistant.Application.Plugins;
 using ED.Assistant.Application.Route;
+using ED.Assistant.Application.Safety;
 using ED.Assistant.Application.Status;
 using ED.Assistant.Domain.Types;
 
@@ -26,6 +27,8 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 	private readonly IRouteTracker _routeTracker;
 	private readonly IPluginJournalPublisher? _plugins;
 	private readonly IMissionExpiryWatcher? _missionExpiry;
+	// Listens to the Status.json this service starts watching; stops with the app
+	private readonly ShipSafetyMonitor? _safety;
 	
 	private FileSystemWatcher? _watcher;
 	private CancellationTokenSource? _cancellation;
@@ -37,7 +40,7 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 		IEvaluatorSyncService evaluatorSync, BioSignalAlerter bioAlerter, BioSignalAlerter alertService,
 		IStatusWatchService statusWatch, ISampleDistanceTracker sampleTracker,
 		INavRouteWatchService routeWatch, IRouteTracker routeTracker, IPluginJournalPublisher? plugins = null,
-		IMissionExpiryWatcher? missionExpiry = null)
+		IMissionExpiryWatcher? missionExpiry = null, ShipSafetyMonitor? safety = null)
 	{
 		_stateStore = stateStore;
 		_journalStateApplier = journalStateApplier;
@@ -49,6 +52,7 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 		_routeTracker = routeTracker;
 		_plugins = plugins;
 		_missionExpiry = missionExpiry;
+		_safety = safety;
 	}
 
 	public async Task StartAsync(string logFolder, CancellationToken cancellationToken = default)
@@ -147,8 +151,17 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 		}
 	}
 
-	public void Dispose() => StopAsync().GetAwaiter().GetResult();
-	public async ValueTask DisposeAsync() => await StopAsync().ConfigureAwait(false);
+	public void Dispose()
+	{
+		StopAsync().GetAwaiter().GetResult();
+		_safety?.Dispose();
+	}
+
+	public async ValueTask DisposeAsync()
+	{
+		await StopAsync().ConfigureAwait(false);
+		_safety?.Dispose();
+	}
 
 	private async Task WatchAsync(string folder, string? currentFile, long position,
 		ChannelReader<bool> changes, CancellationToken cancellationToken)

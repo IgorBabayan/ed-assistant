@@ -97,12 +97,17 @@ public sealed class VoiceAnnouncerTests
     [Theory]
     [InlineData(null)]
     [InlineData(0)]
-    public async Task HullDamage_WithNothingToLose_IsSilent(int? value)
+    public async Task HullDamage_WithNothingToLose_SaysOnlyTheHull(int? value)
     {
         await new VoiceAnnouncer(_speech, () => _settings, new Catalog(), new Unsold(value)).AnnounceAsync(new HullDamageAlert(1, 0.2), System);
         await Create().AnnounceAsync(new HullDamageAlert(1, 0.2), System);   // no unsold service at all
 
-        Assert.Empty(_speech.Said);
+        Assert.Equal(2, _speech.Said.Count);
+        Assert.All(_speech.Said, said =>
+        {
+            Assert.Equal("Hull at 20 percent.", said.Text);
+            Assert.Equal(SpeechPriority.High, said.Priority);
+        });
     }
 
     [Fact]

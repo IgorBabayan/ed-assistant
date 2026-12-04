@@ -31,6 +31,13 @@ public static partial class VoiceTemplates
     public const string MissionExpiring = "MissionExpiring";
     public const string MiningMotherlode = "MiningMotherlode";
     public const string MiningProspect = "MiningProspect";
+    public const string ValuableBody = "ValuableBody";
+    public const string Overheating = "Overheating";
+    public const string Interdiction = "Interdiction";
+    public const string PlayerInterdiction = "PlayerInterdiction";
+    public const string FuelQuarter = "FuelQuarter";
+    public const string HullLow = "HullLow";
+    public const string HighGravity = "HighGravity";
 
     private static readonly string[] SamplePlaceholders = ["species", "genus", "distance", "value", "body", "samples", "remaining"];
 
@@ -127,7 +134,49 @@ public static partial class VoiceTemplates
                 ["percent"] = "32 percent",
                 ["content"] = "high",
                 ["remaining"] = "100 percent"
-            })
+            }),
+        new(ValuableBody, "Valuable planet",
+            "A scanned planet worth mapping: Earth-like, water or ammonia world, terraformable, or worth a million credits or more mapped. Values are estimates.",
+            "{body}, {type}. About {value} if mapped. {discovery}",
+            ["body", "type", "value", "discovery", "system"],
+            new Dictionary<string, string>
+            {
+                ["body"] = "body 2 a",
+                ["type"] = "Earth-like world",
+                ["value"] = "4.4 million credits",
+                ["discovery"] = "First discovery.",
+                ["system"] = "Byeia Aod ZB-F c11-8"
+            }),
+        new(Overheating, "Overheating",
+            "The ship's heat went over 100 percent: modules are taking damage. At most once a minute.",
+            "Warning: overheating.",
+            [],
+            new Dictionary<string, string>()),
+        new(Interdiction, "Interdiction attempt",
+            "Another ship is trying to pull you out of supercruise.",
+            "Interdiction attempt.",
+            [],
+            new Dictionary<string, string>()),
+        new(PlayerInterdiction, "Player interdiction",
+            "Another commander, not an NPC, interdicted you: they may be back.",
+            "Interdicted by commander {interdictor}.",
+            ["interdictor", "submitted"],
+            new Dictionary<string, string> { ["interdictor"] = "Jameson", ["submitted"] = "submitted" }),
+        new(FuelQuarter, "Fuel below a quarter",
+            "The main tank dropped below 25 percent with no route plotted (on a route, the low fuel warning knows the next scoopable star).",
+            "Fuel below 25 percent.",
+            [],
+            new Dictionary<string, string>()),
+        new(HullLow, "Hull damage",
+            "The hull dropped to half or less (with unsold organic data on board, the data at risk warning is said instead).",
+            "Hull at {hull}.",
+            ["hull"],
+            new Dictionary<string, string> { ["hull"] = "40 percent" }),
+        new(HighGravity, "High gravity",
+            "Approaching a body with 1.5 g or more surface gravity: land slowly, it's easy to crash.",
+            "High gravity. {body} is {gravity}.",
+            ["body", "gravity"],
+            new Dictionary<string, string> { ["body"] = "body 2 a", ["gravity"] = "2.4 g" })
     ];
 
     public static VoiceTemplate Get(string key) => All.First(t => t.Key == key);
