@@ -34,6 +34,8 @@
              xmlns:colonisation="using:ED.Assistant.Presentation.Views.Colonisation"
              xmlns:combatVm="using:ED.Assistant.Presentation.ViewModels.Combat"
              xmlns:combat="using:ED.Assistant.Presentation.Views.Combat"
+             xmlns:powerplayVm="using:ED.Assistant.Presentation.ViewModels.Powerplay"
+             xmlns:powerplay="using:ED.Assistant.Presentation.Views.Powerplay"
              RequestedThemeVariant="Default">
 	<!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
 
@@ -122,6 +124,10 @@
 
 		<DataTemplate DataType="{x:Type combatVm:CombatViewModel}">
 			<combat:CombatView />
+		</DataTemplate>
+
+		<DataTemplate DataType="{x:Type powerplayVm:PowerplayViewModel}">
+			<powerplay:PowerplayView />
 		</DataTemplate>
 		
 		<DataTemplate DataType="plugin:PluginPageHostViewModel">

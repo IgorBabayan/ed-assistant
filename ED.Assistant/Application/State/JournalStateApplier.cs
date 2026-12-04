@@ -86,7 +86,15 @@ internal class JournalStateApplier : IJournalStateApplier
 		ColonisationClaimEvent.ReleaseEventName,
 		// Combat page
 		BountyEvent.EventName,
-		FactionKillBondEvent.EventName
+		FactionKillBondEvent.EventName,
+		// Powerplay page
+		PowerplayEvent.StatusEventName,
+		PowerplayEvent.MeritsEventName,
+		PowerplayEvent.RankEventName,
+		PowerplayEvent.JoinEventName,
+		PowerplayEvent.LeaveEventName,
+		PowerplayEvent.DefectEventName,
+		PowerplayEvent.SalaryEventName
 	};
 
 	/// <summary>The limpets' name in the cargo hold.</summary>
@@ -202,6 +210,7 @@ internal class JournalStateApplier : IJournalStateApplier
 				state.Missions = state.Missions.ResetCounters();
 				state.Mining = state.Mining.Restart();
 				state.Combat = state.Combat.ResetKills();
+				state.Powerplay = state.Powerplay.ResetSession();
 			});
 
 		aggregator.RegisterLast<MaterialsEvent>(
@@ -220,6 +229,7 @@ internal class JournalStateApplier : IJournalStateApplier
 		RegisterCarrierEvents(dispatcher, state);
 		RegisterColonisationEvents(dispatcher, state);
 		RegisterCombatEvents(dispatcher, state);
+		RegisterPowerplayEvents(dispatcher, state);
 
 		aggregator.RegisterLast<RankEvent>(
 			RankEvent.EventName,
@@ -237,6 +247,7 @@ internal class JournalStateApplier : IJournalStateApplier
 
 				state.Location = null;
 				state.FSDJump = e;
+				state.Powerplay = state.Powerplay.WithSystem(e, e.StarSystem);
 				Count(s => s with { Jumps = s.Jumps + 1, Distance = s.Distance + e.JumpDist });
 			});
 
@@ -328,6 +339,7 @@ internal class JournalStateApplier : IJournalStateApplier
 			}
 
 			state.Location = e;
+			state.Powerplay = state.Powerplay.WithSystem(e, e.StarSystem);
 		}
 	}
 	
@@ -482,6 +494,18 @@ internal class JournalStateApplier : IJournalStateApplier
 			if (string.Equals(e.Type, LimpetCargo, StringComparison.OrdinalIgnoreCase))
 				state.Mining = state.Mining.WithLimpetChange(-e.Count);
 		});
+	}
+
+	/// <summary>The pledge (status at login, joins, defections), merits, rank and salary.</summary>
+	private static void RegisterPowerplayEvents(IJournalEventDispatcher dispatcher, JournalState state)
+	{
+		dispatcher.On<PowerplayEvent>(PowerplayEvent.StatusEventName, e => state.Powerplay = state.Powerplay.WithStatus(e));
+		dispatcher.On<PowerplayEvent>(PowerplayEvent.MeritsEventName, e => state.Powerplay = state.Powerplay.WithMerits(e));
+		dispatcher.On<PowerplayEvent>(PowerplayEvent.RankEventName, e => state.Powerplay = state.Powerplay.WithRank(e));
+		dispatcher.On<PowerplayEvent>(PowerplayEvent.JoinEventName, e => state.Powerplay = state.Powerplay.WithJoin(e.Power, e.Timestamp));
+		dispatcher.On<PowerplayEvent>(PowerplayEvent.DefectEventName, e => state.Powerplay = state.Powerplay.WithJoin(e.ToPower, e.Timestamp));
+		dispatcher.On<PowerplayEvent>(PowerplayEvent.LeaveEventName, _ => state.Powerplay = state.Powerplay.WithLeave());
+		dispatcher.On<PowerplayEvent>(PowerplayEvent.SalaryEventName, e => state.Powerplay = state.Powerplay.WithSalary(e.Amount ?? 0));
 	}
 
 	/// <summary>Vouchers earned (with the system they were earned in), cashed in, or lost with the ship.</summary>

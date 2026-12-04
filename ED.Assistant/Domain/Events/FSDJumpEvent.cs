@@ -1,6 +1,6 @@
 ﻿namespace ED.Assistant.Domain.Events;
 
-public class FSDJumpEvent : BaseJournalEvent
+public class FSDJumpEvent : SystemPowerplayEvent
 {
 	internal const string EventName = "FSDJump";
 

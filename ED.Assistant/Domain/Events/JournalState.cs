@@ -3,6 +3,7 @@ using ED.Assistant.Domain.Colonisation;
 using ED.Assistant.Domain.Combat;
 using ED.Assistant.Domain.Engineering;
 using ED.Assistant.Domain.Mining;
+using ED.Assistant.Domain.Powerplay;
 using ED.Assistant.Domain.Missions;
 using ED.Assistant.Domain.Session;
 using ED.Assistant.Domain.Ships;
@@ -62,6 +63,9 @@ public sealed class JournalState
     /// <summary>Unclaimed bounties and combat bonds, and the kills this session. Immutable, shared by snapshots.</summary>
     public CombatLedger Combat { get; set; } = CombatLedger.Empty;
 
+    /// <summary>The pledge, merits and the current system's Powerplay state. Immutable, shared by snapshots.</summary>
+    public PowerplayStatus Powerplay { get; set; } = PowerplayStatus.Empty;
+
     public List<ScanOrganicEvent> Organics { get; } = [];
     public List<EvaluatorChange> PendingEvaluatorChanges { get; } = [];
     
@@ -106,7 +110,7 @@ public sealed class JournalState
             Ranks = Ranks, FSDJump = FSDJump,
             ShipLocker = ShipLocker, Location = Location, Log = Log,
             Ship = Ship, Fleet = Fleet, Missions = Missions, Mining = Mining, Carrier = Carrier,
-            Colonisation = Colonisation, Combat = Combat
+            Colonisation = Colonisation, Combat = Combat, Powerplay = Powerplay
         };
         copy.Organics.AddRange(Organics);
         copy.Footfalls.UnionWith(Footfalls);

@@ -1,0 +1,144 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:controls="using:ED.Assistant.Presentation.Controls"
+             xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Powerplay"
+             xmlns:powerplay="using:ED.Assistant.Presentation.Helpers.Powerplay"
+             mc:Ignorable="d" d:DesignWidth="1402" d:DesignHeight="780"
+             x:Class="ED.Assistant.Presentation.Views.Powerplay.PowerplayView"
+             x:DataType="vm:PowerplayViewModel">
+	<!-- Powerplay page: header, stat tiles, the way to the next rank and the current system -->
+	<Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
+
+		<!-- Header -->
+		<Grid Grid.Row="0" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+			<materialIcons:MaterialIcon Grid.Column="0" Kind="FlagVariant" Width="44" Height="44"
+			                            VerticalAlignment="Center"
+			                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+
+			<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+				<TextBlock Classes="ed-page-title" Text="Powerplay"/>
+				<TextBlock Classes="ed-page-subtitle" Text="Your pledge, merits and rank, and who holds the system you're in."/>
+			</StackPanel>
+		</Grid>
+
+		<!-- Stat tiles -->
+		<Grid Grid.Row="1" ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
+			<Border Grid.Column="0" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="FlagVariant" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Pledged to"/>
+						<TextBlock Classes="ed-text s17 bold" TextTrimming="CharacterEllipsis" Text="{Binding Display.Power}"/>
+						<TextBlock Classes="ed-text s12 muted" Text="{Binding Display.Pledged, StringFormat='for {0}'}"
+						           IsVisible="{Binding Display.IsPledged}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+
+			<Border Grid.Column="1" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="ChevronTripleUp" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Rank"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding Display.Rank}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+
+			<Border Grid.Column="2" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="Medal" Width="36" Height="36"
+					                            Foreground="{StaticResource FavoriteBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Merits"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding Display.Merits}"/>
+						<TextBlock Classes="ed-text s12 muted" Text="{Binding Display.SessionMerits}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+
+			<Border Grid.Column="3" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="CashMultiple" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Salary this session"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding Display.Salary}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+		</Grid>
+
+		<Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="16" VerticalAlignment="Top">
+
+			<!-- Next rank -->
+			<Border Grid.Column="0" Classes="ed-panel" Padding="16">
+				<StackPanel Spacing="10">
+					<TextBlock Classes="ed-heading" Text="NEXT RANK"/>
+					<TextBlock Classes="ed-text s17 bold" Text="{Binding Display.NextRank}" IsVisible="{Binding Display.IsPledged}"/>
+					<ProgressBar Classes="ed-meter" Value="{Binding Display.RankProgress}" IsVisible="{Binding Display.IsPledged}"/>
+					<TextBlock Classes="ed-text s13 muted" TextWrapping="Wrap" IsVisible="{Binding Display.IsPledged}"
+					           Text="Powerplay 2.0: rank 2 at 2,000 merits, rank 5 at 15,000, then 8,000 more per rank."/>
+					<TextBlock Classes="ed-text s15 muted" TextWrapping="Wrap" IsVisible="{Binding !Display.IsPledged}"
+					           Text="Not pledged to a power. Pledge in the game's Powerplay screen: your rank and merits show here."/>
+				</StackPanel>
+			</Border>
+
+			<!-- Current system -->
+			<Border Grid.Column="1" Classes="ed-panel" Padding="16">
+				<StackPanel Spacing="10">
+					<TextBlock Classes="ed-heading" Text="CURRENT SYSTEM"/>
+					<StackPanel Spacing="10" IsVisible="{Binding Display.HasSystem}">
+						<controls:CopyableTextBlock Classes="ed-text s17 bold" HorizontalAlignment="Left" Text="{Binding Display.SystemName}"/>
+						<Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+							<StackPanel Orientation="Horizontal" Spacing="8">
+								<materialIcons:MaterialIcon Kind="ShieldHalfFull" Width="20" Height="20"
+								                            Foreground="{StaticResource PrimaryAccentBrush}"
+								                            IsVisible="{Binding Display.IsOwnSystem}"
+								                            ToolTip.Tip="Held by your power"/>
+								<TextBlock Classes="ed-text s15 bold" VerticalAlignment="Center" Text="{Binding Display.Controller}"/>
+							</StackPanel>
+							<TextBlock Grid.Column="1" Classes="ed-text s15" Text="{Binding Display.State}"/>
+						</Grid>
+						<StackPanel Spacing="4" IsVisible="{Binding Display.HasControl}">
+							<Grid ColumnDefinitions="*,Auto">
+								<TextBlock Classes="ed-text s14 muted" Text="Control"/>
+								<TextBlock Grid.Column="1" Classes="ed-text s14 bold" Text="{Binding Display.Control}"/>
+							</Grid>
+							<ProgressBar Classes="ed-meter" Value="{Binding Display.ControlPercent}"/>
+						</StackPanel>
+						<TextBlock Classes="ed-text s14 muted" Text="{Binding Display.Activity}"/>
+
+						<ItemsControl ItemsSource="{Binding Display.Conflict}" IsVisible="{Binding Display.HasConflict}">
+							<ItemsControl.ItemsPanel>
+								<ItemsPanelTemplate>
+									<StackPanel Spacing="8"/>
+								</ItemsPanelTemplate>
+							</ItemsControl.ItemsPanel>
+							<ItemsControl.ItemTemplate>
+								<DataTemplate x:DataType="powerplay:ConflictRow">
+									<Grid ColumnDefinitions="180,*,56" ColumnSpacing="10">
+										<TextBlock Classes="ed-text s14" Classes.bold="{Binding IsOwn}" VerticalAlignment="Center"
+										           TextTrimming="CharacterEllipsis" Text="{Binding Power}"/>
+										<ProgressBar Grid.Column="1" Classes="ed-meter" Value="{Binding Percent}"/>
+										<TextBlock Grid.Column="2" Classes="ed-text s14" HorizontalAlignment="Right" Text="{Binding PercentText}"/>
+									</Grid>
+								</DataTemplate>
+							</ItemsControl.ItemTemplate>
+						</ItemsControl>
+
+						<TextBlock Classes="ed-text s13 muted" TextWrapping="Wrap"
+						           IsVisible="{Binding Display.HasOtherPowers}" Text="{Binding Display.OtherPowers}"/>
+					</StackPanel>
+					<TextBlock Classes="ed-text s15 muted" TextWrapping="Wrap" IsVisible="{Binding !Display.HasSystem}"
+					           Text="No Powerplay data for this system yet: it comes with the next jump."/>
+				</StackPanel>
+			</Border>
+		</Grid>
+	</Grid>
+</UserControl>

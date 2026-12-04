@@ -36,6 +36,7 @@ using ED.Assistant.Presentation.ViewModels.Material;
 using ED.Assistant.Presentation.ViewModels.Mining;
 using ED.Assistant.Presentation.ViewModels.Missions;
 using ED.Assistant.Presentation.ViewModels.Overlay;
+using ED.Assistant.Presentation.ViewModels.Powerplay;
 using ED.Assistant.Presentation.ViewModels.Settings;
 using ED.Assistant.Presentation.ViewModels.Shell;
 using ED.Assistant.Presentation.ViewModels.ShipLocker;
@@ -86,7 +87,8 @@ internal static class ServiceCollectionExtensions
 				.AddSingleton<CarrierViewModel>()
 				.AddSingleton<SessionsViewModel>()
 				.AddSingleton<ColonisationViewModel>()
-				.AddSingleton<CombatViewModel>();
+				.AddSingleton<CombatViewModel>()
+				.AddSingleton<PowerplayViewModel>();
 			return services;
 		}
 
@@ -103,6 +105,7 @@ internal static class ServiceCollectionExtensions
 				.AddSingleton<IPluginOverlaySection, CarrierOverlaySection>()
 				.AddSingleton<IPluginOverlaySection, ColonisationOverlaySection>()
 				.AddSingleton<IPluginOverlaySection, CombatOverlaySection>()
+				.AddSingleton<IPluginOverlaySection, PowerplayOverlaySection>()
 				.AddSingleton<OverlayViewModel>()
 				.AddSingleton<IOverlayService, OverlayService>()
 				.AddSingleton<ILogStorage, LogStorage>()

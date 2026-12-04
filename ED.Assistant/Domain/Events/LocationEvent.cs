@@ -1,6 +1,6 @@
 namespace ED.Assistant.Domain.Events;
 
-public sealed class LocationEvent : BaseJournalEvent
+public sealed class LocationEvent : SystemPowerplayEvent
 {
     internal const string EventName = "Location";
 
