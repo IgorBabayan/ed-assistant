@@ -25,6 +25,7 @@ public static partial class VoiceTemplates
     public const string SampleComplete = "SampleComplete";
     public const string ClearToSample = "ClearToSample";
     public const string FuelLow = "FuelLow";
+    public const string DataAtRisk = "DataAtRisk";
     public const string UndiscoveredSystem = "UndiscoveredSystem";
     public const string FirstFootfall = "FirstFootfall";
 
@@ -66,6 +67,15 @@ public static partial class VoiceTemplates
                 ["distance"] = "500 metres",
                 ["samples"] = "1",
                 ["remaining"] = "2"
+            }),
+        new(DataAtRisk, "Unsold data at risk",
+            "The hull dropped to half or less while you carry unsold organic data: a death would lose it.",
+            "Hull at {hull}. {value} of unsold organic data on board.",
+            ["hull", "value"],
+            new Dictionary<string, string>
+            {
+                ["hull"] = "40 percent",
+                ["value"] = "120 million credits"
             }),
         new(FuelLow, "Low fuel on route",
             "At your recent fuel use, the tank runs dry before the next scoopable star on the plotted route.",

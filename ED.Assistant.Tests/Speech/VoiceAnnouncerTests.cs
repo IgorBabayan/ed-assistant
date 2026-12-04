@@ -1,4 +1,5 @@
 using ED.Assistant.Application.Catalog;
+using ED.Assistant.Application.Evaluation;
 using ED.Assistant.Application.Exobiology;
 using ED.Assistant.Application.Route;
 using ED.Assistant.Domain.Route;
@@ -71,6 +72,36 @@ public sealed class VoiceAnnouncerTests
         var said = Assert.Single(_speech.Said);
         Assert.Equal(expected, said.Text);
         Assert.Equal(SpeechPriority.High, said.Priority);
+    }
+
+    private sealed class Unsold(decimal? value) : IUnsoldDataService
+    {
+        public decimal? UnsoldOrganicValue => value;
+        public event EventHandler? Changed { add { } remove { } }
+        public Task RefreshAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    [Fact]
+    public async Task HullDamage_SaysTheUnsoldDataAtRisk()
+    {
+        var voice = new VoiceAnnouncer(_speech, () => _settings, new Catalog(), new Unsold(120_400_000));
+
+        await voice.AnnounceAsync(new HullDamageAlert(1, 0.384), System);
+
+        var said = Assert.Single(_speech.Said);
+        Assert.Equal("Hull at 38 percent. 120.4 million credits of unsold organic data on board.", said.Text);
+        Assert.Equal(SpeechPriority.High, said.Priority);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    public async Task HullDamage_WithNothingToLose_IsSilent(int? value)
+    {
+        await new VoiceAnnouncer(_speech, () => _settings, new Catalog(), new Unsold(value)).AnnounceAsync(new HullDamageAlert(1, 0.2), System);
+        await Create().AnnounceAsync(new HullDamageAlert(1, 0.2), System);   // no unsold service at all
+
+        Assert.Empty(_speech.Said);
     }
 
     [Fact]

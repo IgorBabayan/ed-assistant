@@ -1,4 +1,5 @@
 using System.Globalization;
+using ED.Assistant.Application.Evaluation;
 using ED.Assistant.Application.Exobiology;
 using ED.Assistant.Application.Route;
 using ED.Assistant.Domain.DTO;
@@ -31,6 +32,8 @@ public partial class DashboardViewModel : LoadableViewModel
 
 	private readonly ISampleDistanceTracker? _sampleTracker;
 	private readonly IRouteTracker? _routeTracker;
+	private readonly IUnsoldDataService? _unsold;
+	private int _unsoldRequested;
 
 	// Last RankEvent turned into rows; the event object is replaced only when a new Rank line arrives
 	private RankEvent? _lastRanks;
@@ -56,6 +59,10 @@ public partial class DashboardViewModel : LoadableViewModel
 	[ObservableProperty]
 	public partial RouteDisplay Route { get; private set; } = RouteDisplay.Hidden;
 
+	/// <summary>Since the last login: time, travel, scans, earnings per hour and the unsold data at risk.</summary>
+	[ObservableProperty]
+	public partial SessionDisplay ThisSession { get; private set; } = SessionDisplay.Hidden;
+
 	public BulkObservableCollection<DashboardSignalViewModel> Signals { get; } = [];
 
 	public BulkObservableCollection<RecentEventViewModel> RecentEvents { get; } = [];
@@ -68,7 +75,7 @@ public partial class DashboardViewModel : LoadableViewModel
 
 	public DashboardViewModel(IJournalLoaderService journalLoader, IJournalStateStore stateStore,
 		IMemoryCache memoryCache, JournalSessionViewModel session, ISampleDistanceTracker? sampleTracker = null,
-		IRouteTracker? routeTracker = null)
+		IRouteTracker? routeTracker = null, IUnsoldDataService? unsold = null)
 		: base(journalLoader, stateStore, memoryCache)
 	{
 		Session = session;
@@ -87,7 +94,14 @@ public partial class DashboardViewModel : LoadableViewModel
 			Route = RouteDisplay.From(_routeTracker.Current);
 			_routeTracker.ProgressChanged += OnRouteProgressChanged;
 		}
+
+		_unsold = unsold;
+		if (_unsold is not null)
+			_unsold.Changed += OnUnsoldChanged;
 	}
+
+	// The evaluator table changed: the session strip shows the new carried value
+	private void OnUnsoldChanged(object? sender, EventArgs e) => Invalidate();
 
 	// Published only on a jump, a new route or a change in the jumps the fuel lasts
 	private void OnRouteProgressChanged(object? sender, RouteProgress? progress)
@@ -110,6 +124,8 @@ public partial class DashboardViewModel : LoadableViewModel
 			_sampleTracker.ProgressChanged -= OnSampleProgressChanged;
 		if (_routeTracker is not null)
 			_routeTracker.ProgressChanged -= OnRouteProgressChanged;
+		if (_unsold is not null)
+			_unsold.Changed -= OnUnsoldChanged;
 		_relativeTimeTimer.Dispose();
 		base.OnDispose();
 	}
@@ -122,6 +138,11 @@ public partial class DashboardViewModel : LoadableViewModel
 		var recentEvents = RecentEventsBuilder.Build(state.RecentEvents, RecentEventsDisplayLimit, DateTime.Now).ToList();
 
 		var summary = DashboardSummaryBuilder.Build(state);
+
+		// The minute timer refreshes this too, so the session time moves on
+		var thisSession = SessionDisplay.From(state.Session, DateTime.UtcNow, _unsold?.UnsoldOrganicValue);
+		if (_unsold is { UnsoldOrganicValue: null } && Interlocked.Exchange(ref _unsoldRequested, 1) == 0)
+			_ = RefreshUnsoldAsync(_unsold);
 
 		var ranks = state.Ranks;
 		List<RankDTO>? rankRows = null;
@@ -139,6 +160,7 @@ public partial class DashboardViewModel : LoadableViewModel
 		RunOnUIThread(() =>
 		{
 			Summary = summary;
+			ThisSession = thisSession;
 
 			if (rankRows is not null)
 			{
@@ -153,6 +175,19 @@ public partial class DashboardViewModel : LoadableViewModel
 			OnPropertyChanged(nameof(SignalCount));
 			OnPropertyChanged(nameof(HasRecentEvents));
 		});
+	}
+
+	// First read of the carried value; later ones follow the evaluator's own changes
+	private static async Task RefreshUnsoldAsync(IUnsoldDataService unsold)
+	{
+		try
+		{
+			await unsold.RefreshAsync();
+		}
+		catch (Exception ex)
+		{
+			System.Diagnostics.Debug.WriteLine($"Unsold value read failed: {ex}");
+		}
 	}
 
 	private static ushort GetMaxRank<TEnum>()

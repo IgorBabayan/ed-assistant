@@ -1,0 +1,47 @@
+namespace ED.Assistant.Domain.Session;
+
+/// <summary>
+/// What the commander did since the last game login (LoadGame). Immutable: each change makes a
+/// new record, so journal state snapshots share it without copying.
+/// </summary>
+/// <param name="Start">The login (journal time, UTC).</param>
+/// <param name="End">The game's Shutdown, or null while the session is still going.</param>
+public sealed record SessionStats(DateTime Start, DateTime? End = null)
+{
+	/// <summary>Earnings per hour are shown only after this long: a few minutes say nothing.</summary>
+	public static readonly TimeSpan MinimumForRate = TimeSpan.FromMinutes(5);
+
+	public int Jumps { get; init; }
+
+	/// <summary>Light years jumped.</summary>
+	public double Distance { get; init; }
+
+	/// <summary>Bodies scanned (FSS, auto scan, discovery scanner): each once per visit to its system.</summary>
+	public int BodiesScanned { get; init; }
+
+	/// <summary>Surfaces mapped with probes.</summary>
+	public int BodiesMapped { get; init; }
+
+	/// <summary>Species completed (third sample).</summary>
+	public int SpeciesAnalysed { get; init; }
+
+	public long ExplorationEarnings { get; init; }
+	public long OrganicEarnings { get; init; }
+	public int Deaths { get; init; }
+
+	public long Earnings => ExplorationEarnings + OrganicEarnings;
+
+	/// <summary>Time played: to the Shutdown, or to <paramref name="now"/> while the game runs.</summary>
+	public TimeSpan Duration(DateTime now)
+	{
+		var end = End ?? now;
+		return end > Start ? end - Start : TimeSpan.Zero;
+	}
+
+	/// <summary>Credits earned per hour of play; null in the first minutes.</summary>
+	public double? CreditsPerHour(DateTime now)
+	{
+		var duration = Duration(now);
+		return duration < MinimumForRate ? null : Earnings / duration.TotalHours;
+	}
+}

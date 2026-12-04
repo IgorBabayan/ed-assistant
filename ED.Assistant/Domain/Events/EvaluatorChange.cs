@@ -16,3 +16,9 @@ public sealed record OrganicDataSold(DateTime Timestamp, IReadOnlyList<string> S
 /// </summary>
 public sealed record OrganicSampleIncomplete(DateTime Timestamp, long SystemAddress, int BodyId, string SpeciesId)
     : EvaluatorChange(Timestamp);
+
+/// <summary>
+/// The commander died: every organic sample carried and not yet sold is lost. Rows from before
+/// <see cref="EvaluatorChange.Timestamp"/> stop counting as carried.
+/// </summary>
+public sealed record OrganicDataLost(DateTime Timestamp) : EvaluatorChange(Timestamp);

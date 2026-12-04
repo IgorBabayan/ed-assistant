@@ -89,13 +89,15 @@ internal static class ServiceCollectionExtensions
 				.AddSingleton<IGenusCatalog, GenusCatalog>()
 				.AddSingleton<IEvaluatorSyncService, EvaluatorSyncService>()
 				.AddSingleton<IEvaluatorImportService, EvaluatorImportService>()
+				.AddSingleton<IUnsoldDataService, UnsoldDataService>()
 				.AddSingleton<InAppNotificationService>()
 				.AddSingleton(DesktopNotifierFactory.Create())
 				.AddSingleton<AlertService>()
 				.AddSingleton(sp => new VoiceAnnouncer(
 					sp.GetRequiredService<ISpeechService>(),
 					() => sp.GetRequiredService<SpeechService>().CurrentSettings,
-					sp.GetRequiredService<IGenusCatalog>()))
+					sp.GetRequiredService<IGenusCatalog>(),
+					sp.GetRequiredService<IUnsoldDataService>()))
 				.AddSingleton<BioSignalAlerter>()
 				.AddSingleton<IStatusWatchService, StatusWatchService>()
 				.AddSingleton(sp => new SampleDistanceTracker(

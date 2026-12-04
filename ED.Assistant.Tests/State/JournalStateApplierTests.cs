@@ -351,4 +351,84 @@ public class JournalStateApplierTests
         Assert.Same(state.Inventory, state.CreateSnapshot().Inventory);
         Assert.False(new JournalState().Inventory.IsKnown);
     }
+
+    // JSON written with single quotes, to keep the lines readable
+    private static string Line(string json) => json.Replace('\'', '"');
+
+    private static string Event(string time, string body) => Line("{'timestamp':'2026-01-01T" + time + "Z'," + body + "}");
+
+    private static string LoadGame(string time) => Event(time, "'event':'LoadGame','Commander':'Jameson','Ship':'Krait_MkII','FuelLevel':32,'FuelCapacity':32");
+
+    [Fact]
+    public async Task Session_StartsAtLogin_AndCountsTheCommandersActivity()
+    {
+        var state = await ApplyAsync(
+            Jump(9, "Before login"),
+            LoadGame("10:00:00"),
+            Event("10:05:00", "'event':'FSDJump','StarSystem':'A','SystemAddress':1,'JumpDist':40.5"),
+            Scan(1, 2),
+            Scan(1, 2),                              // the same body again: counted once
+            Event("10:06:00", "'event':'Scan','ScanType':'NavBeaconDetail','BodyID':3,'BodyName':'B3','SystemAddress':1"),
+            Event("10:07:00", "'event':'SAAScanComplete','BodyName':'B2','SystemAddress':1,'BodyID':2,'ProbesUsed':5,'EfficiencyTarget':6"),
+            Organic(1, 2, "Log"), Organic(1, 2, "Sample"), Organic(1, 2, "Sample"), Organic(1, 2, "Analyse"),
+            Event("10:20:00", "'event':'FSDJump','StarSystem':'B','SystemAddress':2,'JumpDist':9.5"),
+            Scan(2, 2),                              // the same body id in another system: a new body
+            Event("10:30:00", "'event':'MultiSellExplorationData','Discovered':[{'SystemName':'A','NumBodies':3}],'BaseValue':900000,'Bonus':100000,'TotalEarnings':1000000"),
+            Event("10:31:00", "'event':'SellExplorationData','Systems':['B'],'Discovered':[],'BaseValue':400,'Bonus':0,'TotalEarnings':500"),
+            Event("10:32:00", "'event':'SellOrganicData','MarketID':1,'BioData':[{'Genus':'g','Species':'s','Value':2000000,'Bonus':8000000}]"));
+
+        var session = Assert.IsType<ED.Assistant.Domain.Session.SessionStats>(state.Session);
+        Assert.Equal(new DateTime(2026, 1, 1, 10, 0, 0, DateTimeKind.Utc), session.Start.ToUniversalTime());
+        Assert.Equal((2, 50.0), (session.Jumps, session.Distance));
+        Assert.Equal((2, 1, 1), (session.BodiesScanned, session.BodiesMapped, session.SpeciesAnalysed));
+        Assert.Equal((1_000_500L, 10_000_000L), (session.ExplorationEarnings, session.OrganicEarnings));
+        Assert.Null(session.End);
+    }
+
+    [Fact]
+    public async Task Session_RestartsAtEachLogin_AndEndsAtShutdown()
+    {
+        var state = await ApplyAsync(
+            LoadGame("10:00:00"),
+            Event("10:05:00", "'event':'FSDJump','StarSystem':'A','SystemAddress':1,'JumpDist':40.5"),
+            Event("11:00:00", "'event':'Shutdown'"),
+            LoadGame("12:00:00"));
+
+        Assert.Equal(0, state.Session!.Jumps);
+        Assert.Null(state.Session.End);
+
+        var closed = await ApplyAsync(LoadGame("10:00:00"), Event("11:00:00", "'event':'Shutdown'"));
+        Assert.Equal(TimeSpan.FromHours(1), closed.Session!.Duration(DateTime.UtcNow));
+        Assert.Null((await ApplyAsync(Jump(1))).Session);
+    }
+
+    [Fact]
+    public async Task Death_LosesTheOrganicData_AndIsCounted()
+    {
+        var state = await ApplyAsync(LoadGame("10:00:00"), Event("10:10:00", "'event':'Died','KillerName':'Thargoid'"));
+
+        var lost = Assert.Single(state.PendingEvaluatorChanges.OfType<OrganicDataLost>());
+        Assert.Equal(new DateTime(2026, 1, 1, 10, 10, 0, DateTimeKind.Utc), lost.Timestamp.ToUniversalTime());
+        Assert.Equal(1, state.Session!.Deaths);
+        Assert.DoesNotContain(state.RecentEvents, e => e.Event == "Died");
+    }
+
+    [Theory]
+    [InlineData(0.6, true, false, false)]   // not low enough yet
+    [InlineData(0.5, true, false, true)]
+    [InlineData(0.2, true, false, true)]
+    [InlineData(0.2, false, false, false)]  // a ship crewed for someone else
+    [InlineData(0.2, true, true, false)]    // a fighter
+    public async Task HullDamage_WarnsFromHalfHealth_OnTheCommandersShip(double health, bool playerPilot, bool fighter, bool warned)
+    {
+        var state = await ApplyAsync(
+            Location(7),
+            Event("10:10:00", "'event':'HullDamage','Health':" + health.ToString(System.Globalization.CultureInfo.InvariantCulture) +
+                ",'PlayerPilot':" + (playerPilot ? "true" : "false") + ",'Fighter':" + (fighter ? "true" : "false")));
+
+        var alerts = state.PendingAnnouncements.OfType<HullDamageAlert>().ToArray();
+        Assert.Equal(warned, alerts.Length == 1);
+        if (warned)
+            Assert.Equal((7L, health), (alerts[0].SystemAddress, alerts[0].Health));
+    }
 }

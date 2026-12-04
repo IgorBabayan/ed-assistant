@@ -1,6 +1,7 @@
 ﻿using System.IO;
 using System.Runtime.CompilerServices;
 using ED.Assistant.Domain.Engineering;
+using ED.Assistant.Domain.Session;
 using ED.Assistant.Domain.Types;
 
 namespace ED.Assistant.Application.State;
@@ -26,8 +27,18 @@ internal class JournalStateApplier : IJournalStateApplier
 		MaterialsSpentEvent.TechnologyBrokerEventName,
 		MissionMaterialsEvent.EventName,
 		EngineerContributionEvent.EventName,
-		ScientificResearchEvent.EventName
+		ScientificResearchEvent.EventName,
+		// Read only for the session counters and warnings
+		SellExplorationDataEvent.EventName,
+		SellExplorationDataEvent.MultiEventName,
+		SaaScanCompleteEvent.EventName,
+		DiedEvent.EventName,
+		ShutdownEvent.EventName,
+		HullDamageEvent.EventName
 	};
+
+	/// <summary>The hull warning is said from this health down (0…1).</summary>
+	internal const double HullWarningHealth = 0.5;
 
 	public Task ApplyFromFilesAsync(JournalState state, IEnumerable<string> filePaths,
 		CancellationToken cancellationToken = default) => ApplyFromLinesAsync(state,
@@ -61,6 +72,7 @@ internal class JournalStateApplier : IJournalStateApplier
 				// Third sample: only now is the species collected and worth something when sold
 				if (previous?.ScanType != ScanType.Analyse)
 				{
+					Count(s => s with { SpeciesAnalysed = s.SpeciesAnalysed + 1 });
 					state.PendingEvaluatorChanges.Add(new OrganicSampled(
 						e.Timestamp, e.SystemAddress, e.BodyId, e.SpeciesId, HasFirstFootStep(state, e)));
 					state.PendingAnnouncements.Add(Sample(state, e, 3));
@@ -103,9 +115,15 @@ internal class JournalStateApplier : IJournalStateApplier
 		});
 
 		dispatcher.On<SellOrganicDataEvent>(SellOrganicDataEvent.EventName, e =>
+		{
 			state.PendingEvaluatorChanges.Add(new OrganicDataSold(
 				e.Timestamp,
-				[..(e.BioData ?? []).Select(b => b.SpeciesId)])));
+				[..(e.BioData ?? []).Select(b => b.SpeciesId)]));
+			var earned = (e.BioData ?? []).Sum(b => b.Value + b.Bonus);
+			Count(s => s with { OrganicEarnings = s.OrganicEarnings + earned });
+		});
+
+		RegisterSessionEvents(dispatcher, state);
 
 		aggregator.RegisterLast<CommanderEvent>(
 			CommanderEvent.EventName,
@@ -113,7 +131,12 @@ internal class JournalStateApplier : IJournalStateApplier
 
 		aggregator.RegisterLast<LoadGameEvent>(
 			LoadGameEvent.EventName,
-			e => state.LoadGame = e);
+			e =>
+			{
+				state.LoadGame = e;
+				// A login starts a new session
+				state.Session = new SessionStats(e.Timestamp);
+			});
 
 		aggregator.RegisterLast<MaterialsEvent>(
 			MaterialsEvent.EventName,
@@ -141,12 +164,17 @@ internal class JournalStateApplier : IJournalStateApplier
 
 				state.Location = null;
 				state.FSDJump = e;
+				Count(s => s with { Jumps = s.Jumps + 1, Distance = s.Distance + e.JumpDist });
 			});
 
 		aggregator.RegisterByKey(
 			ScanEvent.EventName,
 			e =>
 			{
+				// Each body once per visit to its system; nav beacon data isn't the commander's own scan
+				if (!state.Scans.ContainsKey(e.BodyId) && e.ScanType != "NavBeaconDetail")
+					Count(s => s with { BodiesScanned = s.BodiesScanned + 1 });
+
 				// The arrival star is scanned on arrival: never discovered means nobody was here before
 				if (IsUndiscoveredArrivalStar(state, e))
 					state.PendingAnnouncements.Add(new UndiscoveredSystemAlert(e.SystemAddress, e.StarSystem, e.StarType));
@@ -207,6 +235,13 @@ internal class JournalStateApplier : IJournalStateApplier
 		await dispatcher.DispatchAsync(CaptureAsync(state.Log, lines, cancellationToken), cancellationToken);
 		return;
 
+		// Session counters only exist after a login
+		void Count(Func<SessionStats, SessionStats> change)
+		{
+			if (state.Session is { } session)
+				state.Session = change(session);
+		}
+
 		void ApplyLocation(LocationEvent e)
 		{
 			if (state.CurrentSystemAddress != e.SystemAddress)
@@ -219,6 +254,38 @@ internal class JournalStateApplier : IJournalStateApplier
 		}
 	}
 	
+	/// <summary>Sales, maps, deaths and the end of the game for the session counters; hull damage for the warning.</summary>
+	private static void RegisterSessionEvents(IJournalEventDispatcher dispatcher, JournalState state)
+	{
+		dispatcher.On<SellExplorationDataEvent>(SellExplorationDataEvent.EventName, Sold);
+		dispatcher.On<SellExplorationDataEvent>(SellExplorationDataEvent.MultiEventName, Sold);
+		dispatcher.On<SaaScanCompleteEvent>(SaaScanCompleteEvent.EventName,
+			_ => Count(s => s with { BodiesMapped = s.BodiesMapped + 1 }));
+		dispatcher.On<DiedEvent>(DiedEvent.EventName, e =>
+		{
+			// Every unsold sample is gone
+			state.PendingEvaluatorChanges.Add(new OrganicDataLost(e.Timestamp));
+			Count(s => s with { Deaths = s.Deaths + 1 });
+		});
+		dispatcher.On<ShutdownEvent>(ShutdownEvent.EventName,
+			e => Count(s => s with { End = e.Timestamp }));
+		dispatcher.On<HullDamageEvent>(HullDamageEvent.EventName, e =>
+		{
+			if (e.PlayerPilot && !e.Fighter && e.Health <= HullWarningHealth)
+				state.PendingAnnouncements.Add(new HullDamageAlert(state.CurrentSystemAddress ?? 0, e.Health));
+		});
+		return;
+
+		void Sold(SellExplorationDataEvent e) =>
+			Count(s => s with { ExplorationEarnings = s.ExplorationEarnings + e.TotalEarnings });
+
+		void Count(Func<SessionStats, SessionStats> change)
+		{
+			if (state.Session is { } session)
+				state.Session = change(session);
+		}
+	}
+
 	/// <summary>Every event that changes material counts between two Materials events.</summary>
 	private static void RegisterMaterialChanges(IJournalEventDispatcher dispatcher, JournalState state)
 	{

@@ -115,4 +115,70 @@ public sealed class EvaluatorSyncServiceTests : IDisposable
 
         Assert.Single(Unsold());
     }
+
+    private static string Died(string time) => $$"""{"timestamp":"2026-01-01T10:{{time}}Z","event":"Died","KillerName":"Thargoid"}""";
+
+    private static string[] Species(string log, string first, string second) =>
+        [Organic(log, "Log"), Organic(first, "Sample"), Organic(second, "Sample"), Organic(second, "Analyse")];
+
+    private int AllRows()
+    {
+        using var scope = _services.CreateScope();
+        return scope.ServiceProvider.GetRequiredService<AppDbContext>().Evaluators.IgnoreQueryFilters().Count();
+    }
+
+    [Fact]
+    public async Task Death_LosesTheCarriedSamples_ButNotLaterOnes()
+    {
+        await SyncAsync([.. Species("01:00", "02:00", "03:00"), Died("04:00"), .. Species("05:00", "06:00", "07:00")]);
+
+        var carried = Assert.Single(Unsold());
+        Assert.Equal(At("07:00"), carried.DateCreation);
+        // The lost one stays in the table, unsold
+        Assert.Equal(2, AllRows());
+    }
+
+    [Fact]
+    public async Task Death_ReplayedWithItsJournal_ChangesNothing()
+    {
+        string[] journal = [.. Species("01:00", "02:00", "03:00"), Died("04:00")];
+
+        await SyncAsync(journal);
+        await SyncAsync(journal);
+
+        Assert.Empty(Unsold());
+        Assert.Equal(1, AllRows());
+    }
+
+    private sealed class NoImports : IEvaluatorImportService
+    {
+        public event EventHandler<EvaluatorImportResult>? Imported { add { } remove { } }
+
+        public Task<EvaluatorImportResult> ImportAsync(string logFolder, CancellationToken cancellationToken = default) =>
+            Task.FromResult(new EvaluatorImportResult(logFolder, 0));
+    }
+
+    [Fact]
+    public async Task UnsoldValue_IsTheCarriedRows_ReadAgainOnlyWhenChanged()
+    {
+        var sync = new EvaluatorSyncService(_services.GetRequiredService<IServiceScopeFactory>());
+        using var unsold = new UnsoldDataService(_services.GetRequiredService<IServiceScopeFactory>(), sync, new NoImports());
+        var changes = 0;
+        unsold.Changed += (_, _) => changes++;
+        Assert.Null(unsold.UnsoldOrganicValue);
+
+        await unsold.RefreshAsync();
+        Assert.Equal(0m, unsold.UnsoldOrganicValue);
+
+        AddRow(At("01:00"));
+        AddRow(At("02:00"));
+        await unsold.RefreshAsync();
+        await unsold.RefreshAsync();   // same value: no change raised
+
+        decimal value;
+        using (var scope = _services.CreateScope())
+            value = scope.ServiceProvider.GetRequiredService<AppDbContext>().Genuses.Single(g => g.CodexName == Aurasus).Value;
+        Assert.Equal(2 * value, unsold.UnsoldOrganicValue);
+        Assert.Equal(2, changes);
+    }
 }

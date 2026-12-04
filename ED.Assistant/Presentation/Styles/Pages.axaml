@@ -382,6 +382,14 @@
 		<Setter Property="Foreground" Value="{StaticResource WarningBorderBrush}"/>
 	</Style>
 
+	<!-- Dashboard session strip: warning border and value when the unsold organic data is worth a lot -->
+	<Style Selector="Border.ed-card.session.at-risk">
+		<Setter Property="BorderBrush" Value="{StaticResource WarningBorderBrush}"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.session-unsold.at-risk">
+		<Setter Property="Foreground" Value="{StaticResource WarningBorderBrush}"/>
+	</Style>
+
 	<!-- Favourite star -->
 	<Style Selector="ToggleButton.ed-star">
 		<Setter Property="Width" Value="36"/>

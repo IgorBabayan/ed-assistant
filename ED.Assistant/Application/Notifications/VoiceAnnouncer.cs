@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using ED.Assistant.Application.Catalog;
+using ED.Assistant.Application.Evaluation;
 using ED.Assistant.Application.Exobiology;
 using ED.Assistant.Application.Route;
 using ED.Assistant.Domain.Config;
@@ -12,12 +13,14 @@ namespace ED.Assistant.Application.Notifications;
 /// <summary>
 /// Speaks what happens in game through the voice chosen in Settings → Voice: biological signals,
 /// organic samples (with the colony range to the next one), "clear to sample" once the commander is
-/// outside that range, undiscovered systems and first footfalls.
+/// outside that range, undiscovered systems, first footfalls, and unsold data at risk when the hull
+/// is low.
 /// The wording comes from the templates of Settings → Voice. Live journal lines only (the watcher);
 /// loading old journals never speaks. Without a text-to-speech plugin <see cref="ISpeechService.Say"/>
 /// returns at once, so this costs nothing.
 /// </summary>
-public sealed class VoiceAnnouncer(ISpeechService speech, Func<VoiceSettings?> settings, IGenusCatalog? catalog = null)
+public sealed class VoiceAnnouncer(ISpeechService speech, Func<VoiceSettings?> settings, IGenusCatalog? catalog = null,
+    IUnsoldDataService? unsold = null)
 {
     private const int FirstFootfallMultiplier = 5;
 
@@ -60,6 +63,18 @@ public sealed class VoiceAnnouncer(ISpeechService speech, Func<VoiceSettings?> s
                     {
                         ["system"] = system.SystemName,
                         ["star"] = system.StarType
+                    }, SpeechPriority.High);
+                    break;
+
+                case HullDamageAlert hull:
+                    // Only worth saying with something to lose: the value is cached, no database read here
+                    if (unsold?.UnsoldOrganicValue is not { } value || value <= 0)
+                        return;
+
+                    Say(VoiceTemplates.DataAtRisk, new Dictionary<string, string>
+                    {
+                        ["hull"] = $"{Math.Round(Math.Clamp(hull.Health, 0, 1) * 100).ToString(CultureInfo.InvariantCulture)} percent",
+                        ["value"] = SpokenCredits(value)
                     }, SpeechPriority.High);
                     break;
 

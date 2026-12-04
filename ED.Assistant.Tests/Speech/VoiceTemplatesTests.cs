@@ -26,7 +26,7 @@ public sealed class VoiceTemplatesTests
     [Fact]
     public void EveryTemplate_UsesOnlyItsPlaceholders_AndHasExamples()
     {
-        Assert.Equal(7, VoiceTemplates.All.Count);
+        Assert.Equal(8, VoiceTemplates.All.Count);
         Assert.Equal(VoiceTemplates.All.Count, VoiceTemplates.All.Select(t => t.Key).Distinct().Count());
 
         foreach (var template in VoiceTemplates.All)
@@ -69,6 +69,12 @@ public sealed class VoiceTemplatesTests
         Assert.Equal(VoiceTemplates.Get(VoiceTemplates.SecondSample).Default,
             VoiceTemplates.SpokenTextOf(settings, VoiceTemplates.SecondSample));
     }
+
+    [Fact]
+    public void DataAtRisk_SaysTheHullAndTheValue()
+        => Assert.Equal("Hull at 40 percent. 120 million credits of unsold organic data on board.",
+            VoiceTemplates.Render(VoiceTemplates.Get(VoiceTemplates.DataAtRisk).Default,
+                VoiceTemplates.Get(VoiceTemplates.DataAtRisk).Example));
 
     [Fact]
     public void FuelLow_SaysTheJumpsLeft()

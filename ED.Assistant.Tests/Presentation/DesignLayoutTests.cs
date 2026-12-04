@@ -518,8 +518,8 @@ public sealed partial class DesignLayoutTests
         Assert.Equal(new[] { "CURRENT SYSTEM", "CMDR PROFILE", "SIGNALS", "RECENT EVENTS", "QUICK ACTIONS" }, headings);
 
         var root = Assert.Single(view.Elements(Avalonia + "Grid"));
-        // Warning, sample distance and route rows size to content and collapse when hidden
-        Assert.Equal("Auto,Auto,Auto,253,*,90", (string?)root.Attribute("RowDefinitions"));
+        // Warning, sample distance, route and session rows size to content and collapse when hidden
+        Assert.Equal("Auto,Auto,Auto,Auto,253,*,90", (string?)root.Attribute("RowDefinitions"));
     }
 
     [Fact]
@@ -530,6 +530,8 @@ public sealed partial class DesignLayoutTests
 
         Border(root, "ed-card sample-distance", "1", "{Binding SampleDistance.IsVisible}");
         var route = Border(root, "ed-card route", "2", "{Binding Route.IsVisible}");
+        var session = Border(root, "ed-card session", "3", "{Binding ThisSession.IsVisible}");
+        Assert.Equal("{Binding ThisSession.IsAtRisk}", (string?)session.Attribute("Classes.at-risk"));
         Assert.Equal("{Binding Route.IsFuelLow}", (string?)route.Attribute("Classes.fuel-low"));
 
         var stops = Assert.Single(route.Descendants(Avalonia + "ItemsControl"));
