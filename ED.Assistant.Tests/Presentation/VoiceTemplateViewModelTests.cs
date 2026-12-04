@@ -11,7 +11,7 @@ public sealed class VoiceTemplateViewModelTests
     {
         var row = new VoiceTemplateViewModel(VoiceTemplates.Get(VoiceTemplates.HighGravity));
 
-        Assert.Equal("Placeholders: {body}, {gravity}", row.PlaceholdersText);
+        Assert.Equal("Placeholders: {body}, {gravity}, {system}", row.PlaceholdersText);
     }
 
     [Fact]
