@@ -1,5 +1,6 @@
 using ED.Assistant.Plugins;
 using ED.Assistant.Plugins.MarketConnector;
+using ED.Assistant.Plugins.MarketConnector.Edsm;
 using ED.Assistant.Plugins.MarketConnector.Frontier;
 using ED.Assistant.Plugins.MarketConnector.Services;
 using ED.Assistant.Plugins.MarketConnector.Settings;
@@ -112,16 +113,19 @@ public sealed class FrontierSettingsViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Plugin_ResolvesItsServices_WithOneDockingService()
+    public void Plugin_ResolvesItsServices_OneDockingAndOneEdsmService()
     {
         var services = new ServiceCollection();
         services.AddSingleton<IPluginHost>(new FakeJournalHost());
         new MarketConnectorPlugin().ConfigureServices(services, new Context(_folder.FullName));
         using var provider = services.BuildServiceProvider();
 
-        var background = Assert.Single(provider.GetServices<IPluginBackgroundService>());
-        Assert.Same(background, provider.GetRequiredService<IStationDataStatus>());
+        var background = provider.GetServices<IPluginBackgroundService>().ToArray();
+        Assert.Equal(2, background.Length);
+        Assert.Contains(provider.GetRequiredService<IStationDataStatus>(), background.Cast<object>());
+        Assert.Contains(provider.GetRequiredService<IEdsmStatus>(), background.Cast<object>());
         Assert.False(provider.GetRequiredService<IFrontierSession>().IsSignedIn);
         Assert.NotNull(provider.GetRequiredService<FrontierSettingsViewModel>());
+        Assert.NotNull(provider.GetRequiredService<EdsmSettingsViewModel>());
     }
 }

@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using ED.Assistant.Plugins.MarketConnector.Edsm;
 
 namespace ED.Assistant.Plugins.MarketConnector.Settings;
 
@@ -28,12 +29,15 @@ public sealed partial class EddnSettingsViewModel(IPluginSettings<EddnSettings> 
         }, cancellationToken);
 }
 
-public sealed partial class EdsmSettingsViewModel(IPluginSettings<EdsmSettings> settings)
+public sealed partial class EdsmSettingsViewModel(IPluginSettings<EdsmSettings> settings, IEdsmStatus status)
     : ObservableObject, IPluginSettingsViewModel
 {
     [ObservableProperty] public partial bool Enabled { get; set; }
     [ObservableProperty] public partial string? CommanderName { get; set; }
     [ObservableProperty] public partial string? ApiKey { get; set; }
+
+    /// <summary>What the last upload did (or why nothing was sent).</summary>
+    [ObservableProperty] public partial string? LastResult { get; private set; }
 
     public Task LoadAsync(CancellationToken cancellationToken)
     {
@@ -41,6 +45,7 @@ public sealed partial class EdsmSettingsViewModel(IPluginSettings<EdsmSettings> 
         Enabled = current.Enabled;
         CommanderName = current.CommanderName;
         ApiKey = current.ApiKey;
+        LastResult = status.LastResult;
         return Task.CompletedTask;
     }
 

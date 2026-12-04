@@ -16,5 +16,11 @@
             <TextBlock Grid.Row="1" Text="API key:" VerticalAlignment="Center"/>
             <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ApiKey}" PasswordChar="•"/>
         </Grid>
+
+        <TextBlock Text="Your API key is on EDSM under Settings → My API Key. Only events of this commander, played live, are sent."
+                   TextWrapping="Wrap" Opacity="0.6"/>
+
+        <TextBlock Text="{Binding LastResult}" TextWrapping="Wrap" Opacity="0.8"
+                   IsVisible="{Binding LastResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
     </StackPanel>
 </UserControl>

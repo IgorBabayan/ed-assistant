@@ -1,4 +1,5 @@
 using ED.Assistant.Plugins.MarketConnector.Eddn;
+using ED.Assistant.Plugins.MarketConnector.Edsm;
 using ED.Assistant.Plugins.MarketConnector.Frontier;
 using ED.Assistant.Plugins.MarketConnector.Services;
 using ED.Assistant.Plugins.MarketConnector.Settings;
@@ -30,12 +31,18 @@ public sealed class MarketConnectorPlugin : IPlugin
         services.AddSingleton<IStationDataStatus>(sp => sp.GetRequiredService<StationDataService>());
         services.AddSingleton<IPluginBackgroundService>(sp => sp.GetRequiredService<StationDataService>());
 
+        // EDSM's journal API: the flight log of the commander set up in Settings → EDSM
+        services.AddSingleton<IEdsmApi, EdsmClient>();
+        services.AddSingleton<EdsmJournalService>();
+        services.AddSingleton<IEdsmStatus>(sp => sp.GetRequiredService<EdsmJournalService>());
+        services.AddSingleton<IPluginBackgroundService>(sp => sp.GetRequiredService<EdsmJournalService>());
+
         // Transient: the host resolves a fresh one each time Settings opens
         services.AddTransient<FrontierSettingsViewModel>();
         services.AddTransient<EddnSettingsViewModel>();
         services.AddTransient<EdsmSettingsViewModel>();
 
-        // Next: EDDN system/scan data and EDSM/Inara senders as IPluginBackgroundService, subscribed to settings.Changed
+        // Next: EDDN system/scan data and Inara as IPluginBackgroundService, subscribed to settings.Changed
     }
 
     public IEnumerable<PluginPage> GetPages() => [];
