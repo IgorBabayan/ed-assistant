@@ -7,6 +7,14 @@ using ED.Assistant.Plugins.Spansh.Services;
 
 namespace ED.Assistant.Plugins.Spansh.ViewModels;
 
+/// <summary>How the stop list is ordered. Only the view changes: the route is still flown in route order.</summary>
+public enum StopOrder
+{
+    Route,
+    ValueDescending,
+    ValueAscending
+}
+
 /// <summary>
 /// Expedition page: import a Spansh route (a results link or a CSV export) and follow it; stops
 /// are ticked off as the journal arrives in them. The service raises a change per tick, so the
@@ -18,9 +26,35 @@ public sealed partial class ExpeditionViewModel : ObservableObject, IPluginPageV
     private readonly IRouteFilePicker _picker;
     private IReadOnlyList<ExpeditionStop>? _shownStops;
 
+    // The rows in route order: built once per route, reused by every ordering and tick
+    private ExpeditionStopRow[] _routeRows = [];
+
     /// <summary>Replaced whole when a new route comes in: one change for the list, however long.</summary>
     [ObservableProperty]
     public partial IReadOnlyList<ExpeditionStopRow> Stops { get; private set; } = [];
+
+    /// <summary>Clicking the VALUE header cycles route order → highest value first → lowest value first.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ValueHeader), nameof(ValueHeaderTip), nameof(IsSortedByValue))]
+    public partial StopOrder Order { get; private set; } = StopOrder.Route;
+
+    /// <summary>"VALUE", "VALUE ↓" or "VALUE ↑".</summary>
+    public string ValueHeader => Order switch
+    {
+        StopOrder.ValueDescending => "VALUE ↓",
+        StopOrder.ValueAscending => "VALUE ↑",
+        _ => "VALUE"
+    };
+
+    public bool IsSortedByValue => Order != StopOrder.Route;
+
+    /// <summary>"Sort by value, highest first" etc.: the VALUE header's tooltip.</summary>
+    public string ValueHeaderTip => Order switch
+    {
+        StopOrder.Route => "Sort by value, highest first",
+        StopOrder.ValueDescending => "Sort by value, lowest first",
+        _ => "Back to route order"
+    };
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasRoute))]
@@ -76,28 +110,51 @@ public sealed partial class ExpeditionViewModel : ObservableObject, IPluginPageV
         if (expedition is null)
         {
             _shownStops = null;
+            _routeRows = [];
             Stops = [];
             return;
         }
 
-        // Ticking keeps the stops: only the marks change
+        // Ticking keeps the stops: only the marks change, and values never do, so neither does the order
         if (!ReferenceEquals(expedition.Stops, _shownStops))
         {
             _shownStops = expedition.Stops;
             var rows = new ExpeditionStopRow[expedition.Stops.Count];
             for (var i = 0; i < rows.Length; i++)
                 rows[i] = new ExpeditionStopRow(i, expedition.Stops[i]);
-            Stops = rows;
+            _routeRows = rows;
+            Stops = Ordered(rows, Order);
         }
 
+        // "Next" is the next stop along the route, whatever order the list is shown in
         var next = expedition.NextIndex;
-        for (var i = 0; i < Stops.Count; i++)
+        for (var i = 0; i < _routeRows.Length; i++)
         {
-            var row = Stops[i];
+            var row = _routeRows[i];
             row.IsVisited = expedition.IsVisited(row.System);
             row.IsNext = i == next;
         }
     }
+
+    [RelayCommand]
+    private void SortByValue()
+    {
+        Order = Order switch
+        {
+            StopOrder.Route => StopOrder.ValueDescending,
+            StopOrder.ValueDescending => StopOrder.ValueAscending,
+            _ => StopOrder.Route
+        };
+        Stops = Ordered(_routeRows, Order);
+    }
+
+    /// <summary>The same row objects, re-ordered; equal values keep their route order (OrderBy is stable).</summary>
+    internal static IReadOnlyList<ExpeditionStopRow> Ordered(ExpeditionStopRow[] routeRows, StopOrder order) => order switch
+    {
+        StopOrder.ValueDescending => routeRows.OrderByDescending(r => r.Stop.Value).ToArray(),
+        StopOrder.ValueAscending => routeRows.OrderBy(r => r.Stop.Value).ToArray(),
+        _ => routeRows
+    };
 
     private bool CanImportLink() => !IsBusy && !string.IsNullOrWhiteSpace(LinkText);
 

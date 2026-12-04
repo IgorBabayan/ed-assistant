@@ -35,12 +35,15 @@ public sealed class ExpeditionViewLayoutTests
         var stops = Assert.Single(view.Descendants(Avalonia + "ItemsControl"), e => (string?)e.Attribute("ItemsSource") == "{Binding Stops}");
         Assert.Single(stops.Descendants(Avalonia + "VirtualizingStackPanel"));
 
-        // Columns: #, SYSTEM, BODY, JUMPS, VALUE; the BODY cell lists every body of the stop
+        // Columns: #, SYSTEM, BODY, JUMPS, VALUE (a button: click to sort); the BODY cell lists every body of the stop
         var titles = view.Descendants(Avalonia + "TextBlock")
             .Where(e => (string?)e.Attribute("Classes") == "ed-column-title")
             .Select(e => (string?)e.Attribute("Text"))
             .ToArray();
-        Assert.Equal(new[] { "#", "SYSTEM", "BODY", "JUMPS", "VALUE" }, titles.Where(t => t is "#" or "SYSTEM" or "BODY" or "JUMPS" or "VALUE"));
+        Assert.Equal(new[] { "#", "SYSTEM", "BODY", "JUMPS", "{Binding ValueHeader}" },
+            titles.Where(t => t is "#" or "SYSTEM" or "BODY" or "JUMPS" or "{Binding ValueHeader}"));
+        var sort = Assert.Single(view.Descendants(Avalonia + "Button"), e => (string?)e.Attribute("Command") == "{Binding SortByValueCommand}");
+        Assert.Equal("{Binding ValueHeader}", (string?)sort.Descendants(Avalonia + "TextBlock").Single().Attribute("Text"));
         Assert.Contains(stops.Descendants(Avalonia + "ItemsControl"), e => (string?)e.Attribute("ItemsSource") == "{Binding Bodies}");
     }
 

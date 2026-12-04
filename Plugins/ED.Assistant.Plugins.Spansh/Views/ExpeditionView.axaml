@@ -40,6 +40,20 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
         </Style>
+        <Style Selector="Button.expedition-sort">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.expedition-sort:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Button.expedition-sort:pointerover TextBlock, Button.expedition-sort.active TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryAccentBrush}"/>
+        </Style>
         <Style Selector="TextBlock.expedition-message">
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
         </Style>
@@ -141,7 +155,13 @@
                     <TextBlock Grid.Column="1" Classes="ed-column-title" Text="SYSTEM"/>
                     <TextBlock Grid.Column="2" Classes="ed-column-title" Text="BODY"/>
                     <TextBlock Grid.Column="3" Classes="ed-column-title" Text="JUMPS"/>
-                    <TextBlock Grid.Column="4" Classes="ed-column-title" Text="VALUE"/>
+                    <!-- Click to sort by value; the route itself is still flown in route order -->
+                    <Button Grid.Column="4" Classes="expedition-sort"
+                            Classes.active="{Binding IsSortedByValue}"
+                            ToolTip.Tip="{Binding ValueHeaderTip}"
+                            Command="{Binding SortByValueCommand}">
+                        <TextBlock Classes="ed-column-title" Text="{Binding ValueHeader}"/>
+                    </Button>
                 </Grid>
 
                 <Panel Grid.Row="1">
