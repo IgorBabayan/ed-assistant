@@ -146,6 +146,16 @@ public sealed class BundledPluginsTests : IDisposable
         Assert.False(File.Exists(Path.Combine(Root, BundledPlugins.InstalledListFile)));
     }
 
+    [Fact]
+    public void Source_IsNextToTheExecutable_OrInTheMacBundlesResources()
+    {
+        var app = Path.Combine(_folder.FullName, "ED Assistant.app", "Contents", "MacOS");
+
+        Assert.Equal(Path.Combine(app, "plugins"), BundledPlugins.SourceFor(app, macOS: false));
+        Assert.Equal(Path.Combine(_folder.FullName, "ED Assistant.app", "Contents", "Resources", "plugins"),
+            BundledPlugins.SourceFor(app + Path.DirectorySeparatorChar, macOS: true));
+    }
+
     [Theory]
     [InlineData("1.2.0", "1.2.0")]
     [InlineData("v1.2.0-beta", "1.2.0")]

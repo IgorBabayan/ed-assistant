@@ -236,14 +236,9 @@ jobs:
               -o publish/$RID
           done
 
-      # Plugins are RID-less: built once, copied into both app bundles (Contents/MacOS/plugins)
+      # Plugins are RID-less: built once, copied into both app bundles by the next step
       - name: Bundle plugins
-        run: |
-          bash installer/bundle-plugins.sh build/bundled-plugins
-          for RID in $RIDS; do
-            mkdir -p publish/$RID/plugins
-            cp -R build/bundled-plugins/. publish/$RID/plugins/
-          done
+        run: bash installer/bundle-plugins.sh build/bundled-plugins
 
       # Same for both architectures, so built once
       - name: Build icon and Info.plist
@@ -294,6 +289,10 @@ jobs:
 
             cp build/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
             cp build/Info.plist "$APP/Contents/Info.plist"
+
+            # In Resources, not MacOS: codesign --deep takes every dotted folder in Contents/MacOS
+            # (ED.Assistant.Plugins.Explorer) for a nested bundle and fails. The app looks here on macOS.
+            cp -R build/bundled-plugins "$APP/Contents/Resources/plugins"
 
             # Ad-hoc signature (no Apple Developer account needed; required on Apple Silicon)
             codesign --force --deep --sign - "$APP"

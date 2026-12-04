@@ -5,7 +5,7 @@ namespace ED.Assistant.Plugins;
 
 /// <summary>
 /// Plugins shipped inside the app (projects with <c>EdPluginBundled</c> set: Explorer and Market Connector),
-/// published by CI into <see cref="FolderName"/> next to the executable. Every other plugin is only offered
+/// published by CI into <see cref="FolderName"/> next to the executable (macOS: in the bundle's resources). Every other plugin is only offered
 /// for download in Settings → Plugins.
 /// <para>
 /// At startup they are copied into the user's plugins folder, where they behave like any installed plugin:
@@ -22,7 +22,16 @@ internal static class BundledPlugins
 	/// <summary>In the plugins folder: keys of the bundled plugins installed once, one per line.</summary>
 	public const string InstalledListFile = ".bundled";
 
-	public static string DefaultSource => IOPath.Combine(AppContext.BaseDirectory, FolderName);
+	public static string DefaultSource => SourceFor(AppContext.BaseDirectory, OperatingSystem.IsMacOS());
+
+	/// <summary>
+	/// Next to the executable; on macOS in the app bundle's <c>Contents/Resources</c> (the executable is in
+	/// <c>Contents/MacOS</c>), because code signing allows only code, not plugin folders, in <c>Contents/MacOS</c>.
+	/// </summary>
+	internal static string SourceFor(string appDirectory, bool macOS)
+		=> macOS
+			? IOPath.GetFullPath(IOPath.Combine(appDirectory, "..", "Resources", FolderName))
+			: IOPath.Combine(appDirectory, FolderName);
 
 	/// <summary>
 	/// Installs the bundled plugins of <paramref name="source"/> into <paramref name="root"/>.
