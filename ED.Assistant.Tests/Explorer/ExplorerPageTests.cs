@@ -200,4 +200,25 @@ public sealed class ExplorerPageTests : IDisposable
         Assert.Equal(waterWorld, row.IsWaterWorld);
         Assert.Equal(ammoniaWorld, row.IsAmmoniaWorld);
     }
+
+    [Theory]
+    [InlineData("High metal content body", true, true)]    // terraformable: announced, so yellow
+    [InlineData("Earthlike body", false, true)]
+    [InlineData("High metal content body", false, false)]
+    [InlineData("Icy body", false, false)]
+    public void Row_MarksValuablePlanets_AsTheVoiceAnnouncesThem(string planetClass, bool terraformable, bool valuable)
+    {
+        var row = ExplorerItemViewModel.From(Body(1, "B", planetClass, 1_000, terraformable: terraformable), 1, false);
+
+        Assert.Equal(valuable, row.IsValuable);
+    }
+
+    [Fact]
+    public void Row_FollowsTheStoredFlag()
+    {
+        var body = Body(1, "B", "Icy body", 500);
+        body.IsValuable = true;
+
+        Assert.True(ExplorerItemViewModel.From(body).IsValuable);
+    }
 }

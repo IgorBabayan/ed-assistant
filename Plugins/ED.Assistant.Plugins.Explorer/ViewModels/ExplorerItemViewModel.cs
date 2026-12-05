@@ -25,6 +25,9 @@ public sealed class ExplorerItemViewModel
     public bool IsWaterWorld { get; init; }
     public bool IsAmmoniaWorld { get; init; }
 
+    /// <summary>Worth the "Valuable planet" announcement (ExplorerBody.IsValuable): value in yellow.</summary>
+    public bool IsValuable { get; init; }
+
     /// <summary>Picture of the body: the Tag of the host's Ellipse.ed-planet.</summary>
     public string Kind { get; init; } = BodyKinds.Unknown;
     public MaterialIconKind KindIcon { get; init; } = MaterialIconKind.HelpCircleOutline;
@@ -58,6 +61,7 @@ public sealed class ExplorerItemViewModel
             IsEarthlike = string.Equals(body.PlanetClass, EarthlikeClass, StringComparison.OrdinalIgnoreCase),
             IsWaterWorld = string.Equals(body.PlanetClass, WaterWorldClass, StringComparison.OrdinalIgnoreCase),
             IsAmmoniaWorld = string.Equals(body.PlanetClass, AmmoniaWorldClass, StringComparison.OrdinalIgnoreCase),
+            IsValuable = body.IsValuable,
             Kind = bodyKind,
             KindIcon = BodyKinds.Glyph(bodyKind),
             IsTop = isTop

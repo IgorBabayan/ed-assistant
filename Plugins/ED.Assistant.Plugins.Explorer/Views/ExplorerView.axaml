@@ -19,7 +19,12 @@
             <Setter Property="Foreground" Value="#EF5350"/>
         </Style>
 
-        <!-- Highlighted values: the most valuable body, Earth-like, water and ammonia worlds -->
+        <!-- Highlighted values: valuable planets (the "Valuable planet" announcement's rule), the most
+             valuable body, Earth-like, water and ammonia worlds. Same priority: the later style wins,
+             so a valuable planet that is also the top body or an Earth-like world stays green -->
+        <Style Selector="TextBlock.value.valuable">
+            <Setter Property="Foreground" Value="#FFD54F"/>
+        </Style>
         <Style Selector="TextBlock.value.top, TextBlock.value.earthlike">
             <Setter Property="Foreground" Value="#6BE3A0"/>
         </Style>
@@ -258,6 +263,7 @@
                                                    Classes.earthlike="{Binding IsEarthlike}"
                                                    Classes.waterworld="{Binding IsWaterWorld}"
                                                    Classes.ammonia="{Binding IsAmmoniaWorld}"
+                                                   Classes.valuable="{Binding IsValuable}"
                                                    HorizontalAlignment="Right" VerticalAlignment="Center"
                                                    Text="{Binding Value}"/>
                                     </Grid>
