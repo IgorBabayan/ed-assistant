@@ -183,4 +183,6 @@ public sealed class LogStorageTests : IDisposable
         var days = (int)(DateTime.Now - new DateTime(2026, 11, 1)).TotalDays + 1;
         return await storage.LoadLastLogsAsync(_folder.FullName, Math.Max(days, 1));
     }
+
+    private static int ApplierBlocks() => JournalStateApplier.ReadBufferSize;
 }
