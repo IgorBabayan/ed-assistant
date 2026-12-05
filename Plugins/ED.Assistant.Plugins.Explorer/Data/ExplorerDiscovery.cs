@@ -50,6 +50,9 @@ public sealed class ExplorerMeta
 {
     public const string DiscoveriesBackfilled = "DiscoveriesBackfilled";
 
+    /// <summary>Bodies stored before ExplorerBody.IsValuable existed have been flagged.</summary>
+    public const string ValuableBackfilled = "ValuableBackfilled";
+
     public string Key { get; set; } = string.Empty;
     public string Value { get; set; } = string.Empty;
 }

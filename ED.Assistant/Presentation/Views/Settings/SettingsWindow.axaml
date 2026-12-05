@@ -127,6 +127,99 @@
 			</StackPanel>
 		</DataTemplate>
 
+		<!-- Voice page: the same choices as VoiceFormTemplate in one compact row above the announcements -->
+		<DataTemplate x:Key="VoiceBarTemplate" x:DataType="vm:VoiceSettingsViewModel">
+			<StackPanel Spacing="10">
+				<TextBlock Classes="ed-hint"
+				           IsVisible="{Binding !HasEngines}"
+				           Text="No text-to-speech engine is installed. Install the Text-to-Speech plugin for your system on the Plugins page, then restart ED Assistant."/>
+
+				<Grid Classes="voice-bar"
+				      ColumnDefinitions="Auto,1.3*,1.3*,*,*,Auto"
+				      ColumnSpacing="18"
+				      IsEnabled="{Binding HasEngines}">
+					<StackPanel Grid.Column="0" Spacing="6">
+						<TextBlock Classes="voice-caption" Text="SPEAK"/>
+						<ToggleSwitch OnContent="" OffContent=""
+						              MinWidth="0"
+						              ToolTip.Tip="Speak announcements"
+						              IsChecked="{Binding IsEnabled, Mode=TwoWay}"/>
+					</StackPanel>
+
+					<StackPanel Grid.Column="1" Spacing="6">
+						<TextBlock Classes="voice-caption" Text="ENGINE"/>
+						<ComboBox Classes="ed-combo"
+						          MinWidth="0"
+						          HorizontalAlignment="Stretch"
+						          ItemsSource="{Binding Engines}"
+						          SelectedItem="{Binding SelectedEngine, Mode=TwoWay}">
+							<ComboBox.ItemTemplate>
+								<DataTemplate x:DataType="vm:SpeechEngineOption">
+									<TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+								</DataTemplate>
+							</ComboBox.ItemTemplate>
+						</ComboBox>
+					</StackPanel>
+
+					<StackPanel Grid.Column="2" Spacing="6">
+						<TextBlock Classes="voice-caption" Text="VOICE"/>
+						<ComboBox Classes="ed-combo"
+						          MinWidth="0"
+						          HorizontalAlignment="Stretch"
+						          ItemsSource="{Binding Voices}"
+						          SelectedItem="{Binding SelectedVoice, Mode=TwoWay}">
+							<ComboBox.ItemTemplate>
+								<DataTemplate x:DataType="vm:SpeechVoiceOption">
+									<TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+								</DataTemplate>
+							</ComboBox.ItemTemplate>
+						</ComboBox>
+					</StackPanel>
+
+					<StackPanel Grid.Column="3" Spacing="6">
+						<Grid ColumnDefinitions="*,Auto">
+							<TextBlock Classes="voice-caption" Text="SPEED"/>
+							<TextBlock Grid.Column="1" Classes="voice-caption value"
+							           Text="{Binding Rate, StringFormat='{}{0:+0;-0;0}'}"/>
+						</Grid>
+						<Slider Classes="voice-slider"
+						        Minimum="{Binding MinRate}"
+						        Maximum="{Binding MaxRate}"
+						        TickFrequency="1"
+						        IsSnapToTickEnabled="True"
+						        Value="{Binding Rate, Mode=TwoWay}"/>
+					</StackPanel>
+
+					<StackPanel Grid.Column="4" Spacing="6">
+						<Grid ColumnDefinitions="*,Auto">
+							<TextBlock Classes="voice-caption" Text="VOLUME"/>
+							<TextBlock Grid.Column="1" Classes="voice-caption value"
+							           Text="{Binding Volume, StringFormat='{}{0:0}'}"/>
+						</Grid>
+						<Slider Classes="voice-slider"
+						        Minimum="{Binding MinVolume}"
+						        Maximum="{Binding MaxVolume}"
+						        TickFrequency="5"
+						        IsSnapToTickEnabled="True"
+						        Value="{Binding Volume, Mode=TwoWay}"/>
+					</StackPanel>
+
+					<Button Grid.Column="5"
+					        Classes="ed-button"
+					        VerticalAlignment="Bottom"
+					        ToolTip.Tip="Uses the choices on the left, even before saving"
+					        Command="{Binding TestCommand}">
+						<StackPanel Orientation="Horizontal" Spacing="8">
+							<materialIcons:MaterialIcon Kind="VolumeHigh" Width="20" Height="20"/>
+							<TextBlock Text="Test" VerticalAlignment="Center"/>
+						</StackPanel>
+					</Button>
+				</Grid>
+
+				<TextBlock Classes="error" Text="{Binding StatusText}" IsVisible="{Binding HasStatus}"/>
+			</StackPanel>
+		</DataTemplate>
+
 		<!-- Progress, result and errors of the last plugin action -->
 		<DataTemplate x:Key="PluginActivityTemplate" x:DataType="vm:PluginsSettingsViewModel">
 			<StackPanel Spacing="8">
@@ -270,6 +363,83 @@
 			<Setter Property="LetterSpacing" Value="2"/>
 			<Setter Property="VerticalAlignment" Value="Center"/>
 		</Style>
+		<!-- Voice page -->
+		<Style Selector="TextBlock.voice-caption">
+			<Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
+			<Setter Property="FontSize" Value="12"/>
+			<Setter Property="FontWeight" Value="SemiBold"/>
+			<Setter Property="LetterSpacing" Value="1.5"/>
+		</Style>
+		<Style Selector="TextBlock.voice-caption.value">
+			<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+		</Style>
+		<Style Selector="Slider.voice-slider">
+			<Setter Property="Height" Value="40"/>
+			<Setter Property="VerticalAlignment" Value="Center"/>
+		</Style>
+		<!-- Compact announcement row: the whole row selects it, the switch and the speaker keep their own click -->
+		<Style Selector="Button.voice-row">
+			<Setter Property="Height" Value="44"/>
+			<Setter Property="Padding" Value="10,0,6,0"/>
+			<Setter Property="Margin" Value="0,0,0,4"/>
+			<Setter Property="HorizontalAlignment" Value="Stretch"/>
+			<Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+			<Setter Property="VerticalContentAlignment" Value="Center"/>
+			<Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
+			<Setter Property="BorderThickness" Value="1"/>
+			<Setter Property="BorderBrush" Value="Transparent"/>
+			<Setter Property="Background" Value="{StaticResource RowBackgroundBrush}"/>
+			<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+		</Style>
+		<Style Selector="Button.voice-row:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+			<Setter Property="Background" Value="{StaticResource RowHoverBackgroundBrush}"/>
+			<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+			<Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+		</Style>
+		<Style Selector="Button.voice-row:pressed /template/ ContentPresenter#PART_ContentPresenter">
+			<Setter Property="Background" Value="{StaticResource RowSelectedBackgroundBrush}"/>
+		</Style>
+		<Style Selector="Button.voice-row.selected /template/ ContentPresenter#PART_ContentPresenter">
+			<Setter Property="Background" Value="{StaticResource RowSelectedBackgroundBrush}"/>
+			<Setter Property="BorderBrush" Value="{StaticResource PrimaryAccentBrush}"/>
+		</Style>
+		<Style Selector="Button.voice-row TextBlock.voice-row-title.off">
+			<Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
+		</Style>
+		<Style Selector="Button.voice-row Button.ed-square">
+			<Setter Property="Width" Value="34"/>
+			<Setter Property="Height" Value="30"/>
+		</Style>
+		<!-- {placeholder} chips: a click inserts the name at the cursor of the message -->
+		<Style Selector="Button.voice-chip">
+			<Setter Property="Height" Value="28"/>
+			<Setter Property="Padding" Value="10,0"/>
+			<Setter Property="CornerRadius" Value="14"/>
+			<Setter Property="BorderThickness" Value="1"/>
+			<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+			<Setter Property="Background" Value="{StaticResource BadgeBackgroundBrush}"/>
+			<Setter Property="Foreground" Value="{StaticResource PrimaryAccentBrush}"/>
+			<Setter Property="FontSize" Value="13"/>
+			<Setter Property="FontWeight" Value="SemiBold"/>
+			<Setter Property="VerticalContentAlignment" Value="Center"/>
+			<Setter Property="Cursor" Value="Hand"/>
+		</Style>
+		<Style Selector="Button.voice-chip:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+			<Setter Property="Background" Value="{StaticResource NavSelectedBackgroundBrush}"/>
+			<Setter Property="BorderBrush" Value="{StaticResource PrimaryAccentBrush}"/>
+			<Setter Property="Foreground" Value="{StaticResource PrimaryAccentBrush}"/>
+		</Style>
+		<Style Selector="ItemsControl.voice-chips > ContentPresenter">
+			<Setter Property="Margin" Value="0,0,8,8"/>
+		</Style>
+		<Style Selector="Border.voice-preview">
+			<Setter Property="Background" Value="{StaticResource InputBackgroundBrush}"/>
+			<Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+			<Setter Property="BorderThickness" Value="1"/>
+			<Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
+			<Setter Property="Padding" Value="12,10"/>
+		</Style>
+
 		<Style Selector="NumericUpDown.ed-number">
 			<Setter Property="Height" Value="40"/>
 			<Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
@@ -573,61 +743,158 @@
 				</ScrollViewer>
 
 				<!-- ============ Voice ============ -->
-				<ScrollViewer Grid.Row="1"
-				              Classes="ed-scroll"
-				              IsVisible="{Binding IsVoicePage}"
-				              VerticalScrollBarVisibility="Auto"
-				              HorizontalScrollBarVisibility="Disabled">
-					<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
-						<Border Classes="ed-panel" Padding="24,20" Width="460" VerticalAlignment="Top">
-							<StackPanel Spacing="16">
-								<StackPanel Orientation="Horizontal" Spacing="12">
-									<materialIcons:MaterialIcon Kind="AccountVoice" Width="26" Height="26"
-									                            Foreground="{StaticResource HeadingTextBrush}"/>
-									<TextBlock Classes="ed-card-heading" Text="VOICE"/>
-								</StackPanel>
-								<ContentControl Content="{Binding Voice}" ContentTemplate="{StaticResource VoiceFormTemplate}"/>
-							</StackPanel>
+				<Grid Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="16" IsVisible="{Binding IsVoicePage}">
+					<!-- Engine, voice, speed, volume and test in one row -->
+					<Border Grid.Row="0" Classes="ed-panel" Padding="20,14">
+						<ContentControl Content="{Binding Voice}" ContentTemplate="{StaticResource VoiceBarTemplate}"/>
+					</Border>
+
+					<Grid Grid.Row="1" ColumnDefinitions="360,*" ColumnSpacing="16">
+
+						<!-- Announcement list: search, On / Off filter, groups of compact rows -->
+						<Border Grid.Column="0" Classes="ed-panel" Padding="14">
+							<Grid RowDefinitions="Auto,Auto,*" RowSpacing="12">
+								<TextBox Grid.Row="0"
+								         Classes="ed-search"
+								         PlaceholderText="Search announcements..."
+								         Text="{Binding Voice.SearchText, Mode=TwoWay}">
+									<TextBox.InnerLeftContent>
+										<materialIcons:MaterialIcon Kind="Magnify" Width="20" Height="20" Margin="10,0,4,0"
+										                            Foreground="{StaticResource SecondaryTextBrush}"/>
+									</TextBox.InnerLeftContent>
+									<TextBox.InnerRightContent>
+										<Button Classes="ed-column" Margin="0,0,8,0" ToolTip.Tip="Clear search"
+										        IsVisible="{Binding Voice.HasSearchText}"
+										        Command="{Binding Voice.ClearSearchCommand}">
+											<materialIcons:MaterialIcon Kind="Close" Width="16" Height="16"/>
+										</Button>
+									</TextBox.InnerRightContent>
+								</TextBox>
+
+								<Border Grid.Row="1" Classes="ed-panel" Padding="4">
+									<Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
+										<Button Grid.Column="0" Classes="ed-filter" Height="34"
+										        Classes.active="{Binding Voice.IsAllFilter}"
+										        Command="{Binding Voice.ShowFilterCommand}" CommandParameter="All">
+											<TextBlock HorizontalAlignment="Center" Text="{Binding Voice.AllFilterText}"/>
+										</Button>
+										<Button Grid.Column="1" Classes="ed-filter" Height="34"
+										        Classes.active="{Binding Voice.IsEnabledFilter}"
+										        Command="{Binding Voice.ShowFilterCommand}" CommandParameter="Enabled">
+											<TextBlock HorizontalAlignment="Center" Text="{Binding Voice.EnabledFilterText}"/>
+										</Button>
+										<Button Grid.Column="2" Classes="ed-filter" Height="34"
+										        Classes.active="{Binding Voice.IsDisabledFilter}"
+										        Command="{Binding Voice.ShowFilterCommand}" CommandParameter="Disabled">
+											<TextBlock HorizontalAlignment="Center" Text="{Binding Voice.DisabledFilterText}"/>
+										</Button>
+									</Grid>
+								</Border>
+
+								<ScrollViewer Grid.Row="2"
+								              Classes="ed-scroll"
+								              VerticalScrollBarVisibility="Auto"
+								              HorizontalScrollBarVisibility="Disabled">
+									<StackPanel Spacing="14">
+										<TextBlock Classes="ed-hint"
+										           IsVisible="{Binding !Voice.HasMatches}"
+										           Text="No announcement matches the search."/>
+
+										<ItemsControl ItemsSource="{Binding Voice.Groups}">
+											<ItemsControl.ItemsPanel>
+												<ItemsPanelTemplate>
+													<StackPanel Spacing="14"/>
+												</ItemsPanelTemplate>
+											</ItemsControl.ItemsPanel>
+											<ItemsControl.ItemTemplate>
+												<DataTemplate x:DataType="vm:VoiceTemplateGroupViewModel">
+													<StackPanel Spacing="6" IsVisible="{Binding HasVisible}">
+														<StackPanel Orientation="Horizontal" Spacing="8" Margin="2,0,0,2">
+															<materialIcons:MaterialIcon Kind="{Binding Icon}" Width="18" Height="18"
+															                            Foreground="{StaticResource HeadingTextBrush}"/>
+															<TextBlock Classes="voice-caption" VerticalAlignment="Center"
+															           Foreground="{StaticResource HeadingTextBrush}"
+															           Text="{Binding Title}"/>
+															<TextBlock Classes="voice-caption" VerticalAlignment="Center"
+															           Text="{Binding VisibleCount}"/>
+														</StackPanel>
+
+														<ItemsControl ItemsSource="{Binding Items}">
+															<ItemsControl.ItemTemplate>
+																<DataTemplate x:DataType="vm:VoiceTemplateViewModel">
+																	<Button Classes="voice-row"
+																	        Classes.selected="{Binding IsSelected}"
+																	        IsVisible="{Binding IsVisible}"
+																	        ToolTip.Tip="{Binding Description}"
+																	        CommandParameter="{Binding}"
+																	        Command="{Binding $parent[local:SettingsWindow].((vm:SettingsViewModel)DataContext).Voice.SelectTemplateCommand}">
+																		<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+																			<ToggleSwitch OnContent="" OffContent=""
+																			              MinWidth="0"
+																			              VerticalAlignment="Center"
+																			              ToolTip.Tip="Say this announcement in game"
+																			              IsChecked="{Binding IsEnabled, Mode=TwoWay}"/>
+																			<TextBlock Grid.Column="1"
+																			           Classes="ed-text s15 voice-row-title"
+																			           Classes.off="{Binding !IsEnabled}"
+																			           VerticalAlignment="Center"
+																			           TextTrimming="CharacterEllipsis"
+																			           Text="{Binding Title}"/>
+																			<Button Grid.Column="2"
+																			        Classes="ed-square"
+																			        ToolTip.Tip="Say it with example values"
+																			        CommandParameter="{Binding}"
+																			        Command="{Binding $parent[local:SettingsWindow].((vm:SettingsViewModel)DataContext).Voice.TestTemplateCommand}">
+																				<materialIcons:MaterialIcon Kind="VolumeHigh" Width="18" Height="18"/>
+																			</Button>
+																		</Grid>
+																	</Button>
+																</DataTemplate>
+															</ItemsControl.ItemTemplate>
+														</ItemsControl>
+													</StackPanel>
+												</DataTemplate>
+											</ItemsControl.ItemTemplate>
+										</ItemsControl>
+									</StackPanel>
+								</ScrollViewer>
+							</Grid>
 						</Border>
 
-						<!-- What is said in game: one editable text per announcement -->
-						<Border Grid.Column="1" Classes="ed-panel" Padding="24,20" VerticalAlignment="Top">
-							<StackPanel Spacing="14">
-								<StackPanel Orientation="Horizontal" Spacing="12">
-									<materialIcons:MaterialIcon Kind="CommentTextOutline" Width="26" Height="26"
-									                            Foreground="{StaticResource HeadingTextBrush}"/>
-									<TextBlock Classes="ed-card-heading" Text="ANNOUNCEMENTS"/>
-								</StackPanel>
+						<!-- Editor of the selected announcement -->
+						<Border Grid.Column="1" Classes="ed-panel" Padding="24,20">
+							<Panel>
 								<TextBlock Classes="ed-hint"
-								           Text="What the voice says in game. Words in {braces} are replaced with the game values. Turn the switch off (or leave a text empty) to keep that announcement silent."/>
+								           HorizontalAlignment="Center"
+								           VerticalAlignment="Center"
+								           IsVisible="{Binding !Voice.HasSelectedTemplate}"
+								           Text="Select an announcement to edit what the voice says."/>
 
-								<ItemsControl ItemsSource="{Binding Voice.Templates}">
-									<ItemsControl.ItemsPanel>
-										<ItemsPanelTemplate>
-											<StackPanel Spacing="10"/>
-										</ItemsPanelTemplate>
-									</ItemsControl.ItemsPanel>
-									<ItemsControl.ItemTemplate>
-										<DataTemplate x:DataType="vm:VoiceTemplateViewModel">
-											<Border Classes="plugin-row" Padding="16,12">
-												<StackPanel Spacing="8">
-													<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-														<ToggleSwitch OnContent="" OffContent=""
-														              VerticalAlignment="Center"
-														              ToolTip.Tip="Say this announcement in game"
-														              IsChecked="{Binding IsEnabled, Mode=TwoWay}"/>
-														<StackPanel Grid.Column="1" Spacing="2">
-															<TextBlock Classes="ed-text s16 bold" Text="{Binding Title}"/>
-															<TextBlock Classes="ed-hint" Text="{Binding Description}"/>
+								<ScrollViewer Classes="ed-scroll"
+								              IsVisible="{Binding Voice.HasSelectedTemplate}"
+								              VerticalScrollBarVisibility="Auto"
+								              HorizontalScrollBarVisibility="Disabled">
+									<ContentControl Content="{Binding Voice.SelectedTemplate}">
+										<ContentControl.ContentTemplate>
+											<DataTemplate x:DataType="vm:VoiceTemplateViewModel">
+												<StackPanel Spacing="16">
+													<Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+														<StackPanel Spacing="4">
+															<TextBlock Classes="voice-caption" Text="{Binding CategoryTitle}"/>
+															<TextBlock Classes="ed-text s20 bold" Text="{Binding Title}"/>
 														</StackPanel>
-														<StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
-															<Button Classes="ed-square"
+														<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+															<Button Classes="ed-button"
 															        ToolTip.Tip="Say it with example values"
 															        CommandParameter="{Binding}"
 															        Command="{Binding $parent[local:SettingsWindow].((vm:SettingsViewModel)DataContext).Voice.TestTemplateCommand}">
-																<materialIcons:MaterialIcon Kind="VolumeHigh" Width="20" Height="20"/>
+																<StackPanel Orientation="Horizontal" Spacing="8">
+																	<materialIcons:MaterialIcon Kind="VolumeHigh" Width="20" Height="20"/>
+																	<TextBlock Text="Test" VerticalAlignment="Center"/>
+																</StackPanel>
 															</Button>
 															<Button Classes="ed-square"
+															        Height="40"
 															        ToolTip.Tip="Back to the default text"
 															        IsEnabled="{Binding !IsDefault}"
 															        Command="{Binding ResetCommand}">
@@ -635,21 +902,67 @@
 															</Button>
 														</StackPanel>
 													</Grid>
-													<TextBox Classes="ed-search"
-													         Height="NaN" MinHeight="40"
-													         TextWrapping="Wrap"
-													         Padding="10,8"
-													         Text="{Binding Text, Mode=TwoWay}"/>
-													<TextBlock Classes="ed-hint" Text="{Binding PlaceholdersText}"/>
+
+													<TextBlock Classes="ed-hint" Text="{Binding Description}"/>
+
+													<StackPanel Spacing="8">
+														<TextBlock Classes="voice-caption" Text="MESSAGE"/>
+														<TextBox Classes="ed-search"
+														         Height="NaN" MinHeight="84"
+														         TextWrapping="Wrap"
+														         VerticalContentAlignment="Top"
+														         Padding="12,10"
+														         PlaceholderText="Empty: this announcement stays silent"
+														         Text="{Binding Text, Mode=TwoWay}"
+														         CaretIndex="{Binding CaretIndex, Mode=TwoWay}"/>
+														<TextBlock Classes="warning"
+														           IsVisible="{Binding IsSilent}"
+														           Text="Nothing is said for this announcement while the message is empty."/>
+													</StackPanel>
+
+													<StackPanel Spacing="8">
+														<TextBlock Classes="voice-caption" Text="PLACEHOLDERS"/>
+														<TextBlock Classes="ed-hint"
+														           IsVisible="{Binding HasPlaceholders}"
+														           Text="Click one to insert it at the cursor: it is replaced with the game value."/>
+														<TextBlock Classes="ed-hint"
+														           IsVisible="{Binding !HasPlaceholders}"
+														           Text="None: a fixed warning."/>
+														<ItemsControl Classes="voice-chips"
+														              IsVisible="{Binding HasPlaceholders}"
+														              ItemsSource="{Binding Placeholders}">
+															<ItemsControl.ItemsPanel>
+																<ItemsPanelTemplate>
+																	<WrapPanel/>
+																</ItemsPanelTemplate>
+															</ItemsControl.ItemsPanel>
+															<ItemsControl.ItemTemplate>
+																<DataTemplate x:DataType="vm:VoiceTemplatePlaceholder">
+																	<Button Classes="voice-chip"
+																	        Content="{Binding Token}"
+																	        ToolTip.Tip="{Binding Example}"
+																	        CommandParameter="{Binding Name}"
+																	        Command="{Binding $parent[ItemsControl].((vm:VoiceTemplateViewModel)DataContext).InsertPlaceholderCommand}"/>
+																</DataTemplate>
+															</ItemsControl.ItemTemplate>
+														</ItemsControl>
+													</StackPanel>
+
+													<StackPanel Spacing="8">
+														<TextBlock Classes="voice-caption" Text="EXAMPLE"/>
+														<Border Classes="voice-preview">
+															<TextBlock Classes="ed-text s15" TextWrapping="Wrap" Text="{Binding Preview}"/>
+														</Border>
+													</StackPanel>
 												</StackPanel>
-											</Border>
-										</DataTemplate>
-									</ItemsControl.ItemTemplate>
-								</ItemsControl>
-							</StackPanel>
+											</DataTemplate>
+										</ContentControl.ContentTemplate>
+									</ContentControl>
+								</ScrollViewer>
+							</Panel>
 						</Border>
 					</Grid>
-				</ScrollViewer>
+				</Grid>
 
 				<!-- ============ Plugins ============ -->
 				<Grid Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="16" IsVisible="{Binding IsPluginsPage}">

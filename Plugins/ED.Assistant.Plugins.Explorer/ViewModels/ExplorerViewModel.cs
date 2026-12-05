@@ -15,6 +15,11 @@ public sealed partial class ExplorerViewModel : ObservableObject, IPluginPageVie
     /// <summary>Rows per page: filtering, sorting and paging run in SQL, one page is loaded at a time.</summary>
     public const int PageSize = 25;
 
+    /// <summary>The page opens on the worlds explorers look for, the latest scans first.</summary>
+    public const string DefaultCategory = ExplorerCategories.EarthlikeWater;
+
+    public const string DefaultSort = ExplorerQuery.SortNewest;
+
     // Pager buttons around the current page
     private const int PagerWindow = 2;
 
@@ -42,10 +47,10 @@ public sealed partial class ExplorerViewModel : ObservableObject, IPluginPageVie
     public partial string SearchText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string SelectedCategory { get; set; } = ExplorerCategories.All;
+    public partial string SelectedCategory { get; set; } = DefaultCategory;
 
     [ObservableProperty]
-    public partial string SelectedSort { get; set; } = ExplorerQuery.SortValue;
+    public partial string SelectedSort { get; set; } = DefaultSort;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPreviousPage), nameof(HasNextPage))]
@@ -196,7 +201,7 @@ public sealed partial class ExplorerViewModel : ObservableObject, IPluginPageVie
         SearchText,
         SelectedCategory ?? ExplorerCategories.All,
         ScanFilters.Where(f => f.IsChecked).Select(f => f.Kind).ToHashSet(),
-        SelectedSort ?? ExplorerQuery.SortValue);
+        SelectedSort ?? DefaultSort);
 
     private async Task RefreshWhenReadyAsync()
     {
@@ -261,7 +266,8 @@ public sealed partial class ExplorerViewModel : ObservableObject, IPluginPageVie
         }
     }
 
-    private sealed record BodyGroup(string PlanetClass, bool IsMapped, bool WasDiscovered, bool WasMapped, int Count, long Value);
+    private sealed record BodyGroup(string PlanetClass, bool IsMapped, bool WasDiscovered, bool WasMapped, bool IsValuable,
+        int Count, long Value);
 
     private async Task RefreshAsync(CancellationToken cancellationToken)
     {
@@ -279,9 +285,9 @@ public sealed partial class ExplorerViewModel : ObservableObject, IPluginPageVie
 
                 // Tiles and filter counts from one grouped query: a handful of rows whatever the trip
                 var groups = await active
-                    .GroupBy(x => new { x.PlanetClass, x.IsMapped, x.WasDiscovered, x.WasMapped })
+                    .GroupBy(x => new { x.PlanetClass, x.IsMapped, x.WasDiscovered, x.WasMapped, x.IsValuable })
                     .Select(g => new BodyGroup(g.Key.PlanetClass, g.Key.IsMapped, g.Key.WasDiscovered, g.Key.WasMapped,
-                        g.Count(), g.Sum(x => x.Value)))
+                        g.Key.IsValuable, g.Count(), g.Sum(x => x.Value)))
                     .ToListAsync(cancellationToken);
 
                 var top = await active.OrderByDescending(x => x.Value).ThenBy(x => x.Id).FirstOrDefaultAsync(cancellationToken);
@@ -319,7 +325,7 @@ public sealed partial class ExplorerViewModel : ObservableObject, IPluginPageVie
                 TopType = result.top is { } best ? BodyValueCatalog.DisplayName(best) : string.Empty;
 
                 foreach (var category in Categories)
-                    category.Count = groups.Where(g => ExplorerCategories.Contains(category.Key, g.PlanetClass)).Sum(g => g.Count);
+                    category.Count = groups.Where(g => ExplorerCategories.Contains(category.Key, g.PlanetClass, g.IsValuable)).Sum(g => g.Count);
 
                 foreach (var scan in ScanFilters)
                     scan.Count = groups.Where(g => KindOf(g) == scan.Kind).Sum(g => g.Count);

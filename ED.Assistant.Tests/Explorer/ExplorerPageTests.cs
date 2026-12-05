@@ -1,3 +1,4 @@
+using ED.Assistant.Plugins;
 using ED.Assistant.Plugins.Explorer.Data;
 using ED.Assistant.Plugins.Explorer.Services;
 using ED.Assistant.Plugins.Explorer.Valuation;
@@ -38,7 +39,15 @@ public sealed class ExplorerPageTests : IDisposable
     }
 
     private static ExplorerBody Body(int id, string name, string planetClass, long value, bool terraformable = false,
-        bool mapped = false, bool firstDiscovery = false, bool active = true) => new()
+        bool mapped = false, bool firstDiscovery = false, bool active = true)
+    {
+        var body = NewBody(id, name, planetClass, value, terraformable, mapped, firstDiscovery, active);
+        body.IsValuable = ValuablePlanet.Is(body);
+        return body;
+    }
+
+    private static ExplorerBody NewBody(int id, string name, string planetClass, long value, bool terraformable,
+        bool mapped, bool firstDiscovery, bool active) => new()
     {
         Id = id,
         SystemAddress = 1,
@@ -76,7 +85,9 @@ public sealed class ExplorerPageTests : IDisposable
     [InlineData(ExplorerCategories.HighMetal, new[] { "Byeia Aod FV-G b24-2 1", "Byeia Aod ZB-F c11-8 3" })]
     [InlineData(ExplorerCategories.Icy, new[] { "Byeia Aod ZB-F c11-8 8" })]
     [InlineData(ExplorerCategories.Rocky, new[] { "Byeia Aod ZB-F c11-8 4" })]
-    [InlineData(ExplorerCategories.Valuable, new[] { "Sol 3" })]
+    [InlineData(ExplorerCategories.EarthlikeWater, new[] { "Sol 3" })]
+    // As announced: the terraformable HMC and the Earth-like world, not the plain HMC
+    [InlineData(ExplorerCategories.ValuablePlanets, new[] { "Byeia Aod FV-G b24-2 1", "Sol 3" })]
     [InlineData(ExplorerCategories.GasGiants, new string[0])]
     public void Category(string category, string[] names)
         => Assert.Equal(names, Names(Filter(category: category)));
@@ -106,10 +117,50 @@ public sealed class ExplorerPageTests : IDisposable
     [Fact]
     public void Categories_MatchTheirJournalClasses()
     {
-        Assert.True(ExplorerCategories.Contains(ExplorerCategories.All, "anything"));
-        Assert.True(ExplorerCategories.Contains(ExplorerCategories.GasGiants, "Sudarsky class III gas giant"));
-        Assert.False(ExplorerCategories.Contains(ExplorerCategories.Icy, "Rocky ice body"));
+        Assert.True(ExplorerCategories.Contains(ExplorerCategories.All, "anything", isValuable: false));
+        Assert.True(ExplorerCategories.Contains(ExplorerCategories.GasGiants, "Sudarsky class III gas giant", isValuable: false));
+        Assert.False(ExplorerCategories.Contains(ExplorerCategories.Icy, "Rocky ice body", isValuable: true));
+        Assert.True(ExplorerCategories.Contains(ExplorerCategories.EarthlikeWater, "Water world", isValuable: false));
         Assert.Null(ExplorerCategories.ClassesOf(ExplorerCategories.All));
+    }
+
+    [Fact]
+    public void ValuablePlanets_IsTheAnnouncedFlag_NotAClass()
+    {
+        Assert.True(ExplorerCategories.Contains(ExplorerCategories.ValuablePlanets, "Rocky body", isValuable: true));
+        Assert.False(ExplorerCategories.Contains(ExplorerCategories.ValuablePlanets, "Earthlike body", isValuable: false));
+        Assert.Null(ExplorerCategories.ClassesOf(ExplorerCategories.ValuablePlanets));
+        Assert.Equal(MaterialIconKind.DiamondStone, ExplorerCategories.Icon(ExplorerCategories.ValuablePlanets));
+        Assert.Contains(ExplorerCategories.ValuablePlanets, ExplorerCategories.Keys);
+    }
+
+    [Fact]
+    public void ValuablePlanets_KeepsTheScanAndSearchFilters()
+    {
+        Assert.Equal(new[] { "Byeia Aod FV-G b24-2 1" },
+            Names(Filter(category: ExplorerCategories.ValuablePlanets, kinds: new HashSet<ScanKind> { ScanKind.FssFirstDiscoveryDss })));
+        Assert.Equal(new[] { "Sol 3" }, Names(Filter(search: "sol", category: ExplorerCategories.ValuablePlanets)));
+    }
+
+    private sealed class IdleHost : IPluginHost
+    {
+        public event EventHandler? JournalChanged { add { } remove { } }
+        public event EventHandler<PluginJournalBatch>? JournalLinesRead { add { } remove { } }
+
+        public Task<string> GetJournalFolderAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(string.Empty);
+    }
+
+    [Fact]
+    public void Page_OpensOnEarthlikeAndWater_NewestFirst()
+    {
+        using var sync = new ExplorerSyncService(_factory, new IdleHost());
+        using var vm = new ExplorerViewModel(_factory, sync);
+
+        Assert.Equal(ExplorerCategories.EarthlikeWater, vm.SelectedCategory);
+        Assert.Equal(ExplorerQuery.SortNewest, vm.SelectedSort);
+        Assert.Equal(ExplorerCategories.EarthlikeWater, vm.Categories.Single(c => c.IsSelected).Key);
+        Assert.Contains(vm.Categories, c => c.Key == ExplorerCategories.ValuablePlanets);
     }
 
     [Theory]
@@ -135,18 +186,26 @@ public sealed class ExplorerPageTests : IDisposable
     }
 
     [Theory]
-    [InlineData("Earthlike body", true, false, false)]
-    [InlineData("Water world", false, true, false)]
-    [InlineData("Ammonia world", false, false, true)]
-    [InlineData("ammonia world", false, false, true)]
-    [InlineData("High metal content body", false, false, false)]
-    [InlineData("Gas giant with ammonia based life", false, false, false)]
-    public void Row_HighlightsValuableWorlds(string planetClass, bool earthlike, bool waterWorld, bool ammoniaWorld)
-    {
-        var row = ExplorerItemViewModel.From(Body(1, "B", planetClass, 1_000), 1, false);
+    [InlineData("Earthlike body", true)]
+    [InlineData("earthlike BODY", true)]
+    [InlineData("Water world", false)]
+    [InlineData("Ammonia world", false)]
+    [InlineData("High metal content body", false)]
+    public void Row_HighlightsEarthlikeWorlds(string planetClass, bool earthlike)
+        => Assert.Equal(earthlike, ExplorerItemViewModel.From(Body(1, "B", planetClass, 1_000), 1, false).IsEarthlike);
 
-        Assert.Equal(earthlike, row.IsEarthlike);
-        Assert.Equal(waterWorld, row.IsWaterWorld);
-        Assert.Equal(ammoniaWorld, row.IsAmmoniaWorld);
+    [Theory]
+    [InlineData(1_971_272, true)]     // terraformable HMC, mapped
+    [InlineData(1_199_337, true)]     // water world, mapped
+    [InlineData(1_000_001, true)]
+    [InlineData(1_000_000, false)]    // more than a million only
+    [InlineData(426_264, false)]      // terraformable HMC, not mapped: valuable but under a million
+    [InlineData(259_343, false)]      // water world, not mapped
+    public void Row_IsYellow_OnlyAboveAMillion(long value, bool high)
+    {
+        var body = Body(1, "B", "High metal content body", value, terraformable: true);
+
+        Assert.Equal(high, ExplorerItemViewModel.From(body, 2, false).IsHighValue);
+        Assert.Equal(1_000_000, ExplorerItemViewModel.HighValue);
     }
 }

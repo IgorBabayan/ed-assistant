@@ -172,6 +172,7 @@ internal sealed class ExplorerJournalProcessor
         body.IsLost = false;
         body.IsActive = true;
         body.Value = BodyValueCatalog.Calculate(body);
+        body.IsValuable = ValuablePlanet.Is(body);
 
         AddUnsold(body);
         MarkModified(body);

@@ -38,6 +38,30 @@ public sealed class VoiceTemplatesTests
     }
 
     [Fact]
+    public void EveryCategory_HasAnnouncements_AndATitle()
+    {
+        foreach (var category in Enum.GetValues<VoiceTemplateCategory>())
+        {
+            Assert.Contains(VoiceTemplates.All, t => t.Category == category);
+            Assert.False(string.IsNullOrWhiteSpace(VoiceTemplates.TitleOf(category)));
+        }
+    }
+
+    [Theory]
+    [InlineData(VoiceTemplates.FirstSample, VoiceTemplateCategory.Exobiology)]
+    [InlineData(VoiceTemplates.ClearToSample, VoiceTemplateCategory.Exobiology)]
+    [InlineData(VoiceTemplates.UndiscoveredSystem, VoiceTemplateCategory.Exploration)]
+    [InlineData(VoiceTemplates.MiningProspect, VoiceTemplateCategory.Exploration)]
+    [InlineData(VoiceTemplates.FuelLow, VoiceTemplateCategory.Navigation)]
+    [InlineData(VoiceTemplates.Interdiction, VoiceTemplateCategory.Navigation)]
+    [InlineData(VoiceTemplates.Overheating, VoiceTemplateCategory.General)]
+    [InlineData(VoiceTemplates.MissionExpiring, VoiceTemplateCategory.General)]
+    public void Templates_AreGroupedByWhatTheyAreAbout(string key, VoiceTemplateCategory category)
+    {
+        Assert.Equal(category, VoiceTemplates.Get(key).Category);
+    }
+
+    [Fact]
     public void SampleTemplates_SayTheColonyRange()
     {
         Assert.Contains("{distance}", VoiceTemplates.Get(VoiceTemplates.FirstSample).Default);

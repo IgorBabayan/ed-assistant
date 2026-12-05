@@ -284,6 +284,162 @@ public sealed class VoiceSettingsViewModelTests
         Assert.False(vm.HasStatus);
     }
 
+    [Fact]
+    public void Groups_ListEveryAnnouncementOnce_ByCategory()
+    {
+        using var vm = CreateViewModel();
+
+        Assert.Equal(
+            new[] { VoiceTemplateCategory.Exobiology, VoiceTemplateCategory.Exploration, VoiceTemplateCategory.Navigation, VoiceTemplateCategory.General },
+            vm.Groups.Select(g => g.Category));
+        Assert.Equal(vm.Templates.Count, vm.Groups.Sum(g => g.Items.Count));
+        Assert.All(vm.Groups, g => Assert.All(g.Items, t => Assert.Equal(g.Category, t.Category)));
+        Assert.Contains(vm.Groups[0].Items, t => t.Key == VoiceTemplates.FirstSample);
+        Assert.Equal("EXOBIOLOGY", vm.Groups[0].Title);
+    }
+
+    [Fact]
+    public void Load_SelectsTheFirstAnnouncement_AndShowsThemAll()
+    {
+        using var vm = CreateViewModel();
+        vm.Load(new VoiceSettings());
+
+        Assert.Same(vm.Templates[0], vm.SelectedTemplate);
+        Assert.True(vm.SelectedTemplate!.IsSelected);
+        Assert.Single(vm.Templates, t => t.IsSelected);
+        Assert.All(vm.Templates, t => Assert.True(t.IsVisible));
+        Assert.True(vm.HasMatches);
+        Assert.Equal("All 18", vm.AllFilterText);
+    }
+
+    [Fact]
+    public void SelectTemplate_MovesTheSelection()
+    {
+        using var vm = CreateViewModel();
+        vm.Load(new VoiceSettings());
+        var hull = vm.Templates.Single(t => t.Key == VoiceTemplates.HullLow);
+
+        vm.SelectTemplateCommand.Execute(hull);
+
+        Assert.Same(hull, vm.SelectedTemplate);
+        Assert.Single(vm.Templates, t => t.IsSelected);
+        Assert.True(hull.IsSelected);
+
+        vm.SelectTemplateCommand.Execute(null);
+        Assert.Same(hull, vm.SelectedTemplate);
+    }
+
+    [Fact]
+    public void Search_HidesOtherRowsAndEmptyGroups()
+    {
+        using var vm = CreateViewModel();
+        vm.Load(new VoiceSettings());
+
+        vm.SearchText = "  INTERDICT ";
+
+        Assert.Equal(
+            new[] { VoiceTemplates.Interdiction, VoiceTemplates.PlayerInterdiction },
+            vm.Templates.Where(t => t.IsVisible).Select(t => t.Key));
+        var navigation = vm.Groups.Single(g => g.Category == VoiceTemplateCategory.Navigation);
+        Assert.Equal(2, navigation.VisibleCount);
+        Assert.All(vm.Groups.Where(g => g != navigation), g => Assert.False(g.HasVisible));
+        // The hidden selection moves to the first match
+        Assert.Equal(VoiceTemplates.Interdiction, vm.SelectedTemplate!.Key);
+
+        vm.ClearSearchCommand.Execute(null);
+        Assert.False(vm.HasSearchText);
+        Assert.All(vm.Templates, t => Assert.True(t.IsVisible));
+        Assert.Equal(VoiceTemplates.Interdiction, vm.SelectedTemplate!.Key);
+    }
+
+    [Fact]
+    public void Search_NoMatch_ClearsTheEditor()
+    {
+        using var vm = CreateViewModel();
+        vm.Load(new VoiceSettings());
+
+        vm.SearchText = "no such announcement";
+
+        Assert.False(vm.HasMatches);
+        Assert.Null(vm.SelectedTemplate);
+        Assert.False(vm.HasSelectedTemplate);
+        Assert.DoesNotContain(vm.Templates, t => t.IsSelected);
+    }
+
+    [Fact]
+    public void Filter_ShowsEnabledOrDisabledAnnouncements()
+    {
+        using var vm = CreateViewModel();
+        vm.Load(new VoiceSettings { MutedAnnouncements = [VoiceTemplates.FirstFootfall, VoiceTemplates.HullLow] });
+
+        Assert.Equal(16, vm.EnabledCount);
+        Assert.Equal("On 16", vm.EnabledFilterText);
+        Assert.Equal("Off 2", vm.DisabledFilterText);
+
+        vm.ShowFilterCommand.Execute("Disabled");
+        Assert.True(vm.IsDisabledFilter);
+        Assert.Equal(
+            new[] { VoiceTemplates.FirstFootfall, VoiceTemplates.HullLow },
+            vm.Templates.Where(t => t.IsVisible).Select(t => t.Key));
+
+        vm.ShowFilterCommand.Execute("Enabled");
+        Assert.True(vm.IsEnabledFilter);
+        Assert.Equal(16, vm.Templates.Count(t => t.IsVisible));
+
+        vm.ShowFilterCommand.Execute("bogus");
+        Assert.True(vm.IsAllFilter);
+        Assert.All(vm.Templates, t => Assert.True(t.IsVisible));
+    }
+
+    [Fact]
+    public void Filter_TurningAnAnnouncementOff_UpdatesTheCountsAndTheList()
+    {
+        using var vm = CreateViewModel();
+        vm.Load(new VoiceSettings());
+        vm.ShowFilterCommand.Execute("Disabled");
+        Assert.False(vm.HasMatches);
+
+        var hull = vm.Templates.Single(t => t.Key == VoiceTemplates.HullLow);
+        hull.IsEnabled = false;
+
+        Assert.Equal(17, vm.EnabledCount);
+        Assert.Equal(1, vm.DisabledCount);
+        Assert.True(hull.IsVisible);
+        Assert.Same(hull, vm.SelectedTemplate);
+    }
+
+    [Fact]
+    public void Load_ResetsTheSearchAndTheFilter()
+    {
+        using var vm = CreateViewModel();
+        vm.Load(new VoiceSettings());
+        vm.SearchText = "fuel";
+        vm.ShowFilterCommand.Execute("Disabled");
+
+        vm.Load(new VoiceSettings());
+
+        Assert.Equal(string.Empty, vm.SearchText);
+        Assert.True(vm.IsAllFilter);
+        Assert.All(vm.Templates, t => Assert.True(t.IsVisible));
+        Assert.NotNull(vm.SelectedTemplate);
+    }
+
+    [Fact]
+    public void Load_PutsTheCursorAtTheEndOfEachMessage()
+    {
+        using var vm = CreateViewModel();
+        vm.Load(new VoiceSettings
+        {
+            Templates = new Dictionary<string, string> { [VoiceTemplates.HullLow] = "Hull " }
+        });
+        var hull = vm.Templates.Single(t => t.Key == VoiceTemplates.HullLow);
+
+        hull.InsertPlaceholderCommand.Execute("hull");
+
+        Assert.Equal("Hull {hull}", hull.Text);
+        Assert.Equal("Hull {hull}", vm.Build().Templates![VoiceTemplates.HullLow]);
+    }
+
     private VoiceSettingsViewModel CreateViewModel(VoiceSettings? saved = null)
         => new(new SpeechService([_first, _missing, _second], () => saved ?? new VoiceSettings()));
 }

@@ -335,26 +335,86 @@ public sealed partial class DesignLayoutTests
     }
 
     [Fact]
-    public void Settings_VoicePage_EditsTheAnnouncementTemplates()
+    public void Settings_VoicePage_HasTheVoiceChoicesInOneRow()
     {
         var window = Load("Presentation/Views/Settings/SettingsWindow.axaml");
 
-        Assert.Contains(window.Descendants(Avalonia + "ItemsControl"), e => (string?)e.Attribute("ItemsSource") == "{Binding Voice.Templates}");
-        var commands = window.Descendants(Avalonia + "Button").Select(e => (string?)e.Attribute("Command")).ToArray();
-        Assert.Contains("{Binding ResetCommand}", commands);
-        Assert.Contains(commands, c => c?.EndsWith("Voice.TestTemplateCommand}", StringComparison.Ordinal) == true);
+        var bar = Assert.Single(window.Descendants(Avalonia + "DataTemplate"), e => (string?)e.Attribute(Xaml + "Key") == "VoiceBarTemplate");
+        var row = Assert.Single(bar.Descendants(Avalonia + "Grid"), e => (string?)e.Attribute("Classes") == "voice-bar");
+        Assert.Equal(6, ((string?)row.Attribute("ColumnDefinitions"))!.Split(',').Length);
+
+        var bindings = row.Descendants().SelectMany(e => e.Attributes()).Select(a => a.Value).ToArray();
+        Assert.Contains("{Binding IsEnabled, Mode=TwoWay}", bindings);
+        Assert.Contains("{Binding SelectedEngine, Mode=TwoWay}", bindings);
+        Assert.Contains("{Binding SelectedVoice, Mode=TwoWay}", bindings);
+        Assert.Contains("{Binding Rate, Mode=TwoWay}", bindings);
+        Assert.Contains("{Binding Volume, Mode=TwoWay}", bindings);
+        Assert.Contains("{Binding TestCommand}", bindings);
+
+        // Shown on the Voice page; the General page keeps the stacked form
+        var page = VoicePage(window);
+        Assert.Contains(page.Descendants(Avalonia + "ContentControl"), e => (string?)e.Attribute("ContentTemplate") == "{StaticResource VoiceBarTemplate}");
+        Assert.DoesNotContain(page.Descendants(Avalonia + "ContentControl"), e => (string?)e.Attribute("ContentTemplate") == "{StaticResource VoiceFormTemplate}");
     }
 
     [Fact]
-    public void Settings_VoicePage_EachAnnouncementHasAMuteSwitch()
+    public void Settings_VoicePage_GroupsTheAnnouncementsInCompactRows()
     {
-        var window = Load("Presentation/Views/Settings/SettingsWindow.axaml");
+        var page = VoicePage(Load("Presentation/Views/Settings/SettingsWindow.axaml"));
 
-        var templates = Assert.Single(window.Descendants(Avalonia + "ItemsControl"),
-            e => (string?)e.Attribute("ItemsSource") == "{Binding Voice.Templates}");
-        Assert.Contains(templates.Descendants(Avalonia + "ToggleSwitch"),
-            e => (string?)e.Attribute("IsChecked") == "{Binding IsEnabled, Mode=TwoWay}");
+        var groups = Assert.Single(page.Descendants(Avalonia + "ItemsControl"), e => (string?)e.Attribute("ItemsSource") == "{Binding Voice.Groups}");
+        var items = Assert.Single(groups.Descendants(Avalonia + "ItemsControl"), e => (string?)e.Attribute("ItemsSource") == "{Binding Items}");
+
+        // Name, switch and test only: the wording is edited on the right
+        var row = Assert.Single(items.Elements(Avalonia + "ItemsControl.ItemTemplate").Descendants(Avalonia + "DataTemplate")).Elements().Single();
+        Assert.Equal("voice-row", (string?)row.Attribute("Classes"));
+        Assert.Equal("{Binding IsVisible}", (string?)row.Attribute("IsVisible"));
+        Assert.EndsWith("Voice.SelectTemplateCommand}", (string?)row.Attribute("Command"));
+        Assert.Contains(row.Descendants(Avalonia + "ToggleSwitch"), e => (string?)e.Attribute("IsChecked") == "{Binding IsEnabled, Mode=TwoWay}");
+        Assert.Contains(row.Descendants(Avalonia + "TextBlock"), e => (string?)e.Attribute("Text") == "{Binding Title}");
+        Assert.Contains(row.Descendants(Avalonia + "Button"), e => ((string?)e.Attribute("Command"))?.EndsWith("Voice.TestTemplateCommand}", StringComparison.Ordinal) == true);
+        Assert.DoesNotContain(row.Descendants(), e => e.Name == Avalonia + "TextBox");
+        Assert.DoesNotContain(row.Descendants(), e => ((string?)e.Attribute("Text"))?.Contains("Description", StringComparison.Ordinal) == true);
     }
+
+    [Fact]
+    public void Settings_VoicePage_SearchesAndFiltersTheAnnouncements()
+    {
+        var page = VoicePage(Load("Presentation/Views/Settings/SettingsWindow.axaml"));
+
+        Assert.Contains(page.Descendants(Avalonia + "TextBox"), e => (string?)e.Attribute("Text") == "{Binding Voice.SearchText, Mode=TwoWay}");
+
+        var filters = page.Descendants(Avalonia + "Button")
+            .Where(e => (string?)e.Attribute("Command") == "{Binding Voice.ShowFilterCommand}")
+            .Select(e => (string?)e.Attribute("CommandParameter"))
+            .ToArray();
+        Assert.Equal(new[] { "All", "Enabled", "Disabled" }, filters);
+        Assert.Contains(page.Descendants(), e => (string?)e.Attribute("IsVisible") == "{Binding !Voice.HasMatches}");
+    }
+
+    [Fact]
+    public void Settings_VoicePage_EditsOnlyTheSelectedAnnouncement()
+    {
+        var page = VoicePage(Load("Presentation/Views/Settings/SettingsWindow.axaml"));
+
+        var editor = Assert.Single(page.Descendants(Avalonia + "ContentControl"), e => (string?)e.Attribute("Content") == "{Binding Voice.SelectedTemplate}");
+        Assert.Single(editor.Descendants(Avalonia + "TextBox"), e =>
+            (string?)e.Attribute("Text") == "{Binding Text, Mode=TwoWay}" &&
+            (string?)e.Attribute("CaretIndex") == "{Binding CaretIndex, Mode=TwoWay}");
+        Assert.Contains(editor.Descendants(Avalonia + "TextBlock"), e => (string?)e.Attribute("Text") == "{Binding Description}");
+        Assert.Contains(editor.Descendants(Avalonia + "Button"), e => (string?)e.Attribute("Command") == "{Binding ResetCommand}");
+
+        // Clickable chips instead of a "Placeholders: ..." line
+        var chips = Assert.Single(editor.Descendants(Avalonia + "ItemsControl"), e => (string?)e.Attribute("ItemsSource") == "{Binding Placeholders}");
+        var chip = Assert.Single(chips.Descendants(Avalonia + "Button"));
+        Assert.Equal("voice-chip", (string?)chip.Attribute("Classes"));
+        Assert.Equal("{Binding Name}", (string?)chip.Attribute("CommandParameter"));
+        Assert.EndsWith("InsertPlaceholderCommand}", (string?)chip.Attribute("Command"));
+        Assert.DoesNotContain(page.Descendants(), e => ((string?)e.Attribute("Text"))?.Contains("PlaceholdersText", StringComparison.Ordinal) == true);
+    }
+
+    private static XElement VoicePage(XElement window) =>
+        Assert.Single(window.Descendants(Avalonia + "Grid"), e => (string?)e.Attribute("IsVisible") == "{Binding IsVoicePage}");
 
     [Fact]
     public void Settings_GeneralPage_CanHidePartialPredictions()
@@ -454,6 +514,32 @@ public sealed partial class DesignLayoutTests
         // The plugin is compiled without the host theme: its brushes are looked up at run time
         Assert.DoesNotContain(view.Descendants().SelectMany(e => e.Attributes()), a => a.Value.Contains("{StaticResource", StringComparison.Ordinal));
         Assert.Contains(view.Descendants(Avalonia + "Button"), e => (string?)e.Attribute("Command") == "{Binding NextPageCommand}");
+    }
+
+    [Fact]
+    public void Explorer_ValuesAboveAMillion_AreYellow_UnlessGreen()
+    {
+        var path = Path.Combine(Path.GetDirectoryName(ProjectFolder)!, "Plugins", "ED.Assistant.Plugins.Explorer", "Views", "ExplorerView.axaml");
+        var view = XDocument.Load(path).Root!;
+
+        var value = Assert.Single(view.Descendants(Avalonia + "TextBlock"), e => (string?)e.Attribute("Text") == "{Binding Value}");
+        Assert.Equal("{Binding IsHighValue}", (string?)value.Attribute("Classes.high"));
+        // Yellow means "over a million" only: no class-based yellow left
+        Assert.Null(value.Attribute("Classes.waterworld"));
+        Assert.Null(value.Attribute("Classes.ammonia"));
+        Assert.Null(value.Attribute("Classes.valuable"));
+
+        var styles = view.Descendants(Avalonia + "Style").Select(e => (string?)e.Attribute("Selector")).ToList();
+        var valuable = styles.IndexOf("TextBlock.value.high");
+        var green = styles.IndexOf("TextBlock.value.top, TextBlock.value.earthlike");
+        Assert.True(valuable >= 0 && green >= 0);
+        // Same priority, the later style wins: the top body and Earth-like worlds stay green
+        Assert.True(valuable < green, "the yellow style must come before the green one");
+        Assert.DoesNotContain(styles, s => s is not null && (s.Contains(".waterworld") || s.Contains(".ammonia")));
+
+        var setter = Assert.Single(view.Descendants(Avalonia + "Style").ElementAt(valuable).Elements(Avalonia + "Setter"));
+        Assert.Equal("Foreground", (string?)setter.Attribute("Property"));
+        Assert.Equal("#FFD54F", (string?)setter.Attribute("Value"));
     }
 
     public static TheoryData<string> Tables() => new()
