@@ -18,6 +18,7 @@ using ED.Assistant.Presentation.ViewModels.Colonisation;
 using ED.Assistant.Presentation.ViewModels.Combat;
 using ED.Assistant.Presentation.ViewModels.Powerplay;
 using ED.Assistant.Presentation.ViewModels.Engineers;
+using ED.Assistant.Presentation.ViewModels.Gear;
 using ED.Assistant.Presentation.ViewModels.History;
 using ED.Assistant.Presentation.ViewModels.System;
 using System.ComponentModel;
@@ -213,6 +214,7 @@ public partial class MainWindowViewModel : LoadableViewModel
 			new("Ship", global::Material.Icons.MaterialIconKind.Rocket, NavigateToShipViewCommand, typeof(ShipViewModel), groupKey: ship),
 			new("Engineering", NavigationIcons.Engineering, NavigateToEngineeringViewCommand, typeof(EngineeringViewModel), groupKey: ship),
 			new("Engineers & Ranks", global::Material.Icons.MaterialIconKind.HardHat, NavigateToEngineersViewCommand, typeof(EngineersViewModel), groupKey: ship),
+			new("Suits & Weapons", global::Material.Icons.MaterialIconKind.Account, NavigateToGearViewCommand, typeof(GearViewModel), groupKey: ship),
 			new("Materials", NavigationIcons.Materials, NavigateToMaterialViewCommand, typeof(MaterialViewModel), groupKey: ship),
 			new("Ship Locker", NavigationIcons.ShipLocker, NavigateToShipLockerViewCommand, typeof(ShipLockerViewModel), groupKey: ship),
 			new("Carrier", global::Material.Icons.MaterialIconKind.Anchor, NavigateToCarrierViewCommand, typeof(CarrierViewModel), groupKey: ship),
@@ -338,6 +340,15 @@ public partial class MainWindowViewModel : LoadableViewModel
 		if (NavigationStore.CurrentViewModel is not CombatViewModel)
 		{
 			await _navigationService.NavigateToAsync<CombatViewModel>(cancellationToken);
+		}
+	}
+
+	[RelayCommand]
+	private async Task NavigateToGearView(CancellationToken cancellationToken = default)
+	{
+		if (NavigationStore.CurrentViewModel is not GearViewModel)
+		{
+			await _navigationService.NavigateToAsync<GearViewModel>(cancellationToken);
 		}
 	}
 

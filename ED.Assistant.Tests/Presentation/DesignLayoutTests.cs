@@ -312,6 +312,18 @@ public sealed partial class DesignLayoutTests
     }
 
     [Fact]
+    public void Settings_GeneralPage_HasBackupAndRestore()
+    {
+        var window = Load("Presentation/Views/Settings/SettingsWindow.axaml");
+
+        AssertTexts(window, "BACKUP", "Back up...", "Restore...");
+        var clicks = window.Descendants(Avalonia + "Button").Select(e => (string?)e.Attribute("Click")).ToArray();
+        Assert.Contains("OnBackupClick", clicks);
+        Assert.Contains("OnRestoreClick", clicks);
+        Assert.Contains(window.Descendants(Avalonia + "TextBlock"), e => (string?)e.Attribute("Text") == "{Binding Backup.Result}");
+    }
+
+    [Fact]
     public void Journal_HasTheDesignLayout()
     {
         var view = Load("Presentation/Views/Journal/JournalView.axaml");
@@ -549,6 +561,7 @@ public sealed partial class DesignLayoutTests
         "Presentation/Views/ShipLocker/ShipLockerView.axaml",
         "Presentation/Views/Material/MaterialView.axaml",
         "Presentation/Views/Engineers/EngineersView.axaml",
+        "Presentation/Views/Gear/GearView.axaml",
         "../Plugins/ED.Assistant.Plugins.Explorer/Views/ExplorerView.axaml"
     };
 
@@ -620,8 +633,8 @@ public sealed partial class DesignLayoutTests
         Assert.Equal(new[] { "CURRENT SYSTEM", "CMDR PROFILE", "SIGNALS", "RECENT EVENTS", "QUICK ACTIONS" }, headings);
 
         var root = Assert.Single(view.Elements(Avalonia + "Grid"));
-        // Warning, sample distance, route and session rows size to content and collapse when hidden
-        Assert.Equal("Auto,Auto,Auto,Auto,253,*,90", (string?)root.Attribute("RowDefinitions"));
+        // Warning, sample distance, route, session and Galnet rows size to content and collapse when hidden
+        Assert.Equal("Auto,Auto,Auto,Auto,Auto,253,*,90", (string?)root.Attribute("RowDefinitions"));
     }
 
     [Fact]
@@ -634,6 +647,8 @@ public sealed partial class DesignLayoutTests
         var route = Border(root, "ed-card route", "2", "{Binding Route.IsVisible}");
         var session = Border(root, "ed-card session", "3", "{Binding ThisSession.IsVisible}");
         Assert.Equal("{Binding ThisSession.IsAtRisk}", (string?)session.Attribute("Classes.at-risk"));
+        var galnet = Border(root, "ed-card galnet", "4", "{Binding HasNews}");
+        Assert.Contains(galnet.Descendants(Avalonia + "Button"), e => (string?)e.Attribute("Command") == "{Binding OpenNewsCommand}");
         Assert.Equal("{Binding Route.IsFuelLow}", (string?)route.Attribute("Classes.fuel-low"));
 
         var stops = Assert.Single(route.Descendants(Avalonia + "ItemsControl"));

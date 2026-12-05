@@ -38,6 +38,8 @@
              xmlns:powerplay="using:ED.Assistant.Presentation.Views.Powerplay"
              xmlns:engineersVm="using:ED.Assistant.Presentation.ViewModels.Engineers"
              xmlns:engineers="using:ED.Assistant.Presentation.Views.Engineers"
+             xmlns:gearVm="using:ED.Assistant.Presentation.ViewModels.Gear"
+             xmlns:gear="using:ED.Assistant.Presentation.Views.Gear"
              RequestedThemeVariant="Default">
 	<!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
 
@@ -134,6 +136,10 @@
 
 		<DataTemplate DataType="{x:Type engineersVm:EngineersViewModel}">
 			<engineers:EngineersView />
+		</DataTemplate>
+
+		<DataTemplate DataType="{x:Type gearVm:GearViewModel}">
+			<gear:GearView />
 		</DataTemplate>
 		
 		<DataTemplate DataType="plugin:PluginPageHostViewModel">

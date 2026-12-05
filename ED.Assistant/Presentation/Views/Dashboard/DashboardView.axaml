@@ -13,9 +13,10 @@
 		design's, measured from the inside of each card's 1 px border. At the design's window size
 		(1648 x 928) the cards are: warning 1402 x 74, system 726 x 253, profile 659 x 253,
 		signals 721 x 297, recent events 660 x 297, quick actions 1402 x 90. Rows and columns
-		stretch with the window.
+		stretch with the window. The live strips (sample distance, route, session, Galnet) show
+		above the system card only while they have something to show.
 	-->
-	<Grid RowDefinitions="Auto,Auto,Auto,Auto,253,*,90">
+	<Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,253,*,90">
 
 		<!-- Journal folder warning: only while the folder is missing -->
 		<Border Grid.Row="0"
@@ -165,8 +166,34 @@
 			</Grid>
 		</Border>
 
+		<!-- Galnet: the latest articles, one at a time; only once there is news -->
+		<Border Grid.Row="4"
+		        Classes="ed-card galnet"
+		        Margin="0,0,0,18"
+		        IsVisible="{Binding HasNews}">
+			<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16" Margin="27,12">
+				<StackPanel Grid.Column="0" Spacing="2" Width="150">
+					<TextBlock Classes="ed-column-title" Text="GALNET"/>
+					<TextBlock Classes="ed-text s14 muted" Text="{Binding News.Date, FallbackValue=''}"/>
+				</StackPanel>
+				<StackPanel Grid.Column="1" Spacing="2">
+					<TextBlock Classes="ed-text s17 bold" TextTrimming="CharacterEllipsis"
+					           Text="{Binding News.Title, FallbackValue=''}" ToolTip.Tip="{Binding News.Title, FallbackValue=''}"/>
+					<TextBlock Classes="ed-text s14 muted" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+					           Text="{Binding News.Summary, FallbackValue=''}"/>
+				</StackPanel>
+				<StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+					<Button Classes="ed-button" ToolTip.Tip="Previous article" Command="{Binding PreviousNewsCommand}" Content="‹"/>
+					<TextBlock Classes="ed-text s14 muted" VerticalAlignment="Center" Text="{Binding NewsPosition}"/>
+					<Button Classes="ed-button" ToolTip.Tip="Next article" Command="{Binding NextNewsCommand}" Content="›"/>
+					<Button Classes="ed-button" ToolTip.Tip="Read the whole article on elitedangerous.com"
+					        Command="{Binding OpenNewsCommand}" Content="Read"/>
+				</StackPanel>
+			</Grid>
+		</Border>
+
 		<!-- Current system | CMDR profile -->
-		<Grid Grid.Row="4" ColumnDefinitions="726*,659*" ColumnSpacing="17">
+		<Grid Grid.Row="5" ColumnDefinitions="726*,659*" ColumnSpacing="17">
 
 			<Border Grid.Column="0" Classes="ed-card">
 				<Grid>
@@ -341,7 +368,7 @@
 		</Grid>
 
 		<!-- Signals | Recent events -->
-		<Grid Grid.Row="5" ColumnDefinitions="721*,660*" ColumnSpacing="21" Margin="0,16,0,15">
+		<Grid Grid.Row="6" ColumnDefinitions="721*,660*" ColumnSpacing="21" Margin="0,16,0,15">
 
 			<Border Grid.Column="0" Classes="ed-card">
 				<Grid>
@@ -534,7 +561,7 @@
 		</Grid>
 
 		<!-- Quick actions -->
-		<Border Grid.Row="6" Classes="ed-card actions">
+		<Border Grid.Row="7" Classes="ed-card actions">
 			<Grid ColumnDefinitions="Auto,*">
 				<Image Classes="ed-icon"
 				       Source="/Assets/UI/Icons/card-actions.png"

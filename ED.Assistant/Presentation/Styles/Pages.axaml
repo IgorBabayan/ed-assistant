@@ -361,6 +361,17 @@
 	<Style Selector="TextBlock.ed-text.engineering-engineers.ready">
 		<Setter Property="Foreground" Value="#6BE3A0"/>
 	</Style>
+	<!-- Suits & weapons: a material short in amber, a next class the locker pays for in green -->
+	<Style Selector="TextBlock.ed-text.gear-need.missing">
+		<Setter Property="Foreground" Value="#F2B860"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.gear-next.ready">
+		<Setter Property="Foreground" Value="#6BE3A0"/>
+	</Style>
+	<!-- Settings → Backup: a failed backup or restore in red -->
+	<Style Selector="TextBlock.ed-text.backup-error">
+		<Setter Property="Foreground" Value="#EF5350"/>
+	</Style>
 	<Style Selector="Button.engineering-icon">
 		<Setter Property="Background" Value="Transparent"/>
 		<Setter Property="BorderThickness" Value="0"/>

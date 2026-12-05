@@ -47,6 +47,9 @@ public class App : Avalonia.Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        // A settings backup restored last time goes into place before anything reads the settings
+        ApplyPendingRestore();
+
         // Create service collection and register services from ED.Assistant.Data
         var services = new ServiceCollection();
         services.RegisterDataServices()
@@ -130,6 +133,23 @@ public class App : Avalonia.Application
         base.OnFrameworkInitializationCompleted();
     }
     
+    private static void ApplyPendingRestore()
+    {
+	    try
+	    {
+		    var pathFinder = new PathFinder(PlatformPathResolverFactory.Create());
+		    var restored = SettingsBackup.ApplyPending(
+			    IOPath.GetDirectoryName(pathFinder.GetConfigPath()) ?? string.Empty, SettingsBackup.DefaultPluginDataRoot);
+		    if (restored > 0)
+			    Trace.WriteLine($"Restored {restored} settings files from a backup");
+	    }
+	    catch (Exception ex)
+	    {
+		    // A failed restore must not stop the app: the settings it had stay
+		    Trace.WriteLine($"Applying a settings restore failed: {ex}");
+	    }
+    }
+
     private static AppSettings LoadStartupSettings()
     {
 	    try

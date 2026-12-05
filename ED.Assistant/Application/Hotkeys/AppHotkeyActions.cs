@@ -1,13 +1,14 @@
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using ED.Assistant.Application.Overlay;
+using ED.Assistant.Application.Speech;
 using ED.Assistant.Domain.Hotkeys;
 using ED.Assistant.Plugins;
 
 namespace ED.Assistant.Application.Hotkeys;
 
 /// <summary>The hotkeys' actions, run on the UI thread.</summary>
-internal sealed class AppHotkeyActions(IOverlayService overlay, ISpeechService speech) : IHotkeyActions
+internal sealed class AppHotkeyActions(IOverlayService overlay, ISpeechService speech, SpeechService? voice = null) : IHotkeyActions
 {
 	public void Run(HotkeyAction action)
 	{
@@ -16,6 +17,10 @@ internal sealed class AppHotkeyActions(IOverlayService overlay, ISpeechService s
 			case HotkeyAction.StopSpeech:
 				// Thread-safe, and the sooner the better
 				speech.StopAll();
+				break;
+			case HotkeyAction.RepeatSpeech:
+				// Thread-safe: queued for the voice's own thread
+				voice?.RepeatLast();
 				break;
 			case HotkeyAction.ToggleOverlay:
 				Dispatcher.UIThread.Post(overlay.Toggle);

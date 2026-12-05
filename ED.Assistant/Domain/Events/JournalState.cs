@@ -4,6 +4,7 @@ using ED.Assistant.Domain.Combat;
 using ED.Assistant.Domain.Engineering;
 using ED.Assistant.Domain.Mining;
 using ED.Assistant.Domain.Powerplay;
+using ED.Assistant.Domain.Odyssey;
 using ED.Assistant.Domain.Ranks;
 using ED.Assistant.Domain.Missions;
 using ED.Assistant.Domain.Session;
@@ -73,6 +74,9 @@ public sealed class JournalState
     /// <summary>The engineers met, unlocked and their grades. Immutable, shared by snapshots.</summary>
     public EngineerRoster Engineers { get; set; } = EngineerRoster.Empty;
 
+    /// <summary>Suits and weapons seen in the journals, and the loadout worn. Immutable, shared by snapshots.</summary>
+    public OdysseyGear Gear { get; set; } = OdysseyGear.Empty;
+
     public List<ScanOrganicEvent> Organics { get; } = [];
     public List<EvaluatorChange> PendingEvaluatorChanges { get; } = [];
     
@@ -118,7 +122,7 @@ public sealed class JournalState
             ShipLocker = ShipLocker, Location = Location, Log = Log,
             Ship = Ship, Fleet = Fleet, Missions = Missions, Mining = Mining, Carrier = Carrier,
             Colonisation = Colonisation, Combat = Combat, Powerplay = Powerplay,
-            CommanderRanks = CommanderRanks, Engineers = Engineers
+            CommanderRanks = CommanderRanks, Engineers = Engineers, Gear = Gear
         };
         copy.Organics.AddRange(Organics);
         copy.Footfalls.UnionWith(Footfalls);

@@ -75,4 +75,11 @@ public sealed class HotkeyGestureTests
     [Fact]
     public void EveryActionHasATitle() =>
         Assert.All(HotkeyGesture.Actions, a => Assert.NotEqual(a.ToString(), HotkeyGesture.Title(a)));
+
+    [Fact]
+    public void RepeatTheLastAnnouncement_CanHaveAHotkey()
+    {
+        Assert.Equal(HotkeyAction.RepeatSpeech, HotkeyGesture.Actions[^1]);
+        Assert.Equal("Repeat the last announcement", HotkeyGesture.Title(HotkeyAction.RepeatSpeech));
+    }
 }

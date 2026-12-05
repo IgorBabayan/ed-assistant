@@ -98,7 +98,13 @@ internal class JournalStateApplier : IJournalStateApplier
 		// Engineers & ranks page (a Promotion is shown)
 		EngineerProgressEvent.EventName,
 		RankProgressEvent.EventName,
-		ReputationEvent.EventName
+		ReputationEvent.EventName,
+		// Suits & weapons page (purchases, sales and upgrades are shown)
+		SuitLoadoutEvent.EventName,
+		SuitLoadoutEvent.SwitchEventName,
+		SuitLoadoutEvent.CreateEventName,
+		LoadoutModuleEvent.EquipEventName,
+		LoadoutModuleEvent.RemoveEventName
 	};
 
 	/// <summary>The limpets' name in the cargo hold.</summary>
@@ -235,6 +241,7 @@ internal class JournalStateApplier : IJournalStateApplier
 		RegisterCombatEvents(dispatcher, state);
 		RegisterPowerplayEvents(dispatcher, state);
 		RegisterRankAndEngineerEvents(dispatcher, state);
+		RegisterGearEvents(dispatcher, state);
 
 		aggregator.RegisterLast<RankEvent>(
 			RankEvent.EventName,
@@ -246,7 +253,14 @@ internal class JournalStateApplier : IJournalStateApplier
 
 		aggregator.RegisterLast<ShipLockerEvent>(
 			ShipLockerEvent.EventName,
-			e => state.ShipLocker = e);
+			e =>
+			{
+				// After login the game writes the contents to ShipLocker.json and the journal line
+				// has none: keep what the last full line said rather than an empty locker
+				if (e.Items is null && e.Components is null && e.Consumables is null && e.Data is null && state.ShipLocker is not null)
+					return;
+				state.ShipLocker = e;
+			});
 
 		aggregator.RegisterLast<FSDJumpEvent>(
 			FSDJumpEvent.EventName,
@@ -515,6 +529,29 @@ internal class JournalStateApplier : IJournalStateApplier
 		dispatcher.On<PowerplayEvent>(PowerplayEvent.DefectEventName, e => state.Powerplay = state.Powerplay.WithJoin(e.ToPower, e.Timestamp));
 		dispatcher.On<PowerplayEvent>(PowerplayEvent.LeaveEventName, _ => state.Powerplay = state.Powerplay.WithLeave());
 		dispatcher.On<PowerplayEvent>(PowerplayEvent.SalaryEventName, e => state.Powerplay = state.Powerplay.WithSalary(e.Amount ?? 0));
+	}
+
+	/// <summary>Suits and weapons: loadouts worn and made, purchases, sales, upgrades and weapons moved between slots.</summary>
+	private static void RegisterGearEvents(IJournalEventDispatcher dispatcher, JournalState state)
+	{
+		dispatcher.On<SuitLoadoutEvent>(SuitLoadoutEvent.EventName, e => state.Gear = state.Gear.WithLoadout(e, isWorn: true));
+		dispatcher.On<SuitLoadoutEvent>(SuitLoadoutEvent.SwitchEventName, e => state.Gear = state.Gear.WithLoadout(e, isWorn: true));
+		dispatcher.On<SuitLoadoutEvent>(SuitLoadoutEvent.CreateEventName, e => state.Gear = state.Gear.WithLoadout(e, isWorn: false));
+
+		foreach (var name in new[]
+		         {
+			         GearChangeEvent.BuySuitEventName, GearChangeEvent.BuyWeaponEventName, GearChangeEvent.SellSuitEventName,
+			         GearChangeEvent.SellWeaponEventName, GearChangeEvent.UpgradeSuitEventName, GearChangeEvent.UpgradeWeaponEventName
+		         })
+		{
+			var eventName = name;
+			dispatcher.On<GearChangeEvent>(eventName, e => state.Gear = state.Gear.WithChange(eventName, e));
+		}
+
+		dispatcher.On<LoadoutModuleEvent>(LoadoutModuleEvent.EquipEventName,
+			e => state.Gear = state.Gear.WithModule(LoadoutModuleEvent.EquipEventName, e));
+		dispatcher.On<LoadoutModuleEvent>(LoadoutModuleEvent.RemoveEventName,
+			e => state.Gear = state.Gear.WithModule(LoadoutModuleEvent.RemoveEventName, e));
 	}
 
 	/// <summary>Rank progress and promotions, superpower reputation, and the engineers met and unlocked.</summary>
