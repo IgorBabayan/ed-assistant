@@ -1,6 +1,8 @@
 using System.Xml.Linq;
+using ED.Assistant.Application.Evaluation;
 using ED.Assistant.Application.History;
 using ED.Assistant.Domain.Carriers;
+using ED.Assistant.Domain.Exploration;
 using ED.Assistant.Domain.Session;
 using ED.Assistant.Presentation.ViewModels.Carriers;
 using ED.Assistant.Presentation.ViewModels.History;
@@ -47,6 +49,40 @@ public sealed class HistoryCarrierPagesTests
         vm.Dispose();
 
         Assert.Equal(0, history.Listeners);
+    }
+
+    private sealed class FakeUnsold(decimal collected) : IUnsoldDataService
+    {
+        public decimal? UnsoldOrganicValue => collected;
+        public decimal CollectedSince(DateTime start) => collected;
+        public event EventHandler? Changed;
+        public int Listeners => Changed?.GetInvocationList().Length ?? 0;
+        public Task RefreshAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    [Fact]
+    public void Sessions_ShowTheSamplesStillCarried_ForTheSessionPlayed()
+    {
+        var unsold = new FakeUnsold(25_000_000m);
+        using var vm = new SessionsViewModel(new NoopLoader(), PageServices.StateStore(), PageServices.Cache(), new FakeHistory(), unsold);
+
+        vm.Apply([], new SessionStats(SessionHistoryTests.Login), SessionHistoryTests.Login.AddHours(1), ExplorationLedger.Empty);
+
+        Assert.Equal("25 M", vm.Display.Rows[0].Organic);
+        Assert.Equal("25 M unsold", vm.Display.Rows[0].Unsold);
+        Assert.Equal("25 M", vm.Display.Earned);
+    }
+
+    [Fact]
+    public void Sessions_ListenToTheCarriedSamples_UntilDisposed()
+    {
+        var unsold = new FakeUnsold(0);
+        var vm = new SessionsViewModel(new NoopLoader(), PageServices.StateStore(), PageServices.Cache(), new FakeHistory(), unsold);
+        Assert.Equal(1, unsold.Listeners);
+
+        vm.Dispose();
+
+        Assert.Equal(0, unsold.Listeners);
     }
 
     [Fact]

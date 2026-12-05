@@ -27,7 +27,7 @@
 
 			<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
 				<TextBlock Classes="ed-page-title" Text="Sessions"/>
-				<TextBlock Classes="ed-page-subtitle" Text="Every game session: time played, credits earned by activity and per hour."/>
+				<TextBlock Classes="ed-page-subtitle" Text="Every game session: time played, credits earned by activity and per hour, with the data still unsold."/>
 			</StackPanel>
 		</Grid>
 
@@ -84,7 +84,7 @@
 			<!-- Sessions table -->
 			<Border Grid.Column="0" Classes="ed-panel" Padding="12,8,12,12">
 				<Grid RowDefinitions="Auto,*" RowSpacing="6">
-					<Grid ColumnDefinitions="150,90,*,90,90,90,90,90,90" ColumnSpacing="10" Margin="12,0,18,0">
+					<Grid ColumnDefinitions="150,90,*,100,110,90,90,90,90" ColumnSpacing="10" Margin="12,0,18,0">
 						<TextBlock Grid.Column="0" Classes="ed-column-title" Text="SESSION"/>
 						<TextBlock Grid.Column="1" Classes="ed-column-title" Text="TIME"/>
 						<TextBlock Grid.Column="2" Classes="ed-column-title" Text="PER HOUR"/>
@@ -99,7 +99,7 @@
 					<ListBox Grid.Row="1" Classes="ed-table" ItemsSource="{Binding Display.Rows}">
 						<ListBox.ItemTemplate>
 							<DataTemplate x:DataType="history:SessionRow">
-								<Grid ColumnDefinitions="150,90,*,90,90,90,90,90,90" ColumnSpacing="10" Margin="12,0,6,0">
+								<Grid ColumnDefinitions="150,90,*,100,110,90,90,90,90" ColumnSpacing="10" Margin="12,0,6,0">
 									<StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
 										<TextBlock Classes="ed-text s15 bold" Classes.current="{Binding IsCurrent}" Text="{Binding When}"/>
 										<TextBlock Classes="ed-text s12 muted" Text="{Binding Travel}"/>
@@ -109,9 +109,22 @@
 										<ProgressBar Classes="ed-meter" Value="{Binding RateShare}"/>
 										<TextBlock Grid.Column="1" Classes="ed-text s14 bold" HorizontalAlignment="Right" Text="{Binding Rate}"/>
 									</Grid>
-									<TextBlock Grid.Column="3" Classes="ed-text s15 bold" VerticalAlignment="Center" Text="{Binding Earned}"/>
-									<TextBlock Grid.Column="4" Classes="ed-text s14 muted" VerticalAlignment="Center" Text="{Binding Exploration}"/>
-									<TextBlock Grid.Column="5" Classes="ed-text s14 muted" VerticalAlignment="Center" Text="{Binding Organic}"/>
+									<!-- Values include the data gathered and still carried: shown as soon as it's scanned or sampled -->
+									<StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="1">
+										<TextBlock Classes="ed-text s15 bold" Text="{Binding Earned}"/>
+										<TextBlock Classes="ed-text s12 muted" Text="{Binding Unsold}"
+										           IsVisible="{Binding Unsold, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+									</StackPanel>
+									<StackPanel Grid.Column="4" VerticalAlignment="Center" Spacing="1">
+										<TextBlock Classes="ed-text s14 muted" Text="{Binding Exploration}"/>
+										<TextBlock Classes="ed-text s12 muted" Text="{Binding ExplorationDetail}"
+										           IsVisible="{Binding ExplorationDetail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+									</StackPanel>
+									<StackPanel Grid.Column="5" VerticalAlignment="Center" Spacing="1">
+										<TextBlock Classes="ed-text s14 muted" Text="{Binding Organic}"/>
+										<TextBlock Classes="ed-text s12 muted" Text="{Binding OrganicDetail}"
+										           IsVisible="{Binding OrganicDetail, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+									</StackPanel>
 									<TextBlock Grid.Column="6" Classes="ed-text s14 muted" VerticalAlignment="Center" Text="{Binding Missions}"/>
 									<TextBlock Grid.Column="7" Classes="ed-text s14 muted" VerticalAlignment="Center" Text="{Binding Combat}"/>
 									<TextBlock Grid.Column="8" Classes="ed-text s14 muted" VerticalAlignment="Center" Text="{Binding Trade}"/>

@@ -2,6 +2,7 @@
 using ED.Assistant.Domain.Colonisation;
 using ED.Assistant.Domain.Combat;
 using ED.Assistant.Domain.Engineering;
+using ED.Assistant.Domain.Exploration;
 using ED.Assistant.Domain.Mining;
 using ED.Assistant.Domain.Powerplay;
 using ED.Assistant.Domain.Odyssey;
@@ -40,6 +41,9 @@ public sealed class JournalState
     /// Replaced (never changed) when one ends, so snapshots share it.
     /// </summary>
     public IReadOnlyList<SessionStats> PastSessions { get; set; } = [];
+
+    /// <summary>Cartographic data scanned or mapped and not sold yet. Immutable, shared by snapshots.</summary>
+    public ExplorationLedger Exploration { get; set; } = ExplorationLedger.Empty;
     public RankEvent? Ranks { get; set; }
     public FSDJumpEvent? FSDJump { get; set; }
     public ShipLockerEvent? ShipLocker { get; set; }
@@ -118,6 +122,7 @@ public sealed class JournalState
         {
             FileName = FileName, LastEvent = LastEvent, Commander = Commander,
             LoadGame = LoadGame, Materials = Materials, Inventory = Inventory, Session = Session, PastSessions = PastSessions,
+            Exploration = Exploration,
             Ranks = Ranks, FSDJump = FSDJump,
             ShipLocker = ShipLocker, Location = Location, Log = Log,
             Ship = Ship, Fleet = Fleet, Missions = Missions, Mining = Mining, Carrier = Carrier,

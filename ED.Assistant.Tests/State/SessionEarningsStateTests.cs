@@ -1,5 +1,6 @@
 using ED.Assistant.Application.State;
 using ED.Assistant.Domain.Events;
+using ED.Assistant.Domain.Exploration;
 
 namespace ED.Assistant.Tests.State;
 
@@ -90,6 +91,46 @@ public sealed class SessionEarningsStateTests
         var state = await ApplyAsync(LoadGame("2026-12-01T18:00:00Z"), LoadGame("2026-12-02T10:00:00Z"));
 
         Assert.Same(state.PastSessions, state.CreateSnapshot().PastSessions);
+    }
+
+    private static string Scan(string time, string system, long address, int body) =>
+        $$"""{"timestamp":"{{time}}","event":"Scan","ScanType":"Detailed","BodyID":{{body}},"BodyName":"{{system}} {{body}}","StarSystem":"{{system}}","SystemAddress":{{address}},"PlanetClass":"High metal content body","MassEM":1.0}""";
+
+    private static BodyEstimate Planet => BodyValues.Estimate(new ScanEvent { PlanetClass = "High metal content body", MassEM = 1.0 })!.Value;
+
+    [Fact]
+    public async Task ScannedAndMappedBodies_AreCarried_UntilSold()
+    {
+        var state = await ApplyAsync(
+            LoadGame("2026-12-01T18:00:00Z"),
+            Scan("2026-12-01T18:05:00Z", "A", 1, 1),
+            Scan("2026-12-01T18:06:00Z", "A", 1, 2),
+            """{"timestamp":"2026-12-01T18:10:00Z","event":"SAAScanComplete","BodyName":"A 2","SystemAddress":1,"BodyID":2,"ProbesUsed":5,"EfficiencyTarget":6}""");
+
+        Assert.Equal(Planet.ScanValue + Planet.MappedValue!.Value, state.Exploration.Total);
+        Assert.Same(state.Exploration, state.CreateSnapshot().Exploration);
+
+        var sold = await ApplyAsync(
+            LoadGame("2026-12-01T18:00:00Z"),
+            Scan("2026-12-01T18:05:00Z", "A", 1, 1),
+            """{"timestamp":"2026-12-01T18:20:00Z","event":"FSDJump","StarSystem":"B","SystemAddress":2,"JumpDist":7.5}""",
+            Scan("2026-12-01T18:25:00Z", "B", 2, 1),
+            """{"timestamp":"2026-12-01T18:30:00Z","event":"MultiSellExplorationData","Discovered":[{"SystemName":"A","NumBodies":1}],"BaseValue":1,"Bonus":0,"TotalEarnings":1}""");
+
+        Assert.Equal(Planet.ScanValue, sold.Exploration.Total);
+        Assert.NotNull(sold.Exploration.Find(2, 1));
+        Assert.Equal(1, sold.Session!.ExplorationEarnings);
+    }
+
+    [Fact]
+    public async Task Death_LosesTheCarriedCartographicData()
+    {
+        var state = await ApplyAsync(
+            LoadGame("2026-12-01T18:00:00Z"),
+            Scan("2026-12-01T18:05:00Z", "A", 1, 1),
+            """{"timestamp":"2026-12-01T18:10:00Z","event":"Died","KillerName":"Thargoid"}""");
+
+        Assert.Equal(0, state.Exploration.Total);
     }
 
     [Fact]
