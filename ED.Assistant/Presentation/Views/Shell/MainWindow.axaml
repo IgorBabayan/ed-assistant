@@ -50,14 +50,14 @@
 		        Background="{StaticResource HeaderBackgroundBrush}"
 		        WindowDecorationProperties.ElementRole="TitleBar">
 			<Grid Margin="{OnPlatform '0,0,140,0', macOS='72,0,16,0', Linux='0,0,16,0'}">
-				<!-- The commander column grows with the name (design width 256 at least); past MaxWidth
-				     the name scales down instead of being cut, so it is always shown in full -->
+				<!-- The commander and ship columns grow with their text (design widths 256 / 202 at least);
+				     past MaxWidth the text scales down instead of being cut, so it is always shown in full -->
 				<Grid.ColumnDefinitions>
 					<ColumnDefinition Width="267"/>
 					<ColumnDefinition Width="1"/>
 					<ColumnDefinition Width="Auto" MinWidth="256" MaxWidth="460"/>
 					<ColumnDefinition Width="1"/>
-					<ColumnDefinition Width="202"/>
+					<ColumnDefinition Width="Auto" MinWidth="202" MaxWidth="420"/>
 					<ColumnDefinition Width="1"/>
 					<ColumnDefinition Width="*"/>
 					<ColumnDefinition Width="Auto"/>
@@ -115,14 +115,26 @@
 				       Source="/Assets/UI/Icons/header-ship.png"
 				       Width="42" Height="36"
 				       Margin="30,19,0,0"/>
-				<TextBlock Grid.Column="4"
-				           Classes="ed-text s17 bold"
-				           Text="{Binding Summary.Ship}"
-				           Margin="90,16,8,0"/>
-				<TextBlock Grid.Column="4"
-				           Classes="ed-text s14 muted"
-				           Text="{Binding Summary.ShipName}"
-				           Margin="90,40,8,0"/>
+				<Viewbox Grid.Column="4"
+				         Stretch="Uniform"
+				         StretchDirection="DownOnly"
+				         HorizontalAlignment="Left"
+				         VerticalAlignment="Top"
+				         Margin="90,16,16,0">
+					<TextBlock Classes="ed-text s17 bold"
+					           TextTrimming="None"
+					           Text="{Binding Summary.Ship}"/>
+				</Viewbox>
+				<Viewbox Grid.Column="4"
+				         Stretch="Uniform"
+				         StretchDirection="DownOnly"
+				         HorizontalAlignment="Left"
+				         VerticalAlignment="Top"
+				         Margin="90,40,16,0">
+					<TextBlock Classes="ed-text s14 muted"
+					           TextTrimming="None"
+					           Text="{Binding Summary.ShipName}"/>
+				</Viewbox>
 
 				<Border Grid.Column="5" Classes="ed-divider vertical" Margin="0,14,0,0"/>
 

@@ -857,13 +857,39 @@ public sealed partial class DesignLayoutTests
         var header = window.Descendants(Avalonia + "Grid").First(e => e.Element(Avalonia + "Grid.ColumnDefinitions") is not null);
         var columns = header.Element(Avalonia + "Grid.ColumnDefinitions")!.Elements(Avalonia + "ColumnDefinition").ToArray();
 
-        Assert.Equal(new[] { "267", "1", "Auto", "1", "202", "1", "*", "Auto", "Auto" },
+        Assert.Equal(new[] { "267", "1", "Auto", "1", "Auto", "1", "*", "Auto", "Auto" },
             columns.Select(e => (string?)e.Attribute("Width")).ToArray());
         Assert.Equal("256", (string?)columns[2].Attribute("MinWidth"));
         Assert.NotNull((string?)columns[2].Attribute("MaxWidth"));
 
-        var box = Assert.Single(header.Elements(Avalonia + "Viewbox"));
+        var box = Assert.Single(header.Elements(Avalonia + "Viewbox"),
+            e => e.Descendants(Avalonia + "TextBlock").Any(t => ((string?)t.Attribute("Text"))?.Contains("Summary.CommanderName", StringComparison.Ordinal) == true));
         Assert.Equal("2", (string?)box.Attribute("Grid.Column"));
+    }
+
+    [Fact]
+    public void MainWindow_ShipColumnGrowsWithTheShip()
+    {
+        var window = Load("Presentation/Views/Shell/MainWindow.axaml");
+        var header = window.Descendants(Avalonia + "Grid").First(e => e.Element(Avalonia + "Grid.ColumnDefinitions") is not null);
+        var ship = header.Element(Avalonia + "Grid.ColumnDefinitions")!.Elements(Avalonia + "ColumnDefinition").ElementAt(4);
+
+        // Design width at least, a long ship or ship name widens it instead of ending in "…"
+        Assert.Equal(("Auto", "202"), ((string?)ship.Attribute("Width"), (string?)ship.Attribute("MinWidth")));
+        Assert.True(double.TryParse((string?)ship.Attribute("MaxWidth"), System.Globalization.CultureInfo.InvariantCulture, out var max) && max > 202);
+
+        foreach (var binding in new[] { "Summary.Ship}", "Summary.ShipName}" })
+        {
+            var text = Assert.Single(header.Descendants(Avalonia + "TextBlock"),
+                e => ((string?)e.Attribute("Text"))?.EndsWith(binding, StringComparison.Ordinal) == true);
+            Assert.Equal("None", (string?)text.Attribute("TextTrimming"));
+
+            // Past MaxWidth the text scales down, so it is never cut
+            var box = text.Parent!;
+            Assert.Equal(Avalonia + "Viewbox", box.Name);
+            Assert.Equal(("4", "DownOnly", "Uniform"),
+                ((string?)box.Attribute("Grid.Column"), (string?)box.Attribute("StretchDirection"), (string?)box.Attribute("Stretch")));
+        }
     }
 
     private static XElement Load(string relativePath) => XDocument.Load(Path.Combine(ProjectFolder, relativePath)).Root!;
