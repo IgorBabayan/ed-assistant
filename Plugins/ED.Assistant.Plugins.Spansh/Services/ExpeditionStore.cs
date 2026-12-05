@@ -88,7 +88,8 @@ internal sealed class ExpeditionStore : IExpeditionStore
                 .ToArray();
             return stops.Length == 0
                 ? null
-                : new Expedition(file.Name ?? "Route", file.Kind, file.Source ?? string.Empty, file.Imported, stops, file.Visited ?? []);
+                : new Expedition(file.Name ?? "Route", file.Kind, file.Source ?? string.Empty, file.Imported,
+                    SpanshFormat.RepairCarrierJumps(file.Kind, stops), file.Visited ?? []);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
         {

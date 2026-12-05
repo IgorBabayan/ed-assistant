@@ -180,6 +180,26 @@ public sealed class SpanshFormatTests
     }
 
     [Fact]
+    public void RepairCarrierJumps_SavedCarrierRoute_OneJumpPerStop()
+    {
+        IReadOnlyList<ExpeditionStop> saved = [new("A", 0, []), new("B", 0, []), new("C", 0, [])];
+
+        Assert.Equal(new[] { 0, 1, 1 }, SpanshFormat.RepairCarrierJumps(ExpeditionKind.Route, saved).Select(s => s.Jumps));
+    }
+
+    [Fact]
+    public void RepairCarrierJumps_LeavesOtherRoutesAlone()
+    {
+        IReadOnlyList<ExpeditionStop> neutron = [new("A", 0, []), new("B", 3, []), new("C", 0, [])];
+        IReadOnlyList<ExpeditionStop> riches = [new("A", 0, []), new("B", 0, [])];
+        IReadOnlyList<ExpeditionStop> single = [new("A", 0, [])];
+
+        Assert.Same(neutron, SpanshFormat.RepairCarrierJumps(ExpeditionKind.Route, neutron));
+        Assert.Same(riches, SpanshFormat.RepairCarrierJumps(ExpeditionKind.RoadToRiches, riches));
+        Assert.Same(single, SpanshFormat.RepairCarrierJumps(ExpeditionKind.Route, single));
+    }
+
+    [Fact]
     public void FleetCarrierCsv_JumpsFromJumpsLeft()
     {
         const string csv = """
