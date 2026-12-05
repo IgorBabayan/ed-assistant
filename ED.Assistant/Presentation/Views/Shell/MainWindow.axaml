@@ -12,7 +12,7 @@
 		x:DataType="vm:MainWindowViewModel"
 		Icon="/Assets/logo.ico"
 		Title="ED Assistant"
-		Width="1648" Height="928"
+		Width="1700" Height="928"
 		MinWidth="1280" MinHeight="760"
 		Background="{StaticResource BackgroundBrush}"
 		ExtendClientAreaToDecorationsHint="True"
