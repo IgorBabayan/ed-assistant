@@ -10,7 +10,8 @@ public sealed class SidebarViewModelTests
 {
     private sealed class MemorySidebarStore(SidebarState? state = null) : ISidebarStateStore
     {
-        public SidebarState State { get; private set; } = state ?? new SidebarState();
+        // No favorites unless a test asks for them: the defaults have tests of their own
+        public SidebarState State { get; private set; } = state ?? new SidebarState(Favorites: []);
         public int Saves { get; private set; }
 
         public SidebarState Load() => State;
@@ -258,6 +259,53 @@ public sealed class SidebarViewModelTests
         Assert.Equal(new string[] { "Exobiology", "Missions" }, restored.Favorites.Select(i => i.Title));
         Assert.True(Item(restored, "Missions").IsFavorite);
     }
+
+    private static List<NavigationItemViewModel> PagesWith(params NavigationItemViewModel[] extra) => [.. Pages(), .. extra];
+
+    private static NavigationItemViewModel Explorer()
+        => new("Explorer", MaterialIconKind.Telescope, new RelayCommand(() => { }), typeof(object), new object(),
+            key: "plugin:Explorer", groupKey: NavigationGroups.Exploration);
+
+    [Fact]
+    public void DefaultFavorites_AreExobiologyEvaluatorAndExplorer()
+    {
+        var store = new MemorySidebarStore(new SidebarState());
+        var sidebar = Create(store, PagesWith(Page("Evaluator", typeof(object), NavigationGroups.Utilities), Explorer()));
+
+        Assert.Equal(new string[] { "Exobiology", "Evaluator", "Explorer" }, sidebar.Favorites.Select(i => i.Title));
+        Assert.All(sidebar.Favorites, i => Assert.True(i.IsFavorite));
+        Assert.True(sidebar.HasFavorites);
+        Assert.Equal(0, store.Saves);
+    }
+
+    [Fact]
+    public void DefaultFavorites_SkipExplorer_WhileItsPluginIsOff()
+    {
+        var sidebar = Create(new MemorySidebarStore(new SidebarState()),
+            PagesWith(Page("Evaluator", typeof(object), NavigationGroups.Utilities)));
+
+        Assert.Equal(new string[] { "Exobiology", "Evaluator" }, sidebar.Favorites.Select(i => i.Title));
+    }
+
+    [Fact]
+    public void DefaultFavorites_GiveWayToTheCommandersOwn()
+    {
+        var store = new MemorySidebarStore(new SidebarState());
+        var sidebar = Create(store, PagesWith(Page("Evaluator", typeof(object), NavigationGroups.Utilities), Explorer()));
+
+        // Unpinning everything is remembered: the defaults don't come back
+        foreach (var item in sidebar.Favorites.ToArray())
+            sidebar.ToggleFavorite(item);
+
+        Assert.Empty(store.State.Favorites!);
+        var restored = Create(new MemorySidebarStore(store.State),
+            PagesWith(Page("Evaluator", typeof(object), NavigationGroups.Utilities), Explorer()));
+        Assert.Empty(restored.Favorites);
+    }
+
+    [Fact]
+    public void DefaultFavorites_AreTheDocumentedOnes()
+        => Assert.Equal(new string[] { "Exobiology", "Evaluator", "plugin:Explorer" }, SidebarViewModel.DefaultFavorites);
 
     [Fact]
     public void Favorites_OfMissingPages_AreKept()

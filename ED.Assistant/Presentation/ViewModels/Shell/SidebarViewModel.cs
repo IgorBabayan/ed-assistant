@@ -19,6 +19,15 @@ public sealed partial class SidebarViewModel : BaseViewModel
     internal const string ExobiologyKey = "Exobiology";
     internal const string MissionsKey = "Missions";
 
+    /// <summary>The Explorer plugin's page (<see cref="NavigationItemViewModel.Key"/> of plugin pages).</summary>
+    internal const string ExplorerKey = "plugin:Explorer";
+
+    /// <summary>
+    /// Pinned until the commander changes the favorites for the first time. Pages that aren't there are
+    /// skipped (Explorer while its plugin is off), and come in once they are, as long as nothing was saved.
+    /// </summary>
+    public static IReadOnlyList<string> DefaultFavorites { get; } = [ExobiologyKey, "Evaluator", ExplorerKey];
+
     private readonly ISidebarStateStore _store;
     private readonly Dictionary<string, NavigationItemViewModel> _itemsByKey = new(StringComparer.Ordinal);
     private readonly bool _ready;
@@ -103,7 +112,7 @@ public sealed partial class SidebarViewModel : BaseViewModel
         Items = [.. TopItems, .. groups.SelectMany(g => g.Items)];
 
         FavoritesGroup = new NavigationGroupViewModel("favorites", "FAVORITES", MaterialIconKind.Star) { Owner = this };
-        foreach (var key in _state.Favorites ?? [])
+        foreach (var key in _state.Favorites ?? DefaultFavorites)
         {
             if (_itemsByKey.TryGetValue(key, out var item) && !item.IsFavorite)
             {
