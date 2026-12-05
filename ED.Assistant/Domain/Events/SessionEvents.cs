@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace ED.Assistant.Domain.Events;
 
 /// <summary>Cartographic data sold (SellExplorationData and MultiSellExplorationData).</summary>
@@ -8,6 +10,48 @@ public sealed class SellExplorationDataEvent : BaseJournalEvent
 
 	[JsonPropertyName("TotalEarnings")]
 	public long TotalEarnings { get; set; }
+
+	/// <summary>SellExplorationData: the systems whose data was sold.</summary>
+	[JsonPropertyName("Systems")]
+	public List<string>? Systems { get; set; }
+
+	/// <summary>
+	/// Systems first discovered: names in SellExplorationData, {"SystemName", "NumBodies"} objects
+	/// in MultiSellExplorationData (where it's the list of every system sold).
+	/// </summary>
+	[JsonPropertyName("Discovered")]
+	public JsonElement? Discovered { get; set; }
+
+	/// <summary>Every system named by the sale; null when the line names none (sell everything).</summary>
+	public IReadOnlyCollection<string>? SoldSystems()
+	{
+		HashSet<string>? names = null;
+		if (Systems is not null)
+			foreach (var system in Systems)
+				Add(system);
+
+		if (Discovered is { ValueKind: JsonValueKind.Array } discovered)
+		{
+			foreach (var item in discovered.EnumerateArray())
+			{
+				if (item.ValueKind == JsonValueKind.String)
+					Add(item.GetString());
+				else if (item.ValueKind == JsonValueKind.Object && item.TryGetProperty("SystemName", out var name) &&
+				         name.ValueKind == JsonValueKind.String)
+					Add(name.GetString());
+			}
+		}
+
+		return names;
+
+		void Add(string? name)
+		{
+			if (string.IsNullOrWhiteSpace(name))
+				return;
+			names ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			names.Add(name);
+		}
+	}
 }
 
 /// <summary>A surface mapped with probes.</summary>

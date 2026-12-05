@@ -299,6 +299,9 @@ internal class JournalStateApplier : IJournalStateApplier
 				if (!state.Scans.ContainsKey(e.BodyId) && e.ScanType != "NavBeaconDetail")
 					Count(s => s with { BodiesScanned = s.BodiesScanned + 1 });
 
+				// Its data is carried until sold: worth something on the Sessions page right away
+				state.Exploration = state.Exploration.Scanned(e);
+
 				// The arrival star is scanned on arrival: never discovered means nobody was here before
 				if (IsUndiscoveredArrivalStar(state, e))
 					state.PendingAnnouncements.Add(new UndiscoveredSystemAlert(e.SystemAddress, e.StarSystem, e.StarType));
@@ -387,8 +390,11 @@ internal class JournalStateApplier : IJournalStateApplier
 	{
 		dispatcher.On<SellExplorationDataEvent>(SellExplorationDataEvent.EventName, Sold);
 		dispatcher.On<SellExplorationDataEvent>(SellExplorationDataEvent.MultiEventName, Sold);
-		dispatcher.On<SaaScanCompleteEvent>(SaaScanCompleteEvent.EventName,
-			_ => Count(s => s with { BodiesMapped = s.BodiesMapped + 1 }));
+		dispatcher.On<SaaScanCompleteEvent>(SaaScanCompleteEvent.EventName, e =>
+		{
+			Count(s => s with { BodiesMapped = s.BodiesMapped + 1 });
+			state.Exploration = state.Exploration.Mapped(e.Timestamp, e.SystemAddress, e.BodyId);
+		});
 		dispatcher.On<MissionEndedEvent>(MissionEndedEvent.CompletedEventName,
 			e => Count(s => s with { MissionEarnings = s.MissionEarnings + Math.Max(0, e.Reward ?? 0) }));
 		dispatcher.On<RedeemVoucherEvent>(RedeemVoucherEvent.EventName, e =>
@@ -400,8 +406,9 @@ internal class JournalStateApplier : IJournalStateApplier
 			e => Count(s => s with { TradeEarnings = s.TradeEarnings + e.Profit }));
 		dispatcher.On<DiedEvent>(DiedEvent.EventName, e =>
 		{
-			// Every unsold sample is gone
+			// Every unsold sample and all the cartographic data carried are gone
 			state.PendingEvaluatorChanges.Add(new OrganicDataLost(e.Timestamp));
+			state.Exploration = state.Exploration.Lost();
 			Count(s => s with { Deaths = s.Deaths + 1 });
 		});
 		dispatcher.On<ShutdownEvent>(ShutdownEvent.EventName,
@@ -413,8 +420,11 @@ internal class JournalStateApplier : IJournalStateApplier
 		});
 		return;
 
-		void Sold(SellExplorationDataEvent e) =>
+		void Sold(SellExplorationDataEvent e)
+		{
 			Count(s => s with { ExplorationEarnings = s.ExplorationEarnings + e.TotalEarnings });
+			state.Exploration = state.Exploration.Sold(e.SoldSystems());
+		}
 
 		void Count(Func<SessionStats, SessionStats> change)
 		{
@@ -798,12 +808,13 @@ internal class JournalStateApplier : IJournalStateApplier
 		[EnumeratorCancellation] CancellationToken cancellationToken = default)
 	{
 		// Synchronous handle: the load runs on a pool thread, and one 64 KB read per block costs
-		// less than an overlapped read per 4 KB
+		// less than an overlapped read per 4 KB. Read-only and sharing everything (write, delete,
+		// rename), like the watcher: the game must never find its journal held by us
 		await using var stream = new FileStream(filePath, new FileStreamOptions
 		{
 			Mode = FileMode.Open,
 			Access = FileAccess.Read,
-			Share = FileShare.ReadWrite,
+			Share = FileShare.ReadWrite | FileShare.Delete,
 			Options = FileOptions.SequentialScan,
 			BufferSize = 0
 		});

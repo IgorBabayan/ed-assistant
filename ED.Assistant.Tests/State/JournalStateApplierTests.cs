@@ -431,4 +431,31 @@ public class JournalStateApplierTests
         if (warned)
             Assert.Equal((7L, health), (alerts[0].SystemAddress, alerts[0].Health));
     }
+
+    [Fact]
+    public async Task ReadingAJournal_NeverHoldsItFromTheGame()
+    {
+        // The game may write, rename or delete its files while a load reads them: the read handle
+        // shares everything (on Windows a rename fails otherwise)
+        var folder = Directory.CreateTempSubdirectory("ed-journal-share-");
+        try
+        {
+            var path = Path.Combine(folder.FullName, "Journal.2026-12-05T180618.01.log");
+            await File.WriteAllLinesAsync(path, [LoadGame("10:00:00"), Jump(1, "A")]);
+
+            await using var lines = JournalStateApplier.ReadFileLinesAsync(path).GetAsyncEnumerator();
+            Assert.True(await lines.MoveNextAsync());
+
+            await File.AppendAllTextAsync(path, Jump(2, "B") + Environment.NewLine);
+            var moved = path + ".old";
+            File.Move(path, moved);
+            File.Delete(moved);
+
+            Assert.True(await lines.MoveNextAsync());
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
 }
