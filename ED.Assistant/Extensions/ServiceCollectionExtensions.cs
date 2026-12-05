@@ -6,6 +6,7 @@ using ED.Assistant.Application.Engineering;
 using ED.Assistant.Application.Evaluation;
 using ED.Assistant.Application.Exobiology;
 using ED.Assistant.Application.Favorites;
+using ED.Assistant.Application.Galnet;
 using ED.Assistant.Application.History;
 using ED.Assistant.Application.Hotkeys;
 using ED.Assistant.Application.Linux;
@@ -39,6 +40,8 @@ using ED.Assistant.Presentation.ViewModels.Mining;
 using ED.Assistant.Presentation.ViewModels.Missions;
 using ED.Assistant.Presentation.ViewModels.Overlay;
 using ED.Assistant.Presentation.ViewModels.Powerplay;
+using ED.Assistant.Presentation.ViewModels.Engineers;
+using ED.Assistant.Presentation.ViewModels.Gear;
 using ED.Assistant.Presentation.ViewModels.Settings;
 using ED.Assistant.Presentation.ViewModels.Shell;
 using ED.Assistant.Presentation.ViewModels.ShipLocker;
@@ -76,6 +79,7 @@ internal static class ServiceCollectionExtensions
 				.AddSingleton<PluginsSettingsViewModel>()
 				.AddSingleton<VoiceSettingsViewModel>()
 				.AddSingleton<HotkeysSettingsViewModel>()
+				.AddSingleton<BackupSettingsViewModel>()
 				.AddSingleton<DashboardViewModel>()
 				.AddSingleton<SystemViewModel>()
 				.AddSingleton<ExobiologyViewModel>()
@@ -91,7 +95,9 @@ internal static class ServiceCollectionExtensions
 				.AddSingleton<SessionsViewModel>()
 				.AddSingleton<ColonisationViewModel>()
 				.AddSingleton<CombatViewModel>()
-				.AddSingleton<PowerplayViewModel>();
+				.AddSingleton<PowerplayViewModel>()
+				.AddSingleton<EngineersViewModel>()
+				.AddSingleton<GearViewModel>();
 			return services;
 		}
 
@@ -116,6 +122,8 @@ internal static class ServiceCollectionExtensions
 				.AddSingleton<IDialogService, DialogService>()
 				.AddSingleton<IFolderPickerService, FolderPickerService>()
 				.AddSingleton<IUrlLauncher, UrlLauncher>()
+				.AddSingleton<IGalnetNews, GalnetService>()
+				.AddSingleton<ISettingsBackup, SettingsBackup>()
 				.AddSingleton<ISessionHistory, SessionHistory>()
 				.AddSingleton<IJournalStateStore, JournalStateStore>()
 				.AddSingleton<IJournalLoaderService, JournalLoaderService>()

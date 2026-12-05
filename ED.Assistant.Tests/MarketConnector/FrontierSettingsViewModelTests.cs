@@ -1,6 +1,7 @@
 using ED.Assistant.Plugins;
 using ED.Assistant.Plugins.MarketConnector;
 using ED.Assistant.Plugins.MarketConnector.Carrier;
+using ED.Assistant.Plugins.MarketConnector.Eddn;
 using ED.Assistant.Plugins.MarketConnector.Edsm;
 using ED.Assistant.Plugins.MarketConnector.Frontier;
 using ED.Assistant.Plugins.MarketConnector.Inara;
@@ -116,7 +117,7 @@ public sealed class FrontierSettingsViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Plugin_ResolvesItsServices_DockingEdsmInaraAndCarrier()
+    public void Plugin_ResolvesItsServices_DockingEddnEdsmInaraAndCarrier()
     {
         var services = new ServiceCollection();
         services.AddSingleton<IPluginHost>(new FakeJournalHost());
@@ -124,8 +125,12 @@ public sealed class FrontierSettingsViewModelTests : IDisposable
         using var provider = services.BuildServiceProvider();
 
         var background = provider.GetServices<IPluginBackgroundService>().ToArray();
-        Assert.Equal(4, background.Length);
+        Assert.Equal(6, background.Length);
         Assert.Contains(provider.GetRequiredService<IStationDataStatus>(), background.Cast<object>());
+        Assert.Contains(provider.GetRequiredService<IEddnStatus>(), background.Cast<object>());
+        Assert.Same(provider.GetRequiredService<IEddnStatus>(), provider.GetRequiredService<IEddnOutbox>());
+        Assert.Contains(background, b => b is SystemDataService);
+        Assert.NotNull(provider.GetRequiredService<EddnSettingsViewModel>());
         Assert.Contains(provider.GetRequiredService<IEdsmStatus>(), background.Cast<object>());
         Assert.Contains(provider.GetRequiredService<IInaraStatus>(), background.Cast<object>());
         Assert.Contains(provider.GetRequiredService<ICarrierData>(), background.Cast<object>());

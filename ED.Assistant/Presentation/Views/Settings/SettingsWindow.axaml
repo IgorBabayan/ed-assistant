@@ -708,6 +708,37 @@
 							</StackPanel>
 						</Border>
 
+						<!-- Backup: settings to a .zip and back; a restore applies at the next start -->
+						<Border Classes="ed-panel" Padding="20,16" IsVisible="{Binding Backup.IsAvailable}">
+							<StackPanel Spacing="12">
+								<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+									<materialIcons:MaterialIcon Kind="ContentSaveOutline" Width="26" Height="26"
+									                            Foreground="{StaticResource HeadingTextBrush}"/>
+									<TextBlock Grid.Column="1" Classes="ed-card-heading" Text="BACKUP"/>
+									<StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10">
+										<Button Classes="ed-button" Click="OnBackupClick"
+										        ToolTip.Tip="Save your settings, favorites, engineering plan and plugin settings to a .zip">
+											<StackPanel Orientation="Horizontal" Spacing="10">
+												<materialIcons:MaterialIcon Kind="Upload" Width="20" Height="20"/>
+												<TextBlock Text="Back up..." VerticalAlignment="Center"/>
+											</StackPanel>
+										</Button>
+										<Button Classes="ed-button" Click="OnRestoreClick"
+										        ToolTip.Tip="Restore settings from a backup; they apply when ED Assistant restarts">
+											<StackPanel Orientation="Horizontal" Spacing="10">
+												<materialIcons:MaterialIcon Kind="Download" Width="20" Height="20"/>
+												<TextBlock Text="Restore..." VerticalAlignment="Center"/>
+											</StackPanel>
+										</Button>
+									</StackPanel>
+								</Grid>
+								<TextBlock Classes="ed-hint" TextWrapping="Wrap"
+								           Text="Voice and announcements, hotkeys, the sidebar and favorites, your engineering plan, the overlay layout and plugin settings. Plugin settings include API keys (EDSM, Inara): keep the file private."/>
+								<TextBlock Classes="ed-text s14" TextWrapping="Wrap" IsVisible="{Binding Backup.HasResult}"
+								           Classes.backup-error="{Binding Backup.IsError}" Text="{Binding Backup.Result}"/>
+							</StackPanel>
+						</Border>
+
 						<!-- Installed plugins -->
 						<Border Classes="ed-panel" Padding="20,16">
 							<StackPanel Spacing="12">

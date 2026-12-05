@@ -229,4 +229,24 @@ public sealed class StationDataServiceTests : IDisposable
 
         Assert.Equal(0, _host.LineListeners);
     }
+
+    [Fact]
+    public async Task EddnDown_StationDataGoesToTheOutbox()
+    {
+        var outbox = new RecordingOutbox();
+        using var service = new StationDataService(_host, _session, _capi, new RecordingEddn(EddnResult.Failed), _settings,
+            _time, TimeSpan.Zero, "0.5.0", outbox);
+        _service.Dispose(); // only the service with the outbox listens
+
+        _host.Lines(Fileheader(), LoadGame(), Docked());
+        using var stop = new CancellationTokenSource();
+        var run = service.StartAsync(stop.Token);
+        await Task.Delay(50);
+        stop.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+
+        Assert.Equal(3, outbox.Messages.Count);
+        Assert.All(outbox.Messages, m => Assert.True(EddnOutbox.IsStation(m)));
+        Assert.StartsWith("EDDN couldn't be reached: station data of Jameson Memorial will be sent later", service.LastResult);
+    }
 }

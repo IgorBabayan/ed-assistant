@@ -1,0 +1,161 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Gear"
+             xmlns:gear="using:ED.Assistant.Presentation.Helpers.Gear"
+             mc:Ignorable="d" d:DesignWidth="1402" d:DesignHeight="780"
+             x:Class="ED.Assistant.Presentation.Views.Gear.GearView"
+             x:DataType="vm:GearViewModel">
+	<!-- Suits & weapons page: header, stat tiles, the loadout worn and the planner, and every suit and weapon -->
+	<Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
+
+		<!-- Header -->
+		<Grid Grid.Row="0" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+			<materialIcons:MaterialIcon Grid.Column="0" Kind="Account" Width="44" Height="44"
+			                            VerticalAlignment="Center"
+			                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+
+			<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+				<TextBlock Classes="ed-page-title" Text="Suits &amp; Weapons"/>
+				<TextBlock Classes="ed-page-subtitle" Text="Your on-foot loadout, every suit and weapon seen in your journals, and what their upgrades cost."/>
+			</StackPanel>
+		</Grid>
+
+		<!-- Stat tiles -->
+		<Grid Grid.Row="1" ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
+			<Border Grid.Column="0" Classes="ed-stat">
+				<StackPanel VerticalAlignment="Center" Spacing="2">
+					<TextBlock Classes="ed-text s14 muted" Text="Loadout worn"/>
+					<TextBlock Classes="ed-text s17 bold" TextTrimming="CharacterEllipsis" Text="{Binding Display.LoadoutName}"/>
+				</StackPanel>
+			</Border>
+			<Border Grid.Column="1" Classes="ed-stat">
+				<StackPanel VerticalAlignment="Center" Spacing="2">
+					<TextBlock Classes="ed-text s14 muted" Text="Suits"/>
+					<TextBlock Classes="ed-stat-value" Text="{Binding Display.Suits}"/>
+				</StackPanel>
+			</Border>
+			<Border Grid.Column="2" Classes="ed-stat">
+				<StackPanel VerticalAlignment="Center" Spacing="2">
+					<TextBlock Classes="ed-text s14 muted" Text="Weapons"/>
+					<TextBlock Classes="ed-stat-value" Text="{Binding Display.Weapons}"/>
+				</StackPanel>
+			</Border>
+			<Border Grid.Column="3" Classes="ed-stat">
+				<StackPanel VerticalAlignment="Center" Spacing="2">
+					<TextBlock Classes="ed-text s14 muted" Text="Next class affordable"/>
+					<TextBlock Classes="ed-stat-value" Text="{Binding Display.ReadyUpgrades}"
+					           ToolTip.Tip="Suits and weapons whose next class the Ship Locker already pays for"/>
+				</StackPanel>
+			</Border>
+		</Grid>
+
+		<Grid Grid.Row="2" ColumnDefinitions="420,*" ColumnSpacing="16">
+
+			<!-- Loadout worn and the upgrade planner -->
+			<ScrollViewer Grid.Column="0" Classes="ed-scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+				<StackPanel Spacing="16">
+					<Border Classes="ed-panel" Padding="16">
+						<StackPanel Spacing="10">
+							<TextBlock Classes="ed-heading" Text="LOADOUT WORN"/>
+							<ItemsControl ItemsSource="{Binding Display.Loadout}" IsVisible="{Binding Display.HasLoadout}">
+								<ItemsControl.ItemsPanel>
+									<ItemsPanelTemplate>
+										<StackPanel Spacing="10"/>
+									</ItemsPanelTemplate>
+								</ItemsControl.ItemsPanel>
+								<ItemsControl.ItemTemplate>
+									<DataTemplate x:DataType="gear:LoadoutSlotRow">
+										<Grid ColumnDefinitions="90,*,Auto" ColumnSpacing="8">
+											<TextBlock Classes="ed-text s13 muted" Text="{Binding Slot}"/>
+											<StackPanel Grid.Column="1" Spacing="1">
+												<TextBlock Classes="ed-text s14 bold" TextTrimming="CharacterEllipsis" Text="{Binding Name}"/>
+												<TextBlock Classes="ed-text s12 muted" TextWrapping="Wrap" Text="{Binding Mods}"/>
+											</StackPanel>
+											<TextBlock Grid.Column="2" Classes="ed-text s13" Text="{Binding ClassText}"/>
+										</Grid>
+									</DataTemplate>
+								</ItemsControl.ItemTemplate>
+							</ItemsControl>
+							<TextBlock Classes="ed-text s15 muted" TextWrapping="Wrap" IsVisible="{Binding !Display.HasLoadout}"
+							           Text="Your loadout appears once a journal of an Odyssey session is loaded."/>
+						</StackPanel>
+					</Border>
+
+					<Border Classes="ed-panel" Padding="16">
+						<StackPanel Spacing="10">
+							<TextBlock Classes="ed-heading" Text="UPGRADE PLANNER"/>
+							<TextBlock Classes="ed-text s15 muted" TextWrapping="Wrap" IsVisible="{Binding !HasSelection}"
+							           Text="Pick a suit or weapon in the list to see what its upgrades cost."/>
+							<StackPanel Spacing="10" IsVisible="{Binding HasSelection}">
+								<TextBlock Classes="ed-text s17 bold" Text="{Binding SelectedRow.Name, FallbackValue=''}"/>
+								<Grid ColumnDefinitions="Auto,120" ColumnSpacing="10" IsVisible="{Binding SelectedRow.CanUpgrade, FallbackValue=False}">
+									<TextBlock Classes="ed-label" VerticalAlignment="Center" Text="Upgrade to class"/>
+									<ComboBox Grid.Column="1" ItemsSource="{Binding TargetClasses}" SelectedItem="{Binding TargetClass}"/>
+								</Grid>
+								<ItemsControl ItemsSource="{Binding Plan}">
+									<ItemsControl.ItemsPanel>
+										<ItemsPanelTemplate>
+											<StackPanel Spacing="6"/>
+										</ItemsPanelTemplate>
+									</ItemsControl.ItemsPanel>
+									<ItemsControl.ItemTemplate>
+										<DataTemplate x:DataType="gear:MaterialNeedRow">
+											<Grid ColumnDefinitions="*,90,Auto" ColumnSpacing="8">
+												<TextBlock Classes="ed-text s14" TextTrimming="CharacterEllipsis" Text="{Binding Name}"/>
+												<TextBlock Grid.Column="1" Classes="ed-text s12 muted" Text="{Binding Section}"/>
+												<TextBlock Grid.Column="2" Classes="ed-text s14 bold gear-need" Classes.missing="{Binding IsMissing}"
+												           Text="{Binding Counts}"/>
+											</Grid>
+										</DataTemplate>
+									</ItemsControl.ItemTemplate>
+								</ItemsControl>
+								<TextBlock Classes="ed-text s14" TextWrapping="Wrap" Text="{Binding PlanSummary}"/>
+							</StackPanel>
+						</StackPanel>
+					</Border>
+				</StackPanel>
+			</ScrollViewer>
+
+			<!-- Every suit and weapon -->
+			<Border Grid.Column="1" Classes="ed-panel" Padding="12,8,12,12">
+				<Grid RowDefinitions="Auto,Auto,*" RowSpacing="8">
+					<TextBlock Grid.Row="0" Classes="ed-text s13 muted" Margin="12,4" TextWrapping="Wrap"
+					           IsVisible="{Binding !Display.HasGear}"
+					           Text="Suits and weapons appear once they're worn, bought, sold or upgraded in a journal you've loaded."/>
+
+					<Grid Grid.Row="1" ColumnDefinitions="2*,90,90,2*,2*" ColumnSpacing="10" Margin="12,0,23,0">
+						<TextBlock Grid.Column="0" Classes="ed-column-title" Text="NAME"/>
+						<TextBlock Grid.Column="1" Classes="ed-column-title" Text="TYPE"/>
+						<TextBlock Grid.Column="2" Classes="ed-column-title" Text="CLASS"/>
+						<TextBlock Grid.Column="3" Classes="ed-column-title" Text="MODIFICATIONS"/>
+						<TextBlock Grid.Column="4" Classes="ed-column-title" Text="NEXT UPGRADE"/>
+					</Grid>
+
+					<ListBox Grid.Row="2" Classes="ed-table" ItemsSource="{Binding Display.Rows}" SelectedItem="{Binding SelectedRow}">
+						<ListBox.ItemTemplate>
+							<DataTemplate x:DataType="gear:GearRow">
+								<Grid ColumnDefinitions="2*,90,90,2*,2*" ColumnSpacing="10" Margin="12,0,6,0">
+									<StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+										<TextBlock Classes="ed-text s15 bold" TextTrimming="CharacterEllipsis" Text="{Binding Name}"/>
+										<Border Classes="ed-status" Height="22" IsVisible="{Binding IsWorn}">
+											<TextBlock Text="Worn"/>
+										</Border>
+									</StackPanel>
+									<TextBlock Grid.Column="1" Classes="ed-text s14 muted" VerticalAlignment="Center" Text="{Binding Kind}"/>
+									<TextBlock Grid.Column="2" Classes="ed-text s14" VerticalAlignment="Center" Text="{Binding ClassText}"/>
+									<TextBlock Grid.Column="3" Classes="ed-text s13 muted" VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="2"
+									           ToolTip.Tip="{Binding Mods}" Text="{Binding Mods}"/>
+									<TextBlock Grid.Column="4" Classes="ed-text s13 gear-next" Classes.ready="{Binding IsNextReady}"
+									           VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding NextUpgrade}"/>
+								</Grid>
+							</DataTemplate>
+						</ListBox.ItemTemplate>
+					</ListBox>
+				</Grid>
+			</Border>
+		</Grid>
+	</Grid>
+</UserControl>

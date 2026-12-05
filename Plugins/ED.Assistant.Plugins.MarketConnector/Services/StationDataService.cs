@@ -20,6 +20,8 @@ public interface IStationDataStatus
 /// it reads the station's market, outfitting and shipyard from Frontier's Companion API and sends
 /// them to EDDN. Journal lines are only looked at by event name; only Fileheader, LoadGame,
 /// Commander and Docked are parsed. Docking work runs on one background loop, newest docking first.
+/// A message EDDN can't take now (down, offline) goes to the outbox, which sends it later, after a
+/// restart too.
 /// </summary>
 internal sealed class StationDataService : IPluginBackgroundService, IStationDataStatus, IDisposable
 {
@@ -76,6 +78,7 @@ internal sealed class StationDataService : IPluginBackgroundService, IStationDat
     private readonly ICapiClient _capi;
     private readonly IEddnSender _eddn;
     private readonly IPluginSettings<EddnSettings> _settings;
+    private readonly IEddnOutbox? _outbox;
     private readonly TimeProvider _time;
     private readonly TimeSpan _capiLag;
     private readonly string _softwareVersion;
@@ -88,19 +91,21 @@ internal sealed class StationDataService : IPluginBackgroundService, IStationDat
     private volatile string? _lastResult;
 
     public StationDataService(IPluginHost host, IFrontierSession session, ICapiClient capi, IEddnSender eddn,
-        IPluginSettings<EddnSettings> settings)
-        : this(host, session, capi, eddn, settings, TimeProvider.System, TimeSpan.FromSeconds(5), MarketHttp.Version)
+        IPluginSettings<EddnSettings> settings, IEddnOutbox outbox)
+        : this(host, session, capi, eddn, settings, TimeProvider.System, TimeSpan.FromSeconds(5), MarketHttp.Version, outbox)
     {
     }
 
     internal StationDataService(IPluginHost host, IFrontierSession session, ICapiClient capi, IEddnSender eddn,
-        IPluginSettings<EddnSettings> settings, TimeProvider time, TimeSpan capiLag, string softwareVersion)
+        IPluginSettings<EddnSettings> settings, TimeProvider time, TimeSpan capiLag, string softwareVersion,
+        IEddnOutbox? outbox = null)
     {
         _host = host;
         _session = session;
         _capi = capi;
         _eddn = eddn;
         _settings = settings;
+        _outbox = outbox;
         _time = time;
         _capiLag = capiLag;
         _softwareVersion = softwareVersion;
@@ -216,6 +221,7 @@ internal sealed class StationDataService : IPluginBackgroundService, IStationDat
             galaxy, game.Horizons, game.Odyssey, now);
         var sent = new List<string>();
         var failed = false;
+        var queued = false;
 
         if (wantMarket && await ReadStationAsync(galaxy, CapiClient.Market, docked.MarketId, cancellationToken) is { } market)
             await SendAsync(EddnMessages.Commodity(market, station, _softwareVersion), "market");
@@ -227,20 +233,33 @@ internal sealed class StationDataService : IPluginBackgroundService, IStationDat
         }
 
         var at = now.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
+        var later = queued ? "; the rest will be sent when EDDN can be reached" : failed ? "; some data couldn't be sent" : "";
         Report(sent.Count > 0
-            ? $"Sent {string.Join(", ", sent)} of {docked.StationName} to EDDN ({at}){(failed ? "; some data couldn't be sent" : "")}."
-            : failed
-                ? $"Station data of {docked.StationName} couldn't be sent to EDDN ({at})."
-                : $"Frontier had no station data for {docked.StationName} ({at}).");
+            ? $"Sent {string.Join(", ", sent)} of {docked.StationName} to EDDN ({at}){later}."
+            : queued
+                ? $"EDDN couldn't be reached: station data of {docked.StationName} will be sent later ({at})."
+                : failed
+                    ? $"Station data of {docked.StationName} couldn't be sent to EDDN ({at})."
+                    : $"Frontier had no station data for {docked.StationName} ({at}).");
 
         async Task SendAsync(JsonObject? message, string what)
         {
             if (message is null)
                 return;
-            if (await _eddn.SendAsync(message, cancellationToken) == EddnResult.Sent)
-                sent.Add(what);
-            else
-                failed = true;
+            switch (await _eddn.SendAsync(message, cancellationToken))
+            {
+                case EddnResult.Sent:
+                    sent.Add(what);
+                    break;
+                case EddnResult.Failed when _outbox is not null:
+                    // Down or offline: the outbox tries again, after a restart too
+                    _outbox.Enqueue(message);
+                    queued = true;
+                    break;
+                default:
+                    failed = true;
+                    break;
+            }
         }
     }
 

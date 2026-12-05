@@ -225,6 +225,34 @@ public sealed class SpeechServiceTests
         Assert.True(service.IsEnabled);
     }
 
+    [Fact]
+    public async Task RepeatLast_SaysTheLastAnnouncementAgain()
+    {
+        var engine = new FakeSpeechEngine("fake");
+        using var service = new SpeechService([engine], () => new VoiceSettings { EngineId = "fake" });
+        Assert.Null(service.LastAnnouncement);
+        service.RepeatLast(); // nothing said yet: nothing to repeat
+
+        service.Say("Undiscovered system");
+        await engine.WaitFinishedAsync();
+        service.RepeatLast();
+        await engine.WaitFinishedAsync();
+
+        Assert.Equal(new[] { "Undiscovered system", "Undiscovered system" }, engine.Spoken.Select(s => s.Text).ToArray());
+        Assert.Equal("Undiscovered system", service.LastAnnouncement);
+    }
+
+    [Fact]
+    public void RepeatLast_VoiceOff_SaysNothing()
+    {
+        var engine = new FakeSpeechEngine("fake");
+        using var service = new SpeechService([engine], () => new VoiceSettings { EngineId = "fake", Enabled = false });
+
+        service.RepeatLast();
+
+        Assert.Empty(engine.Spoken);
+    }
+
     private sealed class ThrowingEngine : ITextToSpeechEngine
     {
         private readonly SemaphoreSlim _calls = new(0);

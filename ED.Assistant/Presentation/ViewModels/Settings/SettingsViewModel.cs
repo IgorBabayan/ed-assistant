@@ -78,6 +78,8 @@ public partial class SettingsViewModel : BaseViewModel
 
 	public HotkeysSettingsViewModel Hotkeys { get; }
 
+	public BackupSettingsViewModel Backup { get; }
+
 	/// <summary>Why Save didn't close the dialog.</summary>
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(HasSaveError))]
@@ -89,7 +91,8 @@ public partial class SettingsViewModel : BaseViewModel
 
 	public SettingsViewModel(IPathFinder pathFinder, IFolderPickerService folderPickerService,
 		ISettingsStorage settingsStorage, IUpdateService updateService,
-		PluginsSettingsViewModel plugins, VoiceSettingsViewModel voice, HotkeysSettingsViewModel? hotkeys = null)
+		PluginsSettingsViewModel plugins, VoiceSettingsViewModel voice, HotkeysSettingsViewModel? hotkeys = null,
+		BackupSettingsViewModel? backup = null)
 	{
 		_pathFinder = pathFinder;
 		_folderPickerService = folderPickerService;
@@ -98,6 +101,7 @@ public partial class SettingsViewModel : BaseViewModel
 		Plugins = plugins;
 		Voice = voice;
 		Hotkeys = hotkeys ?? new HotkeysSettingsViewModel();
+		Backup = backup ?? new BackupSettingsViewModel();
 	}
 
 	public async Task InitializeAsync(CancellationToken cancellationToken = default)

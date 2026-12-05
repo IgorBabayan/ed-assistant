@@ -10,5 +10,13 @@
                   IsChecked="{Binding SendSystemData}"/>
         <CheckBox Content="Delay sending until docked"
                   IsChecked="{Binding DelayUntilDocked}"/>
+
+        <TextBlock Text="System data: jumps, locations, dockings, scans, FSS and codex finds of the game played now. When EDDN can't be reached, messages wait and are sent later, after a restart too."
+                   TextWrapping="Wrap" Opacity="0.6"/>
+
+        <TextBlock Text="{Binding Waiting}" TextWrapping="Wrap" Opacity="0.8"
+                   IsVisible="{Binding Waiting, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        <TextBlock Text="{Binding LastResult}" TextWrapping="Wrap" Opacity="0.8"
+                   IsVisible="{Binding LastResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
     </StackPanel>
 </UserControl>

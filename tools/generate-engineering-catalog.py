@@ -1,16 +1,22 @@
 #!/usr/bin/env python3
-"""Generates the ship engineering data of ED.Assistant from EDCD coriolis-data.
+"""Generates the ship engineering data of ED.Assistant from EDCD coriolis-data and EDEngineer.
 
     git clone --depth 1 https://github.com/EDCD/coriolis-data
-    python3 tools/generate-engineering-catalog.py path/to/coriolis-data
+    git clone --depth 1 https://github.com/msarilar/EDEngineer
+    python3 tools/generate-engineering-catalog.py path/to/coriolis-data path/to/EDEngineer
 
 Writes ED.Assistant/Domain/Engineering/EngineeringMaterials.Data.cs (materials, from the table
 below) and ED.Assistant/Domain/Engineering/EngineeringCatalog.Data.cs (modules, blueprints and
 experimental effects, from coriolis-data/modifications). Recipes name materials as the game
 shows them; every name must map to a journal symbol here, or the script stops.
 
+With EDEngineer, also writes ED.Assistant/Domain/Engineering/EngineerCatalog.Data.cs: the
+engineers (their bases, from the table below) and the highest grade each one engineers every
+module's blueprints to (EDEngineer/Resources/Data/blueprints.json, matched to the coriolis
+blueprints by name, else by grade uuid). Every engineer it names must be in the table.
+
 The blueprint data is Frontier Developments' game data, as published by EDCD (see
-coriolis-data/LICENSE.md).
+coriolis-data/LICENSE.md) and by EDEngineer (MIT, see EDEngineer/LICENSE).
 """
 import json
 import os
@@ -96,12 +102,96 @@ MODULES = {
     "t": "Thrusters", "tp": "Torpedo pylon", "ul": "Burst laser", "ws": "Frame shift wake scanner",
 }
 
+# The engineers: (name as the journal writes it, system, base, "Ship" or "OnFoot"). Bases are
+# entered by hand (neither source has them); Colonia's engineers included.
+ENGINEERS = [
+    ("Bill Turner", "Alioth", "Turner Metallics Inc", "Ship"),
+    ("Broo Tarquin", "Muang", "Broo's Legacy", "Ship"),
+    ("Chloe Sedesi", "Shenve", "Cinder Dock", "Ship"),
+    ("Colonel Bris Dekker", "Sol", "Dekker's Yard", "Ship"),
+    ("Didi Vatermann", "Leesti", "Vatermann LLC", "Ship"),
+    ("Elvira Martuuk", "Khun", "Long Sight Base", "Ship"),
+    ("Etienne Dorn", "Los", "Kraken's Retreat", "Ship"),
+    ("Felicity Farseer", "Deciat", "Farseer Inc", "Ship"),
+    ("Hera Tani", "Kuwemaki", "The Jet's Hole", "Ship"),
+    ("Juri Ishmaak", "Giryak", "Pater's Memorial", "Ship"),
+    ("Lei Cheung", "Laksak", "Trader's Rest", "Ship"),
+    ("Liz Ryder", "Eurybia", "Demolition Unlimited", "Ship"),
+    ("Lori Jameson", "Shinrarta Dezhra", "Jameson Base", "Ship"),
+    ("Marco Qwent", "Sirius", "Qwent Research Base", "Ship"),
+    ("Marsha Hicks", "Tir", "The Watchtower", "Ship"),
+    ("Mel Brandon", "Luchtaine", "The Brig", "Ship"),
+    ("Petra Olmanova", "Asura", "Sanctuary", "Ship"),
+    ("Professor Palin", "Arque", "Abel Laboratory", "Ship"),
+    ("Ram Tah", "Meene", "Phoenix Base", "Ship"),
+    ("Selene Jean", "Kuk", "Prospector's Rest", "Ship"),
+    ("The Dweller", "Wyrd", "Black Hide", "Ship"),
+    ("The Sarge", "Beta-3 Tucani", "The Beach", "Ship"),
+    ("Tiana Fortune", "Achenar", "Fortune's Loss", "Ship"),
+    ("Tod 'The Blaster' McQuinn", "Wolf 397", "Trophy Camp", "Ship"),
+    ("Zacariah Nemo", "Yoru", "Nemo Cyber Party Base", "Ship"),
+    ("Baltanos", "Deriso", "The Divine Apparatus", "OnFoot"),
+    ("Domino Green", "Orishis", "The Jackrabbit", "OnFoot"),
+    ("Eleanor Bresa", "Desy", "Bresa Modifications", "OnFoot"),
+    ("Hero Ferrari", "Siris", "Nevermore Terrace", "OnFoot"),
+    ("Jude Navarro", "Aurai", "Marshall's Drift", "OnFoot"),
+    ("Kit Fowler", "Capoya", "The Last Call", "OnFoot"),
+    ("Oden Geiger", "Candiaei", "Ankh's Promise", "OnFoot"),
+    ("Rosa Dayette", "Kojeara", "Rosa's Shop", "OnFoot"),
+    ("Terra Velasquez", "Shou Xing", "Rascal's Choice", "OnFoot"),
+    ("Uma Laszlo", "Xuane", "Laszlo's Resolve", "OnFoot"),
+    ("Wellington Beck", "Jolapa", "Beck Facility", "OnFoot"),
+    ("Yarden Bond", "Bayan", "Salamander Bank", "OnFoot"),
+    ("Yi Shen", "Einheriar", "Eidolon Hall", "OnFoot"),
+]
+
+# EDEngineer module types, as the modules above (one type can be several modules)
+EDENGINEER_TYPES = {
+    "Armour": ["Armour"], "Auto Field-Maintenance Unit": ["Auto field maintenance unit"], "Beam Laser": ["Beam laser"],
+    "Burst Laser": ["Burst laser"], "Cannon": ["Cannon"], "Chaff Launcher": ["Chaff launcher"],
+    "Collector Limpet Controller": ["Collector limpet controller"], "Electronic Countermeasure": ["Electronic countermeasure"],
+    "Fragment Cannon": ["Fragment cannon"], "Frame Shift Drive": ["Frame shift drive"],
+    "Frame Shift Drive Interdictor": ["FSD interdictor"], "Fuel Scoop": ["Fuel scoop"],
+    "Fuel Transfer Limpet Controller": ["Fuel transfer limpet controller"],
+    "Hatch Breaker Limpet Controller": ["Hatch breaker limpet controller"],
+    "Heat Sink Launcher": ["Heat sink launcher", "Caustic sink launcher"],
+    "Hull Reinforcement Package": ["Hull reinforcement package"], "Kill Warrant Scanner": ["Kill warrant scanner"],
+    "Life Support": ["Life support"], "Manifest Scanner": ["Cargo scanner"], "Mine Launcher": ["Mine launcher"],
+    "Missile Rack": ["Missile rack", "Advanced missile rack"], "Multi-cannon": ["Multi-cannon", "Advanced multi-cannon"],
+    "Plasma Accelerator": ["Plasma accelerator"], "Point Defence": ["Point defence"], "Power Distributor": ["Power distributor"],
+    "Power Plant": ["Power plant"], "Prospector Limpet Controller": ["Prospector limpet controller"],
+    "Pulse Laser": ["Pulse laser"], "Rail Gun": ["Rail gun"], "Refinery": ["Refinery"], "Sensors": ["Sensors"],
+    "Shield Booster": ["Shield booster"], "Shield Cell Bank": ["Shield cell bank"],
+    "Shield Generator": ["Shield generator", "Bi-weave shield generator", "Prismatic shield generator"],
+    "Surface Scanner": ["Detailed surface scanner"], "Thrusters": ["Thrusters"], "Torpedo Pylon": ["Torpedo pylon"],
+    "Wake Scanner": ["Frame shift wake scanner"],
+}
+
+# EDEngineer blueprint names that differ from coriolis-data's (compared lower case)
+EDENGINEER_NAMES = {
+    "fast scanner": "fast scan", "long range scanner": "long range", "wide angle scanner": "wide angle",
+    "overcharged weapon": "overcharged", "sturdy mount": "sturdy",
+}
+
+
+def engineer_key(name):
+    """'Tod 'The Blaster' McQuinn' and 'Tod McQuinn' are one engineer: nicknames in quotes left out."""
+    parts, quoted = [], False
+    for word in name.split():
+        if word.startswith("'") or word.startswith('"'):
+            quoted = True
+        if not quoted:
+            parts.append(word.lower())
+        if quoted and (word.endswith("'") or word.endswith('"')):
+            quoted = False
+    return " ".join(parts)
+
 
 def cs(text):
     return json.dumps(text, ensure_ascii=False)
 
 
-def main(source):
+def main(source, edengineer=None):
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     out = os.path.join(root, "ED.Assistant", "Domain", "Engineering")
     mods = os.path.join(source, "modifications")
@@ -179,8 +269,66 @@ def main(source):
     open(os.path.join(out, "EngineeringCatalog.Data.cs"), "w", encoding="utf-8", newline="\n").write("".join(lines))
     print(f"{len(module_lines)} modules, {len(used_blueprints)} blueprints, {len(used_specials)} experimentals")
 
+    if edengineer:
+        module_keys = {}
+        for code, name in MODULES.items():
+            entry = modules.get(code) or {}
+            module_keys[name] = [k for k in entry.get("blueprints") or [] if craftable(k)]
+        write_engineers(edengineer, header, out, blueprints, module_keys)
+
+
+def write_engineers(edengineer, header, out, blueprints, module_keys):
+    data = json.load(open(os.path.join(edengineer, "EDEngineer", "Resources", "Data", "blueprints.json"), encoding="utf-8-sig"))
+    commit = subprocess.run(["git", "-C", edengineer, "rev-parse", "--short", "HEAD"],
+                            capture_output=True, text=True).stdout.strip() or "unknown"
+    # "... from EDCD coriolis-data 0db9234." -> "... from EDCD coriolis-data 0db9234 and EDEngineer 2cadd66 (MIT)."
+    header = header.replace(".\n// Do not edit", f" and EDEngineer {commit} (MIT).\n// Do not edit", 1)
+    by_uuid = {g["uuid"]: (key, int(grade)) for key, bp in blueprints.items() for grade, g in bp["grades"].items() if "uuid" in g}
+    engineers = {engineer_key(name): name for name, _, _, _ in ENGINEERS}
+
+    # (module, blueprint) -> {engineer: highest grade}
+    skills = {}
+    unknown = set()
+    for item in data:
+        if "Grade" not in item or item["Type"] not in EDENGINEER_TYPES or "refill" in item["Name"].lower():
+            continue
+        for module in EDENGINEER_TYPES[item["Type"]]:
+            keys = module_keys.get(module) or []
+            # By name first: a few of EDEngineer's uuids point at another blueprint of the module
+            wanted = EDENGINEER_NAMES.get(item["Name"].lower(), item["Name"].lower())
+            named = [k for k in keys if blueprints[k]["name"].lower() == wanted]
+            key = named[0] if len(named) == 1 else None
+            if key is None and item.get("CoriolisGuid") in by_uuid and by_uuid[item["CoriolisGuid"]][0] in keys:
+                key = by_uuid[item["CoriolisGuid"]][0]
+            if key is None:
+                sys.exit(f"No blueprint of {module} matches EDEngineer's {item['Type']} / {item['Name']}")
+            for engineer in item.get("Engineers") or []:
+                if engineer.startswith("@"):  # synthesis, technology broker...
+                    continue
+                name = engineers.get(engineer_key(engineer))
+                if name is None:
+                    unknown.add(engineer)
+                    continue
+                grades = skills.setdefault((module, key), {})
+                grades[name] = max(grades.get(name, 0), int(item["Grade"]))
+    if unknown:
+        sys.exit(f"Engineers missing from ENGINEERS: {sorted(unknown)}")
+
+    lines = [header, "public static partial class EngineerCatalog\n{\n",
+             "\tprivate static Engineer[] BuildEngineers() =>\n\t[\n"]
+    for name, system, base, kind in ENGINEERS:
+        lines.append(f"\t\tnew({cs(name)}, {cs(system)}, {cs(base)}, EngineerKind.{kind}),\n")
+    lines.append("\t];\n\n\tprivate static EngineerSkill[] BuildSkills() =>\n\t[\n")
+    for (module, key), grades in sorted(skills.items()):
+        best = sorted(grades.items(), key=lambda kv: (-kv[1], kv[0]))
+        engineers_cs = ", ".join(f"new({cs(name)}, {grade})" for name, grade in best)
+        lines.append(f"\t\tnew({cs(module)}, {cs(key)}, [{engineers_cs}]),\n")
+    lines.append("\t];\n}\n")
+    open(os.path.join(out, "EngineerCatalog.Data.cs"), "w", encoding="utf-8", newline="\n").write("".join(lines))
+    print(f"{len(ENGINEERS)} engineers, {len(skills)} module blueprints with engineers")
+
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3):
         sys.exit(__doc__)
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2] if len(sys.argv) == 3 else None)

@@ -156,4 +156,19 @@ public sealed class EngineeringViewModelTests
         Assert.Equal(string.Empty, vm.Summary);
         Assert.Empty(store.Saved);
     }
+
+    [Fact]
+    public async Task Goals_SayWhichEngineerCraftsThem()
+    {
+        using var vm = Create(new MemoryStore(EngineeringGoal.ForBlueprint("Frame shift drive", "FSD_LongRange", 5, 1)));
+        Assert.StartsWith("Engineers: ", vm.Goals[0].Engineers);
+        Assert.False(vm.Goals[0].IsEngineerReady);
+
+        var state = await EngineersAndRanksTests.ApplyAsync(EngineersAndRanksTests.EngineersAtLogin);
+        vm.ApplyEngineers(state.Engineers);
+
+        Assert.Equal("Ready at Felicity Farseer (Deciat)", vm.Goals[0].Engineers);
+        Assert.True(vm.Goals[0].IsEngineerReady);
+        Assert.True(vm.Goals[0].HasEngineers);
+    }
 }

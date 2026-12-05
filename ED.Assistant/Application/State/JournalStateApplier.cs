@@ -1,5 +1,6 @@
 ﻿using System.IO;
 using System.Runtime.CompilerServices;
+using System.Text;
 using ED.Assistant.Domain.Carriers;
 using ED.Assistant.Domain.Combat;
 using ED.Assistant.Domain.Engineering;
@@ -94,7 +95,17 @@ internal class JournalStateApplier : IJournalStateApplier
 		PowerplayEvent.JoinEventName,
 		PowerplayEvent.LeaveEventName,
 		PowerplayEvent.DefectEventName,
-		PowerplayEvent.SalaryEventName
+		PowerplayEvent.SalaryEventName,
+		// Engineers & ranks page (a Promotion is shown)
+		EngineerProgressEvent.EventName,
+		RankProgressEvent.EventName,
+		ReputationEvent.EventName,
+		// Suits & weapons page (purchases, sales and upgrades are shown)
+		SuitLoadoutEvent.EventName,
+		SuitLoadoutEvent.SwitchEventName,
+		SuitLoadoutEvent.CreateEventName,
+		LoadoutModuleEvent.EquipEventName,
+		LoadoutModuleEvent.RemoveEventName
 	};
 
 	/// <summary>The limpets' name in the cargo hold.</summary>
@@ -118,6 +129,22 @@ internal class JournalStateApplier : IJournalStateApplier
 
 	public async Task ApplyFromLinesAsync(JournalState state, IAsyncEnumerable<string> lines,
 		CancellationToken cancellationToken = default)
+	{
+		var dispatcher = CreateDispatcher(state);
+		await dispatcher.DispatchAsync(CaptureAsync(state.Log, lines, cancellationToken), cancellationToken).ConfigureAwait(false);
+	}
+
+	private static readonly Lazy<IReadOnlySet<string>> Subscribed =
+		new(() => CreateDispatcher(new JournalState()).EventNames);
+
+	/// <summary>
+	/// The events that change the state (case-insensitive). Any other line only shows on the Journal
+	/// page: the journal cache keeps just these for files read before.
+	/// </summary>
+	public static IReadOnlySet<string> SubscribedEvents => Subscribed.Value;
+
+	/// <summary>Every handler of the state, on a new dispatcher bound to <paramref name="state"/>.</summary>
+	private static JournalEventDispatcher CreateDispatcher(JournalState state)
 	{
 		// Used through their interfaces: the applier only depends on the dispatch/aggregate contracts
 		var dispatcher = new JournalEventDispatcher();
@@ -230,14 +257,27 @@ internal class JournalStateApplier : IJournalStateApplier
 		RegisterColonisationEvents(dispatcher, state);
 		RegisterCombatEvents(dispatcher, state);
 		RegisterPowerplayEvents(dispatcher, state);
+		RegisterRankAndEngineerEvents(dispatcher, state);
+		RegisterGearEvents(dispatcher, state);
 
 		aggregator.RegisterLast<RankEvent>(
 			RankEvent.EventName,
-			e => state.Ranks = e);
+			e =>
+			{
+				state.Ranks = e;
+				state.CommanderRanks = state.CommanderRanks.WithRanks(e);
+			});
 
 		aggregator.RegisterLast<ShipLockerEvent>(
 			ShipLockerEvent.EventName,
-			e => state.ShipLocker = e);
+			e =>
+			{
+				// After login the game writes the contents to ShipLocker.json and the journal line
+				// has none: keep what the last full line said rather than an empty locker
+				if (e.Items is null && e.Components is null && e.Consumables is null && e.Data is null && state.ShipLocker is not null)
+					return;
+				state.ShipLocker = e;
+			});
 
 		aggregator.RegisterLast<FSDJumpEvent>(
 			FSDJumpEvent.EventName,
@@ -320,8 +360,7 @@ internal class JournalStateApplier : IJournalStateApplier
 			"CarrierJump",
 			ApplyLocation);
 
-		await dispatcher.DispatchAsync(CaptureAsync(state.Log, lines, cancellationToken), cancellationToken);
-		return;
+		return dispatcher;
 
 		// Session counters only exist after a login
 		void Count(Func<SessionStats, SessionStats> change)
@@ -508,6 +547,52 @@ internal class JournalStateApplier : IJournalStateApplier
 		dispatcher.On<PowerplayEvent>(PowerplayEvent.SalaryEventName, e => state.Powerplay = state.Powerplay.WithSalary(e.Amount ?? 0));
 	}
 
+	/// <summary>Suits and weapons: loadouts worn and made, purchases, sales, upgrades and weapons moved between slots.</summary>
+	private static void RegisterGearEvents(IJournalEventDispatcher dispatcher, JournalState state)
+	{
+		dispatcher.On<SuitLoadoutEvent>(SuitLoadoutEvent.EventName, e => state.Gear = state.Gear.WithLoadout(e, isWorn: true));
+		dispatcher.On<SuitLoadoutEvent>(SuitLoadoutEvent.SwitchEventName, e => state.Gear = state.Gear.WithLoadout(e, isWorn: true));
+		dispatcher.On<SuitLoadoutEvent>(SuitLoadoutEvent.CreateEventName, e => state.Gear = state.Gear.WithLoadout(e, isWorn: false));
+
+		foreach (var name in new[]
+		         {
+			         GearChangeEvent.BuySuitEventName, GearChangeEvent.BuyWeaponEventName, GearChangeEvent.SellSuitEventName,
+			         GearChangeEvent.SellWeaponEventName, GearChangeEvent.UpgradeSuitEventName, GearChangeEvent.UpgradeWeaponEventName
+		         })
+		{
+			var eventName = name;
+			dispatcher.On<GearChangeEvent>(eventName, e => state.Gear = state.Gear.WithChange(eventName, e));
+		}
+
+		dispatcher.On<LoadoutModuleEvent>(LoadoutModuleEvent.EquipEventName,
+			e => state.Gear = state.Gear.WithModule(LoadoutModuleEvent.EquipEventName, e));
+		dispatcher.On<LoadoutModuleEvent>(LoadoutModuleEvent.RemoveEventName,
+			e => state.Gear = state.Gear.WithModule(LoadoutModuleEvent.RemoveEventName, e));
+	}
+
+	/// <summary>Rank progress and promotions, superpower reputation, and the engineers met and unlocked.</summary>
+	private static void RegisterRankAndEngineerEvents(IJournalEventDispatcher dispatcher, JournalState state)
+	{
+		dispatcher.On<RankProgressEvent>(RankProgressEvent.EventName,
+			e => state.CommanderRanks = state.CommanderRanks.WithProgress(e));
+		dispatcher.On<ReputationEvent>(ReputationEvent.EventName,
+			e => state.CommanderRanks = state.CommanderRanks.WithReputation(e));
+		dispatcher.On<PromotionEvent>(PromotionEvent.EventName, e =>
+		{
+			state.CommanderRanks = state.CommanderRanks.WithPromotion(e);
+			// The dashboard shows the last Rank event: a promotion changes it until the next login
+			if (state.Ranks is not null && state.CommanderRanks.HasRanks)
+				state.Ranks = state.CommanderRanks.ToRankEvent(e.Timestamp);
+		});
+		dispatcher.On<EngineerProgressEvent>(EngineerProgressEvent.EventName, e =>
+		{
+			if (e.Engineers is { } all)
+				state.Engineers = state.Engineers.WithAll(all);
+			else if (e.Single is { } one)
+				state.Engineers = state.Engineers.With(one);
+		});
+	}
+
 	/// <summary>Vouchers earned (with the system they were earned in), cashed in, or lost with the ship.</summary>
 	private static void RegisterCombatEvents(IJournalEventDispatcher dispatcher, JournalState state)
 	{
@@ -638,7 +723,7 @@ internal class JournalStateApplier : IJournalStateApplier
 	private static async IAsyncEnumerable<string> CaptureAsync(JournalLog log, IAsyncEnumerable<string> lines,
 		[EnumeratorCancellation] CancellationToken cancellationToken = default)
 	{
-		await foreach (var line in lines.WithCancellation(cancellationToken))
+		await foreach (var line in lines.WithCancellation(cancellationToken).ConfigureAwait(false))
 		{
 			if (string.IsNullOrWhiteSpace(line))
 				continue;
@@ -695,23 +780,37 @@ internal class JournalStateApplier : IJournalStateApplier
 		scan.SystemAddress == e.SystemAddress &&
 		!scan.WasFootfalled;
 
+	/// <summary>Journal files read in large blocks: the reader buffers, the file stream doesn't buffer again.</summary>
+	internal const int ReadBufferSize = 64 * 1024;
+
 	private static async IAsyncEnumerable<string> ReadLinesFromFilesAsync(IEnumerable<string> filePaths,
 		[EnumeratorCancellation] CancellationToken cancellationToken = default)
 	{
 		foreach (var filePath in filePaths)
 		{
-			await using var stream = new FileStream(filePath, new FileStreamOptions
-			{
-				Mode = FileMode.Open,
-				Access = FileAccess.Read,
-				Share = FileShare.ReadWrite,
-				Options = FileOptions.Asynchronous | FileOptions.SequentialScan
-			});
-
-			using var reader = new StreamReader(stream);
-
-			while (await reader.ReadLineAsync(cancellationToken) is { } line)
+			await foreach (var line in ReadFileLinesAsync(filePath, cancellationToken).ConfigureAwait(false))
 				yield return line;
 		}
+	}
+
+	/// <summary>One journal file's lines, as the state reads them.</summary>
+	internal static async IAsyncEnumerable<string> ReadFileLinesAsync(string filePath,
+		[EnumeratorCancellation] CancellationToken cancellationToken = default)
+	{
+		// Synchronous handle: the load runs on a pool thread, and one 64 KB read per block costs
+		// less than an overlapped read per 4 KB
+		await using var stream = new FileStream(filePath, new FileStreamOptions
+		{
+			Mode = FileMode.Open,
+			Access = FileAccess.Read,
+			Share = FileShare.ReadWrite,
+			Options = FileOptions.SequentialScan,
+			BufferSize = 0
+		});
+
+		using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, ReadBufferSize);
+
+		while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
+			yield return line;
 	}
 }

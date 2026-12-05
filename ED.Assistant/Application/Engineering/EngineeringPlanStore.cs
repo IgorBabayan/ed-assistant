@@ -26,6 +26,8 @@ internal sealed class EngineeringPlanStore : IEngineeringPlanStore
 	private EngineeringGoal[]? _goals;
 	private Task _saving = Task.CompletedTask;
 
+	public event EventHandler? Changed;
+
 	public EngineeringPlanStore(IPathFinder pathFinder)
 		: this(IOPath.Combine(IOPath.GetDirectoryName(pathFinder.GetConfigPath()) ?? string.Empty, FileName)) { }
 
@@ -58,6 +60,8 @@ internal sealed class EngineeringPlanStore : IEngineeringPlanStore
 			_saving = _saving.ContinueWith(_ => Write(snapshot), CancellationToken.None,
 				TaskContinuationOptions.None, TaskScheduler.Default);
 		}
+
+		Changed?.Invoke(this, EventArgs.Empty);
 	}
 
 	private EngineeringGoal[] Read()

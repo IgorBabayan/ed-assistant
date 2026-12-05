@@ -29,6 +29,8 @@ public sealed class SpeechService : ISpeechService, IDisposable
 	private CancellationTokenSource? _current;
 	private SpeechPriority _currentPriority;
 	private string? _currentText;
+	// The last announcement started, for the "repeat" hotkey
+	private string? _lastText;
 	private Task? _worker;
 
 	public SpeechService(IReadOnlyList<ITextToSpeechEngine> engines, ISettingsStorage storage, IPathFinder pathFinder)
@@ -94,6 +96,39 @@ public sealed class SpeechService : ISpeechService, IDisposable
 				return;
 
 			if (priority == SpeechPriority.High && _current is not null && _currentPriority < SpeechPriority.High)
+				_current.Cancel();
+
+			_worker ??= Task.Run(RunAsync);
+		}
+
+		_signal.Release();
+	}
+
+	/// <summary>The last announcement started; null before the first one.</summary>
+	public string? LastAnnouncement
+	{
+		get
+		{
+			lock (_lock)
+				return _lastText;
+		}
+	}
+
+	/// <summary>
+	/// Says the last announcement again (the "repeat" hotkey), ahead of anything queued; one
+	/// being said right now starts over. Nothing when there has been none or voice is off.
+	/// </summary>
+	public void RepeatLast()
+	{
+		if (Engines.Count == 0 || _lifetime.IsCancellationRequested || !Settings.Enabled)
+			return;
+
+		lock (_lock)
+		{
+			if (_lastText is not { } text || !_queue.Enqueue(text, SpeechPriority.High))
+				return;
+
+			if (_current is not null && _currentPriority < SpeechPriority.High)
 				_current.Cancel();
 
 			_worker ??= Task.Run(RunAsync);
@@ -222,6 +257,7 @@ public sealed class SpeechService : ISpeechService, IDisposable
 					_current = utterance;
 					_currentPriority = item.Priority;
 					_currentText = item.Text;
+					_lastText = item.Text;
 				}
 
 				try

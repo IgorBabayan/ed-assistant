@@ -105,6 +105,10 @@
 											<StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
 												<TextBlock Classes="ed-text s15 bold" Text="{Binding Module}" TextTrimming="CharacterEllipsis"/>
 												<TextBlock Classes="ed-text s13 muted" Text="{Binding Detail}" TextTrimming="CharacterEllipsis"/>
+												<TextBlock Classes="ed-text s12 engineering-engineers" Classes.ready="{Binding IsEngineerReady}"
+												           IsVisible="{Binding HasEngineers}"
+												           Text="{Binding Engineers}" ToolTip.Tip="{Binding Engineers}"
+												           TextTrimming="CharacterEllipsis"/>
 											</StackPanel>
 											<Button Grid.Column="1" Classes="engineering-icon"
 											        IsVisible="{Binding !IsExperimental}"

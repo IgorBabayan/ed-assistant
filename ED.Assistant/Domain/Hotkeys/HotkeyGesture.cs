@@ -7,7 +7,8 @@ public enum HotkeyAction
 {
 	ToggleOverlay,
 	ShowMainWindow,
-	StopSpeech
+	StopSpeech,
+	RepeatSpeech
 }
 
 [Flags]
@@ -28,7 +29,8 @@ public enum HotkeyModifiers
 /// </summary>
 public sealed record HotkeyGesture(HotkeyModifiers Modifiers, char Key, int FunctionKey)
 {
-	public static IReadOnlyList<HotkeyAction> Actions { get; } = [HotkeyAction.ToggleOverlay, HotkeyAction.ShowMainWindow, HotkeyAction.StopSpeech];
+	public static IReadOnlyList<HotkeyAction> Actions { get; } =
+		[HotkeyAction.ToggleOverlay, HotkeyAction.ShowMainWindow, HotkeyAction.StopSpeech, HotkeyAction.RepeatSpeech];
 
 	public bool IsFunctionKey => FunctionKey > 0;
 
@@ -37,6 +39,7 @@ public sealed record HotkeyGesture(HotkeyModifiers Modifiers, char Key, int Func
 		HotkeyAction.ToggleOverlay => "Show or hide the overlay",
 		HotkeyAction.ShowMainWindow => "Bring ED Assistant to the front",
 		HotkeyAction.StopSpeech => "Stop the voice",
+		HotkeyAction.RepeatSpeech => "Repeat the last announcement",
 		_ => action.ToString()
 	};
 
