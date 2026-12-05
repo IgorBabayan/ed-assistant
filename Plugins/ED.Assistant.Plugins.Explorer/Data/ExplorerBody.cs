@@ -35,4 +35,7 @@ public sealed class ExplorerBody
 
     /// <summary>Estimated value in credits.</summary>
     public long Value { get; set; }
+
+    /// <summary>Worth the host's "Valuable planet" announcement: see <see cref="Valuation.ValuablePlanet"/>.</summary>
+    public bool IsValuable { get; set; }
 }

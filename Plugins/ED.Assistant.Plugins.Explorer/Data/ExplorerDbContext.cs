@@ -26,6 +26,8 @@ public sealed class ExplorerDbContext(DbContextOptions<ExplorerDbContext> option
             b.Property(x => x.PlanetClass).IsRequired();
             b.HasIndex(x => new { x.SystemAddress, x.BodyId });
             b.HasIndex(x => new { x.IsActive, x.DateScanned });
+            // The "Valuable Planets" group, newest first, without scanning every unsold body
+            b.HasIndex(x => new { x.IsActive, x.IsValuable, x.DateScanned });
         });
 
         modelBuilder.Entity<ExplorerJournalCursor>(b =>

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using ED.Assistant.Plugins.Explorer.Data;
 using ED.Assistant.Plugins.Explorer.Journal;
+using ED.Assistant.Plugins.Explorer.Valuation;
 using Microsoft.EntityFrameworkCore;
 
 namespace ED.Assistant.Plugins.Explorer.Services;
@@ -77,6 +78,7 @@ public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
         {
             await using var db = _dbFactory.Create();
             await db.Database.MigrateAsync(cancellationToken);
+            await BackfillValuableAsync(db, cancellationToken);
             _ready.TrySetResult();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -375,6 +377,53 @@ public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
         };
 
         return (newRows.Count, updatedRows.Count, discoveries.Count);
+    }
+
+    // UPDATE in chunks: well under SQLite's limit on bound parameters
+    private const int BackfillChunk = 500;
+
+    /// <summary>
+    /// Once per database, before the page reads it: flags the bodies stored before
+    /// <see cref="ExplorerBody.IsValuable"/> existed (new scans are flagged as they are read).
+    /// Reads only the columns the rule needs; a failure is retried at the next start and never
+    /// blocks the page.
+    /// </summary>
+    internal static async Task<int> BackfillValuableAsync(ExplorerDbContext db, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (await db.Meta.AnyAsync(m => m.Key == ExplorerMeta.ValuableBackfilled, cancellationToken))
+                return 0;
+
+            var bodies = await db.Bodies.AsNoTracking()
+                .Where(x => !x.IsValuable)
+                .Select(x => new { x.Id, x.PlanetClass, x.IsTerraformable, x.MassEm, x.WasDiscovered, x.WasMapped })
+                .ToListAsync(cancellationToken);
+
+            var ids = bodies
+                .Where(x => ValuablePlanet.Is(x.PlanetClass, x.IsTerraformable, x.MassEm ?? 0,
+                    firstDiscoverer: !x.WasDiscovered, firstMapped: !x.WasMapped))
+                .Select(x => x.Id)
+                .ToArray();
+
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            foreach (var chunk in ids.Chunk(BackfillChunk))
+            {
+                await db.Bodies.Where(x => chunk.Contains(x.Id))
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.IsValuable, true), cancellationToken);
+            }
+
+            db.Meta.Add(new ExplorerMeta { Key = ExplorerMeta.ValuableBackfilled, Value = DateTime.UtcNow.ToString("O") });
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return ids.Length;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            db.ChangeTracker.Clear();
+            Trace.WriteLine($"Explorer valuable planets backfill failed: {ex}");
+            return 0;
+        }
     }
 
     /// <summary>

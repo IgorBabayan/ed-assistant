@@ -52,6 +52,9 @@ namespace ED.Assistant.Plugins.Explorer.Data.Migrations
                     b.Property<bool>("IsTerraformable")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("IsValuable")
+                        .HasColumnType("INTEGER");
+
                     b.Property<double?>("MassEm")
                         .HasColumnType("REAL");
 
@@ -78,6 +81,8 @@ namespace ED.Assistant.Plugins.Explorer.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("IsActive", "DateScanned");
+
+                    b.HasIndex("IsActive", "IsValuable", "DateScanned");
 
                     b.HasIndex("SystemAddress", "BodyId");
 
