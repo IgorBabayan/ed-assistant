@@ -5,6 +5,7 @@ using ED.Assistant.Application.Settings;
 using ED.Assistant.Application.State;
 using ED.Assistant.Application.Storage;
 using ED.Assistant.Domain.Config;
+using ED.Assistant.Domain.Events;
 
 namespace ED.Assistant.Tests.Journal;
 
