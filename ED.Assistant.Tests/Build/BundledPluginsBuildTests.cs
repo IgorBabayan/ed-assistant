@@ -88,6 +88,12 @@ public sealed class BundledPluginsBuildTests
                        > new Version(1, 0, 0), "1.0.0 shipped without the settings fixes: installs must see an update");
 
     [Fact]
+    public void NeuralTextToSpeech_ShipsTheSpokenTextRewrite_AsAnUpdate()
+        => Assert.True(ED.Assistant.Plugins.PluginVersions.Parse(Property("ED.Assistant.Plugins.NeuralTextToSpeech", "Version"))
+                       >= new Version(1, 2, 0),
+            "1.1.0 passed system names and numbers to the voice unchanged (only 'P' of 'ZF-P b19-2' was said): installs must see an update");
+
+    [Fact]
     public void BundleScript_SelectsPluginsByTheirProjectProperty()
     {
         var script = File.ReadAllText(Path.Combine(Root, "installer", "bundle-plugins.sh"));

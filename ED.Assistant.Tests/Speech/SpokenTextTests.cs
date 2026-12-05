@@ -88,6 +88,48 @@ public sealed class SpokenTextTests
         }
     }
 
+    // A word sherpa-onnx drops while loading must not count as known: it would be passed on and skipped
+    [Theory]
+    [InlineData("hello HH AH0 L OW1", "hello")]
+    [InlineData("  spaced\tS P", "spaced")]
+    [InlineData("hello || h ə l ˈoʊ", "hello")]
+    [InlineData("  Byeia||b aɪ", "Byeia")]
+    [InlineData("# comment line", "")]
+    [InlineData("#hash h", "")]
+    [InlineData("lonely", "")]
+    [InlineData("lonely   \r", "")]
+    [InlineData("lonely ||  ", "")]
+    [InlineData("new york || n uː j ɔː k", "")]
+    [InlineData("", "")]
+    public void LexiconLine_DefinesAWord_OnlyWhenSherpaLoadsIt(string line, string word)
+        => Assert.Equal(word, Lexicon.WordOf(line).ToString());
+
+    [Fact]
+    public void Lexicon_SkipsLinesTheModelIgnores_SoTheirWordsAreSpelled()
+    {
+        var dir = Directory.CreateTempSubdirectory("ed-lexicon-").FullName;
+        try
+        {
+            var path = Path.Combine(dir, "lexicon-us-en.txt");
+            File.WriteAllLines(path,
+            [
+                "# aod a o d", "aod", "new york || n uː j ɔː k", "system || s ˈɪ s t ə m",
+                "ay eɪ", "oh oʊ", "dee d iː", "new n uː"
+            ]);
+
+            var lexicon = Lexicon.Load([path]);
+
+            Assert.Equal(5, lexicon.Count);
+            Assert.False(lexicon.Contains("aod"));
+            Assert.False(lexicon.Contains("york"));
+            Assert.Equal("system ay oh dee", SpokenText.Normalize("system Aod", lexicon));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
     [Fact]
     public void EmptyLexicon_KnowsEveryWord()
     {
