@@ -114,4 +114,57 @@ public class JournalEventDispatcherTests
 
         Assert.Equal(1, count);
     }
+
+    [Fact]
+    public async Task DispatchAsync_SubscriptionsOfOneType_ShareOneRead_AndAnyHandlersSeeTheLineOnce()
+    {
+        var dispatcher = new JournalEventDispatcher();
+        var first = new List<ScanEvent>();
+        var second = new List<ScanEvent>();
+        var any = new List<IJournalEvent>();
+        dispatcher.OnAny(any.Add);
+        dispatcher.On<ScanEvent>(ScanEvent.EventName, first.Add);
+        dispatcher.On<ScanEvent>(ScanEvent.EventName, second.Add);
+
+        await dispatcher.DispatchAsync(TestLines.From(ScanLine));
+
+        // Read once: both handlers get the same object
+        Assert.Same(Assert.Single(first), Assert.Single(second));
+        Assert.Same(first[0], Assert.Single(any));
+    }
+
+    [Fact]
+    public async Task DispatchAsync_SubscriptionsOfDifferentTypes_EachGetTheirOwnRead()
+    {
+        var dispatcher = new JournalEventDispatcher();
+        ScanEvent? scan = null;
+        FSDJumpEvent? asJump = null;
+        var any = 0;
+        dispatcher.OnAny(_ => any++);
+        dispatcher.On<ScanEvent>(ScanEvent.EventName, e => scan = e);
+        dispatcher.On<FSDJumpEvent>(ScanEvent.EventName, e => asJump = e);
+        dispatcher.On<ScanEvent>(ScanEvent.EventName, e => Assert.Same(scan, e));
+
+        await dispatcher.DispatchAsync(TestLines.From(ScanLine));
+
+        Assert.NotNull(scan);
+        Assert.NotNull(asJump);
+        Assert.Equal(1, any);
+    }
+
+    [Fact]
+    public async Task DispatchAsync_AHandlerBrokenByTheLine_DoesntStopTheOthers()
+    {
+        var dispatcher = new JournalEventDispatcher();
+        var handled = 0;
+        var any = 0;
+        dispatcher.OnAny(_ => any++);
+        dispatcher.On<ScanEvent>(ScanEvent.EventName, _ => throw new System.Text.Json.JsonException("bad data"));
+        dispatcher.On<ScanEvent>(ScanEvent.EventName, _ => handled++);
+
+        await dispatcher.DispatchAsync(TestLines.From(ScanLine, "{not json", ScanLine));
+
+        Assert.Equal(2, handled);
+        Assert.Equal(2, any);
+    }
 }

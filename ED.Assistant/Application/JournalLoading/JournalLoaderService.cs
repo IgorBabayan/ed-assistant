@@ -37,9 +37,16 @@ internal sealed class JournalLoaderService : IJournalLoaderService, IDisposable
             await _watcher.StopAsync();
             try
             {
-                var state = await _logStorage.LoadLastLogsAsync(folder, settings.ReadLogsForDays, cancellationToken);
-                await _evaluatorSync.SyncAsync(state, cancellationToken);
-                _stateStore.Update(state);
+                // Off the UI thread: reading and applying days of journal lines used to run on it
+                // (every await came back to it), so the window froze while a long history loaded.
+                // The state store is updated from the watcher's thread too: its listeners marshal.
+                await Task.Run(async () =>
+                {
+                    var state = await _logStorage.LoadLastLogsAsync(folder, settings.ReadLogsForDays, cancellationToken)
+                        .ConfigureAwait(false);
+                    await _evaluatorSync.SyncAsync(state, cancellationToken).ConfigureAwait(false);
+                    _stateStore.Update(state);
+                }, cancellationToken);
             }
             finally
             {

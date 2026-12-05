@@ -1,5 +1,6 @@
 ﻿using System.IO;
 using System.Runtime.CompilerServices;
+using System.Text;
 using ED.Assistant.Domain.Carriers;
 using ED.Assistant.Domain.Combat;
 using ED.Assistant.Domain.Engineering;
@@ -343,7 +344,7 @@ internal class JournalStateApplier : IJournalStateApplier
 			"CarrierJump",
 			ApplyLocation);
 
-		await dispatcher.DispatchAsync(CaptureAsync(state.Log, lines, cancellationToken), cancellationToken);
+		await dispatcher.DispatchAsync(CaptureAsync(state.Log, lines, cancellationToken), cancellationToken).ConfigureAwait(false);
 		return;
 
 		// Session counters only exist after a login
@@ -707,7 +708,7 @@ internal class JournalStateApplier : IJournalStateApplier
 	private static async IAsyncEnumerable<string> CaptureAsync(JournalLog log, IAsyncEnumerable<string> lines,
 		[EnumeratorCancellation] CancellationToken cancellationToken = default)
 	{
-		await foreach (var line in lines.WithCancellation(cancellationToken))
+		await foreach (var line in lines.WithCancellation(cancellationToken).ConfigureAwait(false))
 		{
 			if (string.IsNullOrWhiteSpace(line))
 				continue;
@@ -764,22 +765,28 @@ internal class JournalStateApplier : IJournalStateApplier
 		scan.SystemAddress == e.SystemAddress &&
 		!scan.WasFootfalled;
 
+	/// <summary>Journal files read in large blocks: the reader buffers, the file stream doesn't buffer again.</summary>
+	internal const int ReadBufferSize = 64 * 1024;
+
 	private static async IAsyncEnumerable<string> ReadLinesFromFilesAsync(IEnumerable<string> filePaths,
 		[EnumeratorCancellation] CancellationToken cancellationToken = default)
 	{
 		foreach (var filePath in filePaths)
 		{
+			// Synchronous handle: the load runs on a pool thread, and one 64 KB read per block costs
+			// less than an overlapped read per 4 KB
 			await using var stream = new FileStream(filePath, new FileStreamOptions
 			{
 				Mode = FileMode.Open,
 				Access = FileAccess.Read,
 				Share = FileShare.ReadWrite,
-				Options = FileOptions.Asynchronous | FileOptions.SequentialScan
+				Options = FileOptions.SequentialScan,
+				BufferSize = 0
 			});
 
-			using var reader = new StreamReader(stream);
+			using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, ReadBufferSize);
 
-			while (await reader.ReadLineAsync(cancellationToken) is { } line)
+			while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
 				yield return line;
 		}
 	}

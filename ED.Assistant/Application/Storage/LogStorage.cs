@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 
 namespace ED.Assistant.Application.Storage;
@@ -52,16 +53,40 @@ internal class LogStorage : ILogStorage
 				  $"(+{files.Length - 1} earlier files)"
 		};
 
+		var timer = Stopwatch.StartNew();
 		await _journalStateApplier.ApplyFromFilesAsync(
 			state,
 			files,
-			cancellationToken);
+			cancellationToken).ConfigureAwait(false);
+		Trace.WriteLine(LoadReport(files.Length, TotalBytes(files), timer.Elapsed));
 
 		// Alerts are only announced for live lines (the watcher); old journals must not speak
 		state.PendingAlerts.Clear();
 		state.PendingAnnouncements.Clear();
 
 		return state;
+	}
+
+	/// <summary>"Journal: read 12 files (38.4 MB) in 1,240 ms": how long a load takes, for the log.</summary>
+	internal static string LoadReport(int files, long bytes, TimeSpan elapsed) =>
+		string.Create(CultureInfo.InvariantCulture,
+			$"Journal: read {files} file{(files == 1 ? "" : "s")} ({bytes / (1024.0 * 1024.0):0.0} MB) in {elapsed.TotalMilliseconds:#,0} ms");
+
+	private static long TotalBytes(string[] files)
+	{
+		long total = 0;
+		foreach (var file in files)
+		{
+			try
+			{
+				total += new FileInfo(file).Length;
+			}
+			catch (IOException)
+			{
+				// Rotated away meanwhile: not counted
+			}
+		}
+		return total;
 	}
 
 	private static DateTime? ParseTime(string value)
