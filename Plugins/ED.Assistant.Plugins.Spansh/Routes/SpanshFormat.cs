@@ -14,6 +14,8 @@ public static partial class SpanshFormat
     // Columns of Spansh's CSV exports; only "System Name" is required
     private static readonly string[] SystemColumns = ["System Name", "system"];
     private const string JumpsColumn = "Jumps";
+    // Fleet carrier exports count down the jumps still to go instead
+    private const string JumpsLeftColumn = "Jumps Left";
     private const string BodyColumn = "Body Name";
     private const string SubtypeColumn = "Body Subtype";
     private const string SpeciesColumn = "Landmark Subtype";
@@ -167,13 +169,20 @@ public static partial class SpanshFormat
         return stops;
     }
 
+    /// <summary>
+    /// Neutron routes give the jumps to each waypoint ("jumps"). Fleet carrier and exact routes have
+    /// no such field: every entry is one jump from the one before, the first is the start.
+    /// </summary>
     private static List<ExpeditionStop> ReadJumps(JsonElement jumps)
     {
         var stops = new List<ExpeditionStop>();
         foreach (var jump in jumps.EnumerateArray())
         {
-            if (jump.ValueKind == JsonValueKind.Object && (Text(jump, "system") ?? Text(jump, "name")) is { Length: > 0 } name)
-                stops.Add(new ExpeditionStop(name, (int)Number(jump, "jumps"), []));
+            if (jump.ValueKind != JsonValueKind.Object || (Text(jump, "system") ?? Text(jump, "name")) is not { Length: > 0 } name)
+                continue;
+
+            var count = jump.TryGetProperty("jumps", out _) ? (int)Number(jump, "jumps") : stops.Count == 0 ? 0 : 1;
+            stops.Add(new ExpeditionStop(name, count, []));
         }
         return stops;
     }
@@ -204,6 +213,8 @@ public static partial class SpanshFormat
         }
 
         var jumps = Column(header, JumpsColumn);
+        var jumpsLeft = jumps < 0 ? Column(header, JumpsLeftColumn) : -1;
+        long? previousLeft = null;
         var body = Column(header, BodyColumn);
         var subtype = Column(header, SubtypeColumn);
         var species = Column(header, SpeciesColumn);
@@ -226,7 +237,7 @@ public static partial class SpanshFormat
             {
                 Flush();
                 current = name;
-                currentJumps = (int)Parse(Cell(row, jumps));
+                currentJumps = jumpsLeft < 0 ? (int)Parse(Cell(row, jumps)) : JumpsFromLeft(Parse(Cell(row, jumpsLeft)));
                 bodies = [];
             }
 
@@ -268,6 +279,14 @@ public static partial class SpanshFormat
         {
             if (current is not null)
                 list.Add(new ExpeditionStop(current, currentJumps, bodies));
+        }
+
+        // "Jumps Left" 94, 93, … → 0 at the start, then the drop since the previous stop
+        int JumpsFromLeft(long left)
+        {
+            var count = previousLeft is { } before ? (int)Math.Max(0, before - left) : 0;
+            previousLeft = left;
+            return count;
         }
     }
 

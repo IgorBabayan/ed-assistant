@@ -166,6 +166,35 @@ public sealed class SpanshFormatTests
         Assert.Equal(new[] { ("Sol", 0), ("Jackson's Lighthouse", 3) }, stops.Select(s => (s.System, s.Jumps)));
     }
 
+    [Fact]
+    public void Results_FleetCarrierRoute_EachEntryIsOneJump()
+    {
+        // Carrier entries carry no "jumps": every one is a single carrier jump, the first the start
+        const string json = """{"result":{"jumps":[{"name":"Byooe Aoscs MX-B d13-62","distance":0,"fuel_used":0},{"name":"Byooe Aoscs OH-M d7-71","distance":481.66,"fuel_used":128},{"name":"Byooe Aoscs SE-I b10-4","distance":498.41,"fuel_used":132}]}}""";
+
+        Assert.True(SpanshFormat.TryParseResults(json, ExpeditionKind.Route, out var kind, out var stops, out _));
+
+        Assert.Equal(ExpeditionKind.Route, kind);
+        Assert.Equal(new[] { ("Byooe Aoscs MX-B d13-62", 0), ("Byooe Aoscs OH-M d7-71", 1), ("Byooe Aoscs SE-I b10-4", 1) },
+            stops.Select(s => (s.System, s.Jumps)));
+    }
+
+    [Fact]
+    public void FleetCarrierCsv_JumpsFromJumpsLeft()
+    {
+        const string csv = """
+            System Name,Distance,Distance Remaining,Jumps Left,Fuel Left,Tritium in market,Fuel Used,Icy Ring,Pristine,Restock Tritium
+            Byooe Aoscs MX-B d13-62,0,46737.45,94,1000,0,0,No,No,No
+            Byooe Aoscs OH-M d7-71,481.66,46257.09,93,872,0,128,No,No,No
+            Byooe Aoscs SE-I b10-4,498.41,45762.61,92,740,0,132,No,No,No
+            """;
+
+        Assert.True(SpanshFormat.TryParseCsv(csv, out var kind, out var stops, out _));
+
+        Assert.Equal(ExpeditionKind.Route, kind);
+        Assert.Equal(new[] { 0, 1, 1 }, stops.Select(s => s.Jumps));
+    }
+
     [Theory]
     [InlineData("{ broken", "Spansh's reply isn't a route.")]
     [InlineData("""{"status":"queued"}""", "Spansh's reply has no route in it.")]
