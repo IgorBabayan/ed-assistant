@@ -63,7 +63,8 @@ public sealed class SettingsBackupTests : IDisposable
         zip.Position = 0;
         using var archive = new ZipArchive(zip, ZipArchiveMode.Read);
         Assert.Equal(
-            new[] { SettingsBackup.ManifestName, "app/config.json", "app/sidebar.json", "plugins/market-connector/settings.EddnSettings.json" },
+            new[] { SettingsBackup.ManifestName, "app/config.json", "app/sidebar.json", "plugins/market-connector/settings.EddnSettings.json" }
+                .Order(StringComparer.Ordinal).ToArray(),
             archive.Entries.Select(e => e.FullName).Order(StringComparer.Ordinal).ToArray());
     }
 

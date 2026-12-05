@@ -79,7 +79,7 @@ public class JournalEventDispatcherTests
     }
 
     [Fact]
-    public async Task DispatchAsync_InvokesOnAnyOncePerHandledSubscription()
+    public async Task DispatchAsync_InvokesOnAnyOncePerLine_WhateverTheSubscriptions()
     {
         var dispatcher = new JournalEventDispatcher();
         var first = 0;
@@ -93,8 +93,8 @@ public class JournalEventDispatcherTests
 
         Assert.Equal(1, first);
         Assert.Equal(1, second);
-        Assert.Equal(2, any.Count);
-        Assert.All(any, e => Assert.IsType<ScanEvent>(e));
+        // One line is one event: two handlers must not add it twice to the recent events
+        Assert.IsType<ScanEvent>(Assert.Single(any));
     }
 
     [Fact]

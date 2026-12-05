@@ -183,7 +183,8 @@ public sealed class OdysseyGearTests
         Assert.Equal("Class 4: ready", rifle.NextUpgrade);
         Assert.True(rifle.IsNextReady);
         var suit = display.Rows.Single(r => r.Id == Maverick);
-        Assert.Equal("Class 3: 6 of 6 materials short", suit.NextUpgrade);
+        // Class 3 needs 6 materials; the locker's 10 Manufacturing Instructions cover the 5 needed
+        Assert.Equal("Class 3: 5 of 6 materials short", suit.NextUpgrade);
         Assert.Equal("Suit", display.Rows[0].Kind); // suits first
         Assert.Equal("1 of 3", display.ReadyUpgrades);
     }
