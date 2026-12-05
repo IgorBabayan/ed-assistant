@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using ED.Assistant.Application.Speech;
 using ED.Assistant.Domain.Config;
@@ -250,7 +251,7 @@ public sealed partial class VoiceSettingsViewModel : ObservableObject, IDisposab
 			newValue.IsSelected = true;
 	}
 
-	private void OnTemplateChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+	private void OnTemplateChanged(object? sender, PropertyChangedEventArgs e)
 	{
 		if (_loadingTemplates || e.PropertyName != nameof(VoiceTemplateViewModel.IsEnabled))
 			return;
