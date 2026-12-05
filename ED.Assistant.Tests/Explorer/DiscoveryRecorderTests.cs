@@ -153,7 +153,7 @@ public sealed class DiscoveryRecorderTests
     [Fact]
     public void SameDiscoveryTwice_OrAlreadyStored_IsRecordedOnce()
     {
-        Assert.Single(Record(Scan(3, "Sol 3"), Scan(3, "Sol 3"), Codex(1), Codex(1)).Where(d => d.Kind == DiscoveryKind.FirstDiscovery));
+        Assert.Single(Record(Scan(3, "Sol 3"), Scan(3, "Sol 3"), Codex(1), Codex(1)), d => d.Kind == DiscoveryKind.FirstDiscovery);
         Assert.Empty(Record([DiscoveryRecorder.KeyOf(DiscoveryKind.FirstDiscovery, Sol, 3)], Scan(3, "Sol 3")));
     }
 
