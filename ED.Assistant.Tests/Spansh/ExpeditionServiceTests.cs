@@ -207,6 +207,23 @@ public sealed class ExpeditionServiceTests : IDisposable
     }
 
     [Fact]
+    public void Store_CarrierRouteSavedWithoutJumps_IsRepairedOnLoad()
+    {
+        // Saved by v1.0.0, which read every carrier jump as 0
+        var path = Path.Combine(_folder.FullName, ExpeditionStore.FileName);
+        File.WriteAllText(path, """
+            {"Name":"Carrier","Kind":0,"Source":"link","Imported":"2026-12-05T21:00:00Z",
+             "Stops":[{"System":"A","Jumps":0,"Bodies":[]},{"System":"B","Jumps":0,"Bodies":[]},{"System":"C","Jumps":0,"Bodies":[]}],
+             "Visited":["A"]}
+            """);
+
+        var read = new ExpeditionStore(path).Load()!;
+
+        Assert.Equal(new[] { 0, 1, 1 }, read.Stops.Select(s => s.Jumps));
+        Assert.Equal(new[] { "A" }, read.Visited);
+    }
+
+    [Fact]
     public async Task Client_WaitsWhileSpanshPlots_ThenReturnsTheResult()
     {
         var handler = new Handler(

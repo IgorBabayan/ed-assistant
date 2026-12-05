@@ -1,5 +1,6 @@
 using System.Globalization;
 using ED.Assistant.Domain.DTO;
+using ED.Assistant.Domain.Ships;
 using ED.Assistant.Presentation.ViewModels.Dashboard;
 
 namespace ED.Assistant.Presentation.Helpers.Dashboard;
@@ -27,8 +28,8 @@ internal static class DashboardSummaryBuilder
 		return new DashboardSummary
 		{
 			CommanderName = Text(state.Commander?.Name, DashboardSummary.DefaultCommander),
-			Ship = Text(loadGame?.Ship),
-			ShipName = Text(loadGame?.ShipName, Text(loadGame?.ShipIdent)),
+			Ship = ShipType(state.Ship, loadGame),
+			ShipName = ShipTitle(state.Ship, loadGame),
 			Credits = loadGame is null
 				? DashboardSummary.Missing
 				: string.Create(CultureInfo.InvariantCulture, $"{loadGame.Credits:N0} Cr"),
@@ -50,6 +51,34 @@ internal static class DashboardSummaryBuilder
 			FuelLevel = fuelText,
 			FuelSegments = fuelSegments
 		};
+	}
+
+	/// <summary>
+	/// The last Loadout unless a newer LoadGame replaced it (a reload, or one on foot): a ship swap
+	/// writes a Loadout but no LoadGame.
+	/// </summary>
+	private static bool LoadoutIsCurrent(ShipLoadout? ship, LoadGameEvent? loadGame) =>
+		ship is not null && (loadGame is null || ship.Source.Timestamp >= loadGame.Timestamp);
+
+	/// <summary>"Caspian Explorer", as the game names it, not its journal symbol "Explorer_NX".</summary>
+	private static string ShipType(ShipLoadout? ship, LoadGameEvent? loadGame)
+	{
+		if (LoadoutIsCurrent(ship, loadGame))
+			return ship!.TypeName;
+		return string.IsNullOrWhiteSpace(loadGame?.Ship) && string.IsNullOrWhiteSpace(loadGame?.ShipLocalised)
+			? DashboardSummary.Missing
+			: ShipNames.Display(loadGame!.Ship, loadGame.ShipLocalised);
+	}
+
+	/// <summary>"Enterprise - SR-2": name and ID plate, like the game shows them; either alone when the other is blank.</summary>
+	private static string ShipTitle(ShipLoadout? ship, LoadGameEvent? loadGame)
+	{
+		var current = LoadoutIsCurrent(ship, loadGame);
+		var name = current ? ship!.Name : loadGame?.ShipName?.Trim();
+		var ident = current ? ship!.Ident : loadGame?.ShipIdent?.Trim();
+		return string.IsNullOrEmpty(name) ? Text(ident)
+			: string.IsNullOrEmpty(ident) ? name
+			: $"{name} - {ident}";
 	}
 
 	/// <summary>The rank closest to its maximum ("Elite" beats "Expert"); the earlier one wins a tie.</summary>

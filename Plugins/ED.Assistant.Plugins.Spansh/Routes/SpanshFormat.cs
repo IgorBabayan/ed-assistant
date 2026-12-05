@@ -188,6 +188,26 @@ public static partial class SpanshFormat
     }
 
     /// <summary>
+    /// A plain route saved before carrier routes counted their jumps: every stop after the start at
+    /// 0 jumps, which no plotted route has. Each stop is one jump then (a fleet carrier route);
+    /// any other route comes back as it is, without a copy.
+    /// </summary>
+    public static IReadOnlyList<ExpeditionStop> RepairCarrierJumps(ExpeditionKind kind, IReadOnlyList<ExpeditionStop> stops)
+    {
+        if (kind != ExpeditionKind.Route || stops.Count < 2)
+            return stops;
+        for (var i = 1; i < stops.Count; i++)
+            if (stops[i].Jumps != 0)
+                return stops;
+
+        var repaired = new ExpeditionStop[stops.Count];
+        repaired[0] = stops[0];
+        for (var i = 1; i < stops.Count; i++)
+            repaired[i] = stops[i] with { Jumps = 1 };
+        return repaired;
+    }
+
+    /// <summary>
     /// A CSV export. Only the "System Name" column is required: Road to Riches, Exomastery,
     /// neutron and other exports differ in the rest. Rows of the same system in a row are one stop
     /// (Road to Riches writes a row per body); the same body twice is one body (a row per species).

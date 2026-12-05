@@ -1,5 +1,6 @@
 using ED.Assistant.Domain.DTO;
 using ED.Assistant.Domain.Events;
+using ED.Assistant.Domain.Ships;
 using ED.Assistant.Presentation.Helpers.Dashboard;
 using ED.Assistant.Presentation.ViewModels.Dashboard;
 
@@ -32,7 +33,7 @@ public class DashboardSummaryBuilderTests
 
         Assert.Equal("Omega", summary.CommanderName);
         Assert.Equal("Anaconda", summary.Ship);
-        Assert.Equal("Explorer", summary.ShipName);
+        Assert.Equal("Explorer - ED-01", summary.ShipName);
         Assert.Equal("1,284,357,890 Cr", summary.Credits);
         Assert.Equal("Sol", summary.SystemName);
         Assert.Equal("High Security  ·  Democracy", summary.SystemDetails);
@@ -73,6 +74,62 @@ public class DashboardSummaryBuilderTests
         state.LoadGame!.ShipName = " ";
 
         Assert.Equal("ED-01", DashboardSummaryBuilder.Build(state).ShipName);
+    }
+
+    [Fact]
+    public void Build_ShipWithoutIdent_ShowsItsName()
+    {
+        var state = Sol();
+        state.LoadGame!.ShipIdent = "";
+
+        Assert.Equal("Explorer", DashboardSummaryBuilder.Build(state).ShipName);
+    }
+
+    [Fact]
+    public void Build_ShipType_IsTheGamesName_NotTheJournalSymbol()
+    {
+        var state = Sol();
+        state.LoadGame!.Ship = "Explorer_NX";
+        state.LoadGame.ShipName = "Enterprise";
+        state.LoadGame.ShipIdent = "SR-2";
+
+        var summary = DashboardSummaryBuilder.Build(state);
+
+        Assert.Equal(("Caspian Explorer", "Enterprise - SR-2"), (summary.Ship, summary.ShipName));
+    }
+
+    [Fact]
+    public void Build_LocalisedShipName_Wins()
+    {
+        var state = Sol();
+        state.LoadGame!.Ship = "ExplorationSuit_Class5";
+        state.LoadGame.ShipLocalised = "Artemis Suit";
+
+        Assert.Equal("Artemis Suit", DashboardSummaryBuilder.Build(state).Ship);
+    }
+
+    [Fact]
+    public void Build_NewerLoadout_IsTheShipFlown()
+    {
+        // A ship swap after login writes a Loadout, not a LoadGame
+        var state = Sol();
+        state.Ship = ShipLoadout.From(new LoadoutEvent
+        {
+            Timestamp = Utc, Ship = "explorer_nx", ShipName = " Enterprise ", ShipIdent = "SR-2"
+        });
+
+        var summary = DashboardSummaryBuilder.Build(state);
+
+        Assert.Equal(("Caspian Explorer", "Enterprise - SR-2"), (summary.Ship, summary.ShipName));
+    }
+
+    [Fact]
+    public void Build_OlderLoadout_GivesWayToANewerLoadGame()
+    {
+        var state = Sol();
+        state.Ship = ShipLoadout.From(new LoadoutEvent { Timestamp = Utc.AddHours(-1), Ship = "sidewinder", ShipName = "Old" });
+
+        Assert.Equal(("Anaconda", "Explorer - ED-01"), (DashboardSummaryBuilder.Build(state).Ship, DashboardSummaryBuilder.Build(state).ShipName));
     }
 
     [Theory]

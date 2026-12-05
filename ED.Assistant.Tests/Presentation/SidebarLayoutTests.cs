@@ -95,7 +95,7 @@ public sealed class SidebarLayoutTests
             var scroll = Assert.Single(pane.Elements(Avalonia + "ScrollViewer"));
             Assert.Equal("1", (string?)scroll.Attribute("Grid.Row"));
 
-            var settings = Assert.Single(pane.Elements().Where(e => (string?)e.Attribute("Grid.Row") == "2"));
+            var settings = Assert.Single(pane.Elements(), e => (string?)e.Attribute("Grid.Row") == "2");
             Assert.Contains(settings.Descendants(Avalonia + "Button"), b => (string?)b.Attribute("Command") == "{Binding SettingsItem.Command}");
             Assert.DoesNotContain(scroll.Descendants(Avalonia + "Button"), b => (string?)b.Attribute("Command") == "{Binding SettingsItem.Command}");
         }
