@@ -4,6 +4,7 @@
 		xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 		xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Shell"
+		xmlns:shell="using:ED.Assistant.Presentation.Views.Shell"
 		xmlns:controls="using:ED.Assistant.Presentation.Controls"
 		xmlns:notifVm="clr-namespace:ED.Assistant.Presentation.ViewModels.Notifications"
 		mc:Ignorable="d" d:DesignWidth="1648" d:DesignHeight="928"
@@ -39,7 +40,7 @@
 		</ControlTheme>
 	</Window.Resources>
 
-	<!-- Layout and sizes of the ED Assistant design (1648 x 928): header 73, sidebar 207, status bar 52 -->
+	<!-- Layout and sizes of the ED Assistant design (1648 x 928): header 73, sidebar 232 / 64 collapsed, status bar 52 -->
 	<Grid RowDefinitions="73,1,*,52">
 
 		<!-- Header: the whole bar is a native drag / double-click / snap region, minimize / maximize /
@@ -200,66 +201,10 @@
 
 		<Border Grid.Row="1" Background="{StaticResource DividerBrush}"/>
 
-		<Grid Grid.Row="2" ColumnDefinitions="207,1,*">
+		<Grid Grid.Row="2" ColumnDefinitions="Auto,1,*">
 
-			<!-- Navigation sidebar -->
-			<Panel Grid.Column="0" Background="{StaticResource SidebarBackgroundBrush}">
-				<Image Classes="ed-art"
-				       Source="/Assets/UI/Art/sidebar-planet.png"
-				       Width="207" Height="296"
-				       HorizontalAlignment="Left"
-				       VerticalAlignment="Bottom"/>
-
-				<ScrollViewer VerticalScrollBarVisibility="Auto"
-				              HorizontalScrollBarVisibility="Disabled">
-					<StackPanel Margin="10,25,9,16">
-						<ItemsControl ItemsSource="{Binding NavigationItems}">
-							<ItemsControl.ItemsPanel>
-								<ItemsPanelTemplate>
-									<StackPanel Spacing="8"/>
-								</ItemsPanelTemplate>
-							</ItemsControl.ItemsPanel>
-
-							<ItemsControl.ItemTemplate>
-								<DataTemplate x:DataType="vm:NavigationItemViewModel">
-									<Button Classes="ed-nav"
-									        Classes.active="{Binding IsActive}"
-									        Command="{Binding Command}">
-										<Grid ColumnDefinitions="30,*" ColumnSpacing="20">
-											<Image Grid.Column="0"
-											       Width="30" Height="32"
-											       Source="{Binding IconPath, Converter={StaticResource AssetImageConverter}}"
-											       IsVisible="{Binding HasIconPath}"/>
-											<materialIcons:MaterialIcon Grid.Column="0"
-											                            Kind="{Binding MaterialIcon}"
-											                            Width="26" Height="26"
-											                            Foreground="{StaticResource PrimaryTextBrush}"
-											                            IsVisible="{Binding !HasIconPath}"/>
-											<TextBlock Grid.Column="1"
-											           Classes="ed-nav-title"
-											           Text="{Binding Title}"/>
-										</Grid>
-									</Button>
-								</DataTemplate>
-							</ItemsControl.ItemTemplate>
-						</ItemsControl>
-
-						<Border Classes="ed-divider" Margin="7,13,7,13"/>
-
-						<Button Classes="ed-nav"
-						        Command="{Binding SettingsCommand}">
-							<Grid ColumnDefinitions="30,*" ColumnSpacing="20">
-								<Image Grid.Column="0"
-								       Width="30" Height="32"
-								       Source="/Assets/UI/Icons/nav-settings.png"/>
-								<TextBlock Grid.Column="1"
-								           Classes="ed-nav-title"
-								           Text="Settings"/>
-							</Grid>
-						</Button>
-					</StackPanel>
-				</ScrollViewer>
-			</Panel>
+			<!-- Navigation sidebar: 232 px, or a 64 px icon rail when collapsed -->
+			<shell:SidebarView Grid.Column="0" DataContext="{Binding Sidebar}"/>
 
 			<Border Grid.Column="1" Background="{StaticResource DividerBrush}"/>
 
@@ -414,5 +359,8 @@
 				           Text="{Binding VersionText}"/>
 			</Grid>
 		</Border>
+
+		<!-- Quick search (Ctrl+K): over the page and the status bar, below the title bar -->
+		<shell:QuickSearchView Grid.Row="2" Grid.RowSpan="2" DataContext="{Binding Sidebar.QuickSearch}"/>
 	</Grid>
 </Window>

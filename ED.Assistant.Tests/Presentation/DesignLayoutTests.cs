@@ -14,6 +14,7 @@ public sealed partial class DesignLayoutTests
 {
     private static readonly XNamespace Avalonia = "https://github.com/avaloniaui";
     private static readonly XNamespace Xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+    private static readonly XNamespace Shell = "using:ED.Assistant.Presentation.Views.Shell";
 
     private static readonly string ProjectFolder = FindProjectFolder();
 
@@ -138,21 +139,34 @@ public sealed partial class DesignLayoutTests
         var root = Assert.Single(window.Elements(Avalonia + "Grid"));
         Assert.Equal("73,1,*,52", (string?)root.Attribute("RowDefinitions"));
 
+        // The sidebar sizes itself: 232 px, or 64 px collapsed
         var body = root.Elements(Avalonia + "Grid").Single(e => (string?)e.Attribute("Grid.Row") == "2");
-        Assert.Equal("207,1,*", (string?)body.Attribute("ColumnDefinitions"));
+        Assert.Equal("Auto,1,*", (string?)body.Attribute("ColumnDefinitions"));
+
+        var sidebar = Assert.Single(body.Elements(Shell + "SidebarView"));
+        Assert.Equal("0", (string?)sidebar.Attribute("Grid.Column"));
+        Assert.Equal("{Binding Sidebar}", (string?)sidebar.Attribute("DataContext"));
     }
 
     [Fact]
     public void MainWindow_SidebarReplacesTheDock()
     {
         var window = Load("Presentation/Views/Shell/MainWindow.axaml");
+        var sidebar = Load("Presentation/Views/Shell/SidebarView.axaml");
 
         Assert.DoesNotContain(window.Descendants(), e => ((string?)e.Attribute("Classes"))?.Contains("dock") == true);
-        Assert.Contains(window.Descendants(Avalonia + "ItemsControl"), e => (string?)e.Attribute("ItemsSource") == "{Binding NavigationItems}");
+        Assert.DoesNotContain(sidebar.Descendants(), e => ((string?)e.Attribute("Classes"))?.Contains("dock") == true);
 
-        var navButtons = window.Descendants(Avalonia + "Button").Where(e => (string?)e.Attribute("Classes") == "ed-nav").ToArray();
-        Assert.Equal(2, navButtons.Length); // the page template and Settings
-        Assert.Contains(navButtons, button => (string?)button.Attribute("Command") == "{Binding SettingsCommand}");
+        var sources = sidebar.Descendants(Avalonia + "ItemsControl").Select(e => (string?)e.Attribute("ItemsSource")).ToArray();
+        Assert.Contains("{Binding Favorites}", sources);
+        Assert.Contains("{Binding TopItems}", sources);
+        Assert.Contains("{Binding Groups}", sources);
+        Assert.Contains("{Binding Items}", sources);
+
+        // The page template, the flyout page template and Settings
+        var navButtons = sidebar.Descendants(Avalonia + "Button").Where(e => (string?)e.Attribute("Classes") == "ed-nav").ToArray();
+        Assert.Equal(3, navButtons.Length);
+        Assert.Contains(navButtons, button => (string?)button.Attribute("Command") == "{Binding SettingsItem.Command}");
     }
 
     [Fact]
@@ -374,9 +388,10 @@ public sealed partial class DesignLayoutTests
         var style = Assert.Single(pages.Elements(Avalonia + "Style"), e => (string?)e.Attribute("Selector") == "ScrollViewer.ed-scroll");
         Assert.Contains(style.Elements(Avalonia + "Setter"), e => (string?)e.Attribute("Property") == "Padding");
 
-        // Every scrolling page list, except the sidebar of the main window, uses it
+        // Every scrolling page list, except the navigation sidebar (no room for the gap there), uses it
         var views = Directory.EnumerateFiles(Path.Combine(ProjectFolder, "Presentation", "Views"), "*.axaml", SearchOption.AllDirectories)
-            .Where(file => !file.EndsWith("MainWindow.axaml", StringComparison.Ordinal));
+            .Where(file => !file.EndsWith("MainWindow.axaml", StringComparison.Ordinal)
+                           && !file.EndsWith("SidebarView.axaml", StringComparison.Ordinal));
 
         foreach (var file in views)
         {

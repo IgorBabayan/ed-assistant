@@ -46,6 +46,50 @@ public sealed class ShellViewModelsTests
     }
 
     [Fact]
+    public void NavigationItem_Key_IsTheTitle_UnlessGiven()
+    {
+        using var page = new NavigationItemViewModel("Ship Locker", NavigationIcons.ShipLocker, new RelayCommand(() => { }),
+            typeof(DashboardViewModel), groupKey: NavigationGroups.ShipAndEquipment);
+        using var plugin = new NavigationItemViewModel("Explorer", MaterialIconKind.Telescope, new RelayCommand(() => { }),
+            typeof(object), new object(), key: "plugin:Explorer", groupKey: NavigationGroups.Exploration);
+
+        Assert.Equal("Ship Locker", page.Key);
+        Assert.Equal(NavigationGroups.ShipAndEquipment, page.GroupKey);
+        Assert.Equal("plugin:Explorer", plugin.Key);
+        Assert.Equal(NavigationGroups.Exploration, plugin.GroupKey);
+    }
+
+    [Theory]
+    [InlineData(0, false, "0")]
+    [InlineData(7, true, "7")]
+    [InlineData(99, true, "99")]
+    [InlineData(150, true, "99+")]
+    public void NavigationItem_Badge_IsCappedAt99(int count, bool shown, string text)
+    {
+        using var item = new NavigationItemViewModel("Missions", MaterialIconKind.ClipboardListOutline, new RelayCommand(() => { }),
+            typeof(object)) { Badge = count };
+
+        Assert.Equal(shown, item.HasBadge);
+        Assert.Equal(text, item.BadgeText);
+    }
+
+    [Fact]
+    public void NavigationItem_MatchesItsPage()
+    {
+        var host = new object();
+        using var page = new NavigationItemViewModel("Dashboard", NavigationIcons.Dashboard, new RelayCommand(() => { }),
+            typeof(string));
+        using var plugin = new NavigationItemViewModel("Explorer", MaterialIconKind.Telescope, new RelayCommand(() => { }),
+            typeof(object), host);
+
+        Assert.True(page.Matches("a page"));
+        Assert.False(page.Matches(42));
+        Assert.False(page.Matches(null));
+        Assert.True(plugin.Matches(host));
+        Assert.False(plugin.Matches(new object()));
+    }
+
+    [Fact]
     public void AutoWatchColour_FollowsTheDesign()
     {
         var converter = new AutoWatchForegroundConverter();

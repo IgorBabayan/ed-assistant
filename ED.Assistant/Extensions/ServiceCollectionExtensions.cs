@@ -102,6 +102,7 @@ internal static class ServiceCollectionExtensions
 				.AddSingleton<IFavoritesStore, FavoritesStore>()
 				.AddSingleton<IEngineeringPlanStore, EngineeringPlanStore>()
 				.AddSingleton<IOverlayStateStore, OverlayStateStore>()
+				.AddSingleton<ISidebarStateStore, SidebarStateStore>()
 				// The app's own overlay blocks, before the plugins' (they're registered later)
 				.AddSingleton<IPluginOverlaySection, MissionsOverlaySection>()
 				.AddSingleton<IPluginOverlaySection, MiningOverlaySection>()

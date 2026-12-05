@@ -25,7 +25,25 @@ public sealed record PluginPage(
     string Title,
     MaterialIconKind Icon,
     Type ViewModelType,          // must implement IPluginPageViewModel, registered in ConfigureServices
-    Func<Control> CreateView);
+    Func<Control> CreateView)
+{
+    /// <summary>
+    /// The sidebar group the page is listed in: one of <see cref="PluginPageGroups"/>. Null or unknown: the
+    /// host picks one (known pages) or lists it under "Plugins". An init-only property rather than a constructor
+    /// parameter, so plugins built against an older Abstractions still load.
+    /// </summary>
+    public string? Group { get; init; }
+}
+
+/// <summary>Sidebar groups a <see cref="PluginPage"/> can ask for with <see cref="PluginPage.Group"/>.</summary>
+public static class PluginPageGroups
+{
+    public const string Exploration = "exploration";
+    public const string ShipAndEquipment = "ship";
+    public const string Activities = "activities";
+    public const string Utilities = "utilities";
+    public const string Plugins = "plugins";
+}
 
 public interface IPluginPageViewModel
 {

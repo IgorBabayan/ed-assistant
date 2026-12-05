@@ -273,6 +273,20 @@ public sealed class NeuralTextToSpeechEngineTests : IDisposable
     }
 
     [Fact]
+    public async Task Speak_SystemCodeAndNumbers_NeverReachTheModelAsDigitsOrUnknownWords()
+    {
+        // Kokoro logged "OOV word skipped" for '0', '300', 'Fungoida'... and said only "P" of "ZF-P b19-2"
+        AddVoice("kokoro", lexicon: ["system", "ay", "oh", "dee", "zee", "ef", "pee", "bee", "why", "e", "eye", "fun", "go", "ida"]);
+        using var engine = CreateEngine();
+
+        await engine.SpeakAsync("System Byeia Aod ZF-P b19-2. Fungoida 300, 0", SpeechOptions.Default).WaitAsync(Timeout);
+
+        var spoken = Assert.Single(_synthesizer.Requests).Text;
+        Assert.Equal("System bee why e eye ay ay oh dee zee ef pee bee nineteen two. Fun go ida three hundred, zero", spoken);
+        Assert.DoesNotContain(spoken, char.IsAsciiDigit);
+    }
+
+    [Fact]
     public async Task Speak_LexiconIsReadOncePerVoice()
     {
         AddVoice("kokoro", lexicon: ["body"]);

@@ -13,7 +13,7 @@
         <Description>Speaks ED Assistant announcements with natural-sounding offline voices (Piper, Kokoro) through sherpa-onnx. Voice models are added in its Settings tab.</Description>
         <!-- Operating systems the plugin runs on (plugin-catalog.json): windows, linux, osx -->
         <EdPluginPlatforms>windows;linux;osx</EdPluginPlatforms>
-        <Version>1.1.0</Version>
+        <Version>1.2.0</Version>
     </PropertyGroup>
 
     <ItemGroup>

@@ -1,0 +1,101 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Shell"
+             mc:Ignorable="d" d:DesignWidth="1648" d:DesignHeight="928"
+             x:Class="ED.Assistant.Presentation.Views.Shell.QuickSearchView"
+             x:DataType="vm:QuickSearchViewModel">
+	<!--
+		Quick search (Ctrl+K / ⌘K): a command palette over the whole window. Type part of a page name,
+		Up / Down to choose, Enter to open, Esc or a click outside to close. Hidden (not laid out or
+		rendered) while closed.
+	-->
+	<Panel x:Name="Overlay"
+	       Classes="ed-palette-overlay"
+	       KeyboardNavigation.TabNavigation="Cycle"
+	       IsVisible="{Binding IsOpen}"
+	       Background="#99030A10">
+		<Border Classes="ed-palette"
+		        Width="560"
+		        HorizontalAlignment="Center"
+		        VerticalAlignment="Top"
+		        Margin="0,64,0,0">
+			<StackPanel>
+				<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="16,0">
+					<materialIcons:MaterialIcon Kind="Magnify"
+					                            Width="20" Height="20"
+					                            Foreground="{StaticResource SecondaryTextBrush}"/>
+					<TextBox x:Name="SearchBox"
+					         Grid.Column="1"
+					         Classes="ed-palette-input"
+					         PlaceholderText="Go to page…"
+					         Text="{Binding Query, Mode=TwoWay}"/>
+					<Border Grid.Column="2" Classes="ed-kbd">
+						<TextBlock Text="Esc"/>
+					</Border>
+				</Grid>
+
+				<Border Classes="ed-divider"/>
+
+				<TextBlock Classes="ed-nav-category-title" Text="GO TO PAGE" Margin="18,12,18,6"/>
+
+				<ScrollViewer x:Name="ResultsScroll"
+				              Classes="ed-scroll"
+				              MaxHeight="380"
+				              HorizontalScrollBarVisibility="Disabled"
+				              VerticalScrollBarVisibility="Auto">
+					<ItemsControl x:Name="ResultsList" ItemsSource="{Binding Results}" Margin="8,0,0,8">
+						<ItemsControl.ItemsPanel>
+							<ItemsPanelTemplate>
+								<StackPanel Spacing="2"/>
+							</ItemsPanelTemplate>
+						</ItemsControl.ItemsPanel>
+						<ItemsControl.ItemTemplate>
+							<DataTemplate x:DataType="vm:QuickSearchEntry">
+								<Button Classes="ed-nav ed-palette-item"
+								        Classes.selected="{Binding IsSelected}"
+								        Command="{Binding ActivateCommand}">
+									<Grid ColumnDefinitions="20,*,Auto,Auto" ColumnSpacing="12">
+										<Panel Width="20" Height="20">
+											<Image Width="20" Height="20"
+											       Source="{Binding Item.IconPath, Converter={StaticResource AssetImageConverter}}"
+											       IsVisible="{Binding Item.HasIconPath}"/>
+											<materialIcons:MaterialIcon Kind="{Binding Item.MaterialIcon}"
+											                            Width="20" Height="20"
+											                            Foreground="{StaticResource PrimaryTextBrush}"
+											                            IsVisible="{Binding !Item.HasIconPath}"/>
+										</Panel>
+										<StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+											<TextBlock Classes="ed-nav-title" Text="{Binding Item.Title}"/>
+											<materialIcons:MaterialIcon Kind="Star"
+											                            Width="12" Height="12"
+											                            VerticalAlignment="Center"
+											                            Foreground="{StaticResource FavoriteBrush}"
+											                            IsVisible="{Binding Item.IsFavorite}"/>
+										</StackPanel>
+										<Border Grid.Column="2" Classes="ed-nav-badge" IsVisible="{Binding Item.HasBadge}">
+											<TextBlock Text="{Binding Item.BadgeText}"/>
+										</Border>
+										<TextBlock Grid.Column="3" Classes="ed-palette-group" Text="{Binding GroupTitle}"/>
+									</Grid>
+								</Button>
+							</DataTemplate>
+						</ItemsControl.ItemTemplate>
+					</ItemsControl>
+				</ScrollViewer>
+
+				<TextBlock Classes="ed-palette-hint"
+				           Text="No page matches"
+				           Margin="18,4,18,14"
+				           IsVisible="{Binding !HasResults}"/>
+
+				<Border Classes="ed-divider"/>
+				<TextBlock Classes="ed-palette-hint"
+				           Text="↑ ↓ to choose   ·   Enter to open   ·   Esc to close"
+				           Margin="18,10"/>
+			</StackPanel>
+		</Border>
+	</Panel>
+</UserControl>

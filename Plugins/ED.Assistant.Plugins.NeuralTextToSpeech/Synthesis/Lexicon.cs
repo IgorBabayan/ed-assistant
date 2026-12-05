@@ -63,9 +63,7 @@ internal sealed class Lexicon
             {
                 foreach (var line in File.ReadLines(path))
                 {
-                    var span = line.AsSpan().TrimStart();
-                    var end = span.IndexOfAny(' ', '\t');
-                    var word = end < 0 ? span : span[..end];
+                    var word = WordOf(line);
                     if (!word.IsEmpty)
                         lookup.Add(word); // allocates only for new words
                 }
@@ -77,5 +75,41 @@ internal sealed class Lexicon
         }
 
         return words.Count == 0 ? Empty : new Lexicon(words);
+    }
+
+    /// <summary>
+    /// The single word a lexicon line defines, or empty. Mirrors sherpa-onnx's <c>ParseLexiconFile</c>, so a
+    /// word counts as known only when the model can really say it: a "#" comment, a line without phonemes
+    /// and a several-word phrase ("new york || …") add nothing. Both "word p h o n e s" and
+    /// "word || p h o n e s" lines are read.
+    /// </summary>
+    internal static ReadOnlySpan<char> WordOf(string line)
+    {
+        // sherpa-onnx checks the very first character, before any trimming
+        if (line.Length == 0 || line[0] == '#')
+            return default;
+
+        var span = line.AsSpan();
+        var separator = span.IndexOf("||", StringComparison.Ordinal);
+        if (separator >= 0)
+        {
+            var key = span[..separator].Trim();
+            return span[(separator + 2)..].IsWhiteSpace() || WhiteSpaceAt(key) >= 0 ? default : key;
+        }
+
+        span = span.TrimStart();
+        var end = WhiteSpaceAt(span);
+        return end < 0 || span[end..].IsWhiteSpace() ? default : span[..end];
+    }
+
+    private static int WhiteSpaceAt(ReadOnlySpan<char> span)
+    {
+        for (var i = 0; i < span.Length; i++)
+        {
+            if (char.IsWhiteSpace(span[i]))
+                return i;
+        }
+
+        return -1;
     }
 }
