@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-		xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+		xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+		xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia">
 	<!--
 		Shell and dashboard styles of the ED Assistant design (ED-Assistant.figcraft).
 		Sizes are the design's: font size, weight and colour per text role, with the design's
@@ -324,7 +325,7 @@
 	<Style Selector="Button.ed-nav-category:pressed /template/ ContentPresenter#PART_ContentPresenter">
 		<Setter Property="Background" Value="{StaticResource NavSelectedBackgroundBrush}"/>
 	</Style>
-	<Style Selector=".ed-chevron">
+	<Style Selector="materialIcons|MaterialIcon.ed-chevron">
 		<Setter Property="Width" Value="14"/>
 		<Setter Property="Height" Value="14"/>
 		<Setter Property="RenderTransform" Value="rotate(-90deg)"/>
@@ -334,7 +335,7 @@
 			</Transitions>
 		</Setter>
 	</Style>
-	<Style Selector="Button.ed-nav-category.expanded .ed-chevron">
+	<Style Selector="Button.ed-nav-category.expanded materialIcons|MaterialIcon.ed-chevron">
 		<Setter Property="RenderTransform" Value="rotate(0deg)"/>
 	</Style>
 
