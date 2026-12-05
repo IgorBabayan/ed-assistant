@@ -4,6 +4,7 @@ using ED.Assistant.Domain.Combat;
 using ED.Assistant.Domain.Engineering;
 using ED.Assistant.Domain.Mining;
 using ED.Assistant.Domain.Powerplay;
+using ED.Assistant.Domain.Ranks;
 using ED.Assistant.Domain.Missions;
 using ED.Assistant.Domain.Session;
 using ED.Assistant.Domain.Ships;
@@ -66,6 +67,12 @@ public sealed class JournalState
     /// <summary>The pledge, merits and the current system's Powerplay state. Immutable, shared by snapshots.</summary>
     public PowerplayStatus Powerplay { get; set; } = PowerplayStatus.Empty;
 
+    /// <summary>Ranks with the way to the next one, and superpower reputation. Immutable, shared by snapshots.</summary>
+    public CommanderRanks CommanderRanks { get; set; } = CommanderRanks.Empty;
+
+    /// <summary>The engineers met, unlocked and their grades. Immutable, shared by snapshots.</summary>
+    public EngineerRoster Engineers { get; set; } = EngineerRoster.Empty;
+
     public List<ScanOrganicEvent> Organics { get; } = [];
     public List<EvaluatorChange> PendingEvaluatorChanges { get; } = [];
     
@@ -110,7 +117,8 @@ public sealed class JournalState
             Ranks = Ranks, FSDJump = FSDJump,
             ShipLocker = ShipLocker, Location = Location, Log = Log,
             Ship = Ship, Fleet = Fleet, Missions = Missions, Mining = Mining, Carrier = Carrier,
-            Colonisation = Colonisation, Combat = Combat, Powerplay = Powerplay
+            Colonisation = Colonisation, Combat = Combat, Powerplay = Powerplay,
+            CommanderRanks = CommanderRanks, Engineers = Engineers
         };
         copy.Organics.AddRange(Organics);
         copy.Footfalls.UnionWith(Footfalls);

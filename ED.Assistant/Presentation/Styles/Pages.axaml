@@ -354,6 +354,13 @@
 	<Style Selector="Border.engineering-need.missing">
 		<Setter Property="BorderBrush" Value="{StaticResource WarningBorderBrush}"/>
 	</Style>
+	<!-- Where a goal is crafted: warning until an unlocked engineer takes it to its grade, then green -->
+	<Style Selector="TextBlock.ed-text.engineering-engineers">
+		<Setter Property="Foreground" Value="#F2B860"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.engineering-engineers.ready">
+		<Setter Property="Foreground" Value="#6BE3A0"/>
+	</Style>
 	<Style Selector="Button.engineering-icon">
 		<Setter Property="Background" Value="Transparent"/>
 		<Setter Property="BorderThickness" Value="0"/>

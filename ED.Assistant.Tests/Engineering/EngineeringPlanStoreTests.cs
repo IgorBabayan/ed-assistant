@@ -54,4 +54,17 @@ public sealed class EngineeringPlanStoreTests : IDisposable
 
         Assert.Equal(("a", 1), (goal.Id, goal.Rolls));
     }
+
+    [Fact]
+    public async Task Save_TellsListeners()
+    {
+        var store = new EngineeringPlanStore(FilePath);
+        var changes = 0;
+        ((IEngineeringPlanStore)store).Changed += (_, _) => changes++;
+
+        store.Save([EngineeringGoal.ForBlueprint("Frame shift drive", "FSD_LongRange", 1, 1)]);
+        await store.Saving;
+
+        Assert.Equal(1, changes);
+    }
 }

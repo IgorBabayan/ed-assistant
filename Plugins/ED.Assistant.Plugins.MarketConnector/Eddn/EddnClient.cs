@@ -24,7 +24,8 @@ public interface IEddnSender
 
 /// <summary>
 /// POST https://eddn.edcd.io:4430/upload/ as JSON. Follows EDDN's rules: 400/413/426 are never retried,
-/// other failures are retried no sooner than a minute later.
+/// other failures are retried no sooner than a minute later. The outbox's client tries once: its
+/// queue retries later, and keeps the message across restarts.
 /// </summary>
 internal sealed class EddnClient : IEddnSender
 {
@@ -34,14 +35,16 @@ internal sealed class EddnClient : IEddnSender
     private readonly HttpClient _http;
     private readonly TimeSpan _retryDelay;
     private readonly TimeProvider _time;
+    private readonly int _attempts;
 
     public EddnClient() : this(MarketHttp.Shared, TimeSpan.FromMinutes(1), TimeProvider.System) { }
 
-    internal EddnClient(HttpClient http, TimeSpan retryDelay, TimeProvider time)
+    internal EddnClient(HttpClient http, TimeSpan retryDelay, TimeProvider time, int attempts = MaxAttempts)
     {
         _http = http;
         _retryDelay = retryDelay;
         _time = time;
+        _attempts = Math.Max(1, attempts);
     }
 
     public async Task<EddnResult> SendAsync(JsonObject message, CancellationToken cancellationToken = default)
@@ -81,7 +84,7 @@ internal sealed class EddnClient : IEddnSender
                 return EddnResult.Rejected;
             }
 
-            if (attempt >= MaxAttempts)
+            if (attempt >= _attempts)
             {
                 Trace.WriteLine($"Market Connector: EDDN upload of {schema} failed: {reason}");
                 return EddnResult.Failed;

@@ -139,4 +139,14 @@ public sealed class CapiAndEddnClientTests
         Assert.Equal(EddnResult.Failed, await Eddn(handler).SendAsync(Message));
         Assert.Equal(EddnClient.MaxAttempts, handler.Requests.Count);
     }
+
+    [Fact]
+    public async Task Eddn_SingleAttempt_LeavesRetriesToTheOutbox()
+    {
+        var handler = new RecordingHandler(_ => RecordingHandler.Status(HttpStatusCode.ServiceUnavailable));
+        var client = new EddnClient(new HttpClient(handler), TimeSpan.FromHours(1), TimeProvider.System, attempts: 1);
+
+        Assert.Equal(EddnResult.Failed, await client.SendAsync(Message));
+        Assert.Single(handler.Requests);
+    }
 }

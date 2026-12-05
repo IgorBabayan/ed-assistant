@@ -548,6 +548,7 @@ public sealed partial class DesignLayoutTests
         "Presentation/Views/Evaluator/EvaluatorView.axaml",
         "Presentation/Views/ShipLocker/ShipLockerView.axaml",
         "Presentation/Views/Material/MaterialView.axaml",
+        "Presentation/Views/Engineers/EngineersView.axaml",
         "../Plugins/ED.Assistant.Plugins.Explorer/Views/ExplorerView.axaml"
     };
 

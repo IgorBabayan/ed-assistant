@@ -1,0 +1,187 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:controls="using:ED.Assistant.Presentation.Controls"
+             xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Engineers"
+             xmlns:engineers="using:ED.Assistant.Presentation.Helpers.Engineers"
+             mc:Ignorable="d" d:DesignWidth="1402" d:DesignHeight="780"
+             x:Class="ED.Assistant.Presentation.Views.Engineers.EngineersView"
+             x:DataType="vm:EngineersViewModel">
+	<!-- Engineers & ranks page: header, stat tiles, ranks and reputation, and the engineers -->
+	<Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
+
+		<!-- Header -->
+		<Grid Grid.Row="0" ColumnDefinitions="Auto,*" ColumnSpacing="16">
+			<materialIcons:MaterialIcon Grid.Column="0" Kind="HardHat" Width="44" Height="44"
+			                            VerticalAlignment="Center"
+			                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+
+			<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+				<TextBlock Classes="ed-page-title" Text="Engineers &amp; Ranks"/>
+				<TextBlock Classes="ed-page-subtitle" Text="Your ranks and reputation, the engineers you've unlocked, and who crafts your engineering plan."/>
+			</StackPanel>
+		</Grid>
+
+		<!-- Stat tiles -->
+		<Grid Grid.Row="1" ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
+			<Border Grid.Column="0" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="ChevronTripleUp" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Best rank"/>
+						<TextBlock Classes="ed-text s17 bold" TextTrimming="CharacterEllipsis" Text="{Binding Display.TopRank}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+
+			<Border Grid.Column="1" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="Rocket" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Ship engineers unlocked"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding Display.ShipUnlocked}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+
+			<Border Grid.Column="2" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="HardHat" Width="36" Height="36"
+					                            Foreground="{StaticResource PrimaryAccentBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="On-foot engineers unlocked"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding Display.OnFootUnlocked}"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+
+			<Border Grid.Column="3" Classes="ed-stat">
+				<Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+					<materialIcons:MaterialIcon Kind="Wrench" Width="36" Height="36"
+					                            Foreground="{StaticResource FavoriteBrush}"/>
+					<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+						<TextBlock Classes="ed-text s14 muted" Text="Engineering plan"/>
+						<TextBlock Classes="ed-stat-value" Text="{Binding Display.PlanReady}"
+						           ToolTip.Tip="Goals of the Engineering page an unlocked engineer crafts now"/>
+					</StackPanel>
+				</Grid>
+			</Border>
+		</Grid>
+
+		<Grid Grid.Row="2" ColumnDefinitions="400,*" ColumnSpacing="16">
+
+			<!-- Ranks and reputation -->
+			<ScrollViewer Grid.Column="0" Classes="ed-scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+				<StackPanel Spacing="16">
+					<Border Classes="ed-panel" Padding="16">
+						<StackPanel Spacing="10">
+							<TextBlock Classes="ed-heading" Text="RANKS"/>
+							<ItemsControl ItemsSource="{Binding Display.Ranks}" IsVisible="{Binding Display.HasRanks}">
+								<ItemsControl.ItemsPanel>
+									<ItemsPanelTemplate>
+										<StackPanel Spacing="10"/>
+									</ItemsPanelTemplate>
+								</ItemsControl.ItemsPanel>
+								<ItemsControl.ItemTemplate>
+									<DataTemplate x:DataType="engineers:RankRow">
+										<StackPanel Spacing="4">
+											<Grid ColumnDefinitions="110,*,Auto" ColumnSpacing="8">
+												<TextBlock Classes="ed-text s14 muted" Text="{Binding Name}"/>
+												<TextBlock Grid.Column="1" Classes="ed-text s14 bold" Text="{Binding Level}"/>
+												<TextBlock Grid.Column="2" Classes="ed-text s14" Text="{Binding PercentText}"/>
+											</Grid>
+											<ProgressBar Classes="ed-meter" Value="{Binding Percent}"/>
+										</StackPanel>
+									</DataTemplate>
+								</ItemsControl.ItemTemplate>
+							</ItemsControl>
+							<TextBlock Classes="ed-text s15 muted" TextWrapping="Wrap" IsVisible="{Binding !Display.HasRanks}"
+							           Text="Ranks appear once a journal with a game login is loaded."/>
+						</StackPanel>
+					</Border>
+
+					<Border Classes="ed-panel" Padding="16">
+						<StackPanel Spacing="10">
+							<TextBlock Classes="ed-heading" Text="SUPERPOWER REPUTATION"/>
+							<ItemsControl ItemsSource="{Binding Display.Reputation}" IsVisible="{Binding Display.HasReputation}">
+								<ItemsControl.ItemsPanel>
+									<ItemsPanelTemplate>
+										<StackPanel Spacing="10"/>
+									</ItemsPanelTemplate>
+								</ItemsControl.ItemsPanel>
+								<ItemsControl.ItemTemplate>
+									<DataTemplate x:DataType="engineers:ReputationRow">
+										<StackPanel Spacing="4">
+											<Grid ColumnDefinitions="110,*,Auto" ColumnSpacing="8">
+												<TextBlock Classes="ed-text s14 muted" Text="{Binding Superpower}"/>
+												<TextBlock Grid.Column="1" Classes="ed-text s14 bold" Text="{Binding Standing}"/>
+												<TextBlock Grid.Column="2" Classes="ed-text s14" Text="{Binding Value}"/>
+											</Grid>
+											<ProgressBar Classes="ed-meter" Value="{Binding Percent}"/>
+										</StackPanel>
+									</DataTemplate>
+								</ItemsControl.ItemTemplate>
+							</ItemsControl>
+							<TextBlock Classes="ed-text s15 muted" TextWrapping="Wrap" IsVisible="{Binding !Display.HasReputation}"
+							           Text="Reputation appears once a journal with a game login is loaded."/>
+						</StackPanel>
+					</Border>
+				</StackPanel>
+			</ScrollViewer>
+
+			<!-- Engineers -->
+			<Border Grid.Column="1" Classes="ed-panel" Padding="12,8,12,12">
+				<Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="8">
+					<StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
+						<Button Classes="ed-button" Classes.primary="{Binding !ShowOnFoot}" Content="Ship engineers"
+						        Command="{Binding ShowShipCommand}"/>
+						<Button Classes="ed-button" Classes.primary="{Binding ShowOnFoot}" Content="On-foot engineers"
+						        Command="{Binding ShowOnFootEngineersCommand}"/>
+					</StackPanel>
+
+					<TextBlock Grid.Row="1" Classes="ed-text s13 muted" Margin="12,0" TextWrapping="Wrap"
+					           IsVisible="{Binding !Display.HasEngineers}"
+					           Text="Your progress with each engineer appears once a journal with a game login is loaded."/>
+
+					<Grid Grid.Row="2" ColumnDefinitions="2*,150,120,150,2*" ColumnSpacing="10" Margin="12,0,23,0">
+						<TextBlock Grid.Column="0" Classes="ed-column-title" Text="ENGINEER"/>
+						<TextBlock Grid.Column="1" Classes="ed-column-title" Text="SYSTEM"/>
+						<TextBlock Grid.Column="2" Classes="ed-column-title" Text="STATUS"/>
+						<TextBlock Grid.Column="3" Classes="ed-column-title" Text="GRADE"/>
+						<TextBlock Grid.Column="4" Classes="ed-column-title" Text="YOUR PLAN"/>
+					</Grid>
+
+					<ListBox Grid.Row="3" Classes="ed-table" ItemsSource="{Binding Engineers}">
+						<ListBox.ItemTemplate>
+							<DataTemplate x:DataType="engineers:EngineerRow">
+								<Grid ColumnDefinitions="2*,150,120,150,2*" ColumnSpacing="10" Margin="12,0,6,0">
+									<StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
+										<TextBlock Classes="ed-text s15 bold" TextTrimming="CharacterEllipsis" Text="{Binding Name}"/>
+										<TextBlock Classes="ed-text s12 muted" TextTrimming="CharacterEllipsis" Text="{Binding Base}"/>
+									</StackPanel>
+									<controls:CopyableTextBlock Grid.Column="1" Classes="ed-text s14" VerticalAlignment="Center"
+									                            HorizontalAlignment="Left" Text="{Binding StarSystem}"/>
+									<Border Grid.Column="2" Classes="ed-status" Height="26"
+									        Classes.pending="{Binding !IsUnlocked}" Classes.error="{Binding IsBarred}">
+										<TextBlock Text="{Binding Status}"/>
+									</Border>
+									<StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="4" IsVisible="{Binding HasGrade}">
+										<TextBlock Classes="ed-text s14 bold" Text="{Binding Grade}"/>
+										<ProgressBar Classes="ed-meter" Value="{Binding GradePercent}"/>
+									</StackPanel>
+									<TextBlock Grid.Column="4" Classes="ed-text s13" Classes.muted="{Binding !IsPlanned}"
+									           VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="2"
+									           ToolTip.Tip="{Binding Planned}" Text="{Binding Planned}"/>
+								</Grid>
+							</DataTemplate>
+						</ListBox.ItemTemplate>
+					</ListBox>
+				</Grid>
+			</Border>
+		</Grid>
+	</Grid>
+</UserControl>

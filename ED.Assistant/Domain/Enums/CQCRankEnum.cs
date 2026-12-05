@@ -2,17 +2,21 @@
 
 namespace ED.Assistant.Domain.Enums;
 
+/// <summary>CQC (Arena) ranks, as the journal's Rank event numbers them.</summary>
 public enum CQCRankEnum
 {
-	[Display(Name = "Winner")] Winner = 0,
-	[Display(Name = "MVP")] MVP,
-	[Display(Name = "Survivor")] Survivor,
-	[Display(Name = "Assistant")] Assistant,
-	[Display(Name = "Finisher")] Finisher,
-	[Display(Name = "Bouncing Back")] BouncingBack,
-	[Display(Name = "Good Effort")] GoodEffort,
-	[Display(Name = "Payback")] Payback,
-	[Display(Name = "Multi Kill")] MultiKill,
-	[Display(Name = "Quick Kill")] QuickKill,
-	[Display(Name = "Try Harder")] TryHarder
+	[Display(Name = "Helpless")] Helpless = 0,
+	[Display(Name = "Mostly Helpless")] MostlyHelpless,
+	[Display(Name = "Amateur")] Amateur,
+	[Display(Name = "Semi Professional")] SemiProfessional,
+	[Display(Name = "Professional")] Professional,
+	[Display(Name = "Champion")] Champion,
+	[Display(Name = "Hero")] Hero,
+	[Display(Name = "Legend")] Legend,
+	[Display(Name = "Elite")] Elite,
+	[Display(Name = "Elite I")] Elite1,
+	[Display(Name = "Elite II")] Elite2,
+	[Display(Name = "Elite III")] Elite3,
+	[Display(Name = "Elite IV")] Elite4,
+	[Display(Name = "Elite V")] Elite5
 }

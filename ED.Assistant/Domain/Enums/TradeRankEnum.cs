@@ -2,6 +2,7 @@
 
 namespace ED.Assistant.Domain.Enums;
 
+/// <summary>Trade ranks as the journal numbers them: 8 is Elite, 9 to 13 Elite I to V.</summary>
 public enum TradeRankEnum
 {
 	[Display(Name = "Penniless")] Penniless = 0,
@@ -12,6 +13,7 @@ public enum TradeRankEnum
 	[Display(Name = "Broker")] Broker,
 	[Display(Name = "Entrepreneur")] Entrepreneur,
 	[Display(Name = "Tycoon")] Tycoon,
+	[Display(Name = "Elite")] Elite,
 	[Display(Name = "Elite I")] EliteI,
 	[Display(Name = "Elite II")] EliteII,
 	[Display(Name = "Elite III")] EliteIII,

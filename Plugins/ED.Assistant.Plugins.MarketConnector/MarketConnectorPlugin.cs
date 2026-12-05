@@ -31,10 +31,23 @@ public sealed class MarketConnectorPlugin : IPlugin
         services.AddSingleton<ICapiClient, CapiClient>();
         services.AddSingleton<IEddnSender, EddnClient>();
 
+        // EDDN's replay queue: one try per message, retried later and kept on disk while anything waits
+        services.AddSingleton(sp => new EddnOutbox(
+            new EddnClient(MarketHttp.Shared, TimeSpan.Zero, TimeProvider.System, attempts: 1),
+            sp.GetRequiredService<IPluginSettings<EddnSettings>>(),
+            Path.Combine(context.DataDirectory, EddnOutbox.FileName)));
+        services.AddSingleton<IEddnOutbox>(sp => sp.GetRequiredService<EddnOutbox>());
+        services.AddSingleton<IEddnStatus>(sp => sp.GetRequiredService<EddnOutbox>());
+        services.AddSingleton<IPluginBackgroundService>(sp => sp.GetRequiredService<EddnOutbox>());
+
         // Created at startup: listens for Docked whether or not Settings is ever opened
         services.AddSingleton<StationDataService>();
         services.AddSingleton<IStationDataStatus>(sp => sp.GetRequiredService<StationDataService>());
         services.AddSingleton<IPluginBackgroundService>(sp => sp.GetRequiredService<StationDataService>());
+
+        // System, body and scan data from the journal (FSDJump, Scan, FSS, codex...), through the outbox
+        services.AddSingleton<SystemDataService>();
+        services.AddSingleton<IPluginBackgroundService>(sp => sp.GetRequiredService<SystemDataService>());
 
         // EDSM's journal API: the flight log of the commander set up in Settings → EDSM
         services.AddSingleton<IEdsmApi, EdsmClient>();
@@ -60,8 +73,6 @@ public sealed class MarketConnectorPlugin : IPlugin
         services.AddTransient<EddnSettingsViewModel>();
         services.AddTransient<EdsmSettingsViewModel>();
         services.AddTransient<InaraSettingsViewModel>();
-
-        // Next: EDDN system/scan data as IPluginBackgroundService, subscribed to settings.Changed
     }
 
     public IEnumerable<PluginPage> GetPages() =>

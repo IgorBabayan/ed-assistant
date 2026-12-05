@@ -39,6 +39,7 @@ using ED.Assistant.Presentation.ViewModels.Mining;
 using ED.Assistant.Presentation.ViewModels.Missions;
 using ED.Assistant.Presentation.ViewModels.Overlay;
 using ED.Assistant.Presentation.ViewModels.Powerplay;
+using ED.Assistant.Presentation.ViewModels.Engineers;
 using ED.Assistant.Presentation.ViewModels.Settings;
 using ED.Assistant.Presentation.ViewModels.Shell;
 using ED.Assistant.Presentation.ViewModels.ShipLocker;
@@ -91,7 +92,8 @@ internal static class ServiceCollectionExtensions
 				.AddSingleton<SessionsViewModel>()
 				.AddSingleton<ColonisationViewModel>()
 				.AddSingleton<CombatViewModel>()
-				.AddSingleton<PowerplayViewModel>();
+				.AddSingleton<PowerplayViewModel>()
+				.AddSingleton<EngineersViewModel>();
 			return services;
 		}
 

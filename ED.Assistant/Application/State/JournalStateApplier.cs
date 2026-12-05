@@ -94,7 +94,11 @@ internal class JournalStateApplier : IJournalStateApplier
 		PowerplayEvent.JoinEventName,
 		PowerplayEvent.LeaveEventName,
 		PowerplayEvent.DefectEventName,
-		PowerplayEvent.SalaryEventName
+		PowerplayEvent.SalaryEventName,
+		// Engineers & ranks page (a Promotion is shown)
+		EngineerProgressEvent.EventName,
+		RankProgressEvent.EventName,
+		ReputationEvent.EventName
 	};
 
 	/// <summary>The limpets' name in the cargo hold.</summary>
@@ -230,10 +234,15 @@ internal class JournalStateApplier : IJournalStateApplier
 		RegisterColonisationEvents(dispatcher, state);
 		RegisterCombatEvents(dispatcher, state);
 		RegisterPowerplayEvents(dispatcher, state);
+		RegisterRankAndEngineerEvents(dispatcher, state);
 
 		aggregator.RegisterLast<RankEvent>(
 			RankEvent.EventName,
-			e => state.Ranks = e);
+			e =>
+			{
+				state.Ranks = e;
+				state.CommanderRanks = state.CommanderRanks.WithRanks(e);
+			});
 
 		aggregator.RegisterLast<ShipLockerEvent>(
 			ShipLockerEvent.EventName,
@@ -506,6 +515,29 @@ internal class JournalStateApplier : IJournalStateApplier
 		dispatcher.On<PowerplayEvent>(PowerplayEvent.DefectEventName, e => state.Powerplay = state.Powerplay.WithJoin(e.ToPower, e.Timestamp));
 		dispatcher.On<PowerplayEvent>(PowerplayEvent.LeaveEventName, _ => state.Powerplay = state.Powerplay.WithLeave());
 		dispatcher.On<PowerplayEvent>(PowerplayEvent.SalaryEventName, e => state.Powerplay = state.Powerplay.WithSalary(e.Amount ?? 0));
+	}
+
+	/// <summary>Rank progress and promotions, superpower reputation, and the engineers met and unlocked.</summary>
+	private static void RegisterRankAndEngineerEvents(IJournalEventDispatcher dispatcher, JournalState state)
+	{
+		dispatcher.On<RankProgressEvent>(RankProgressEvent.EventName,
+			e => state.CommanderRanks = state.CommanderRanks.WithProgress(e));
+		dispatcher.On<ReputationEvent>(ReputationEvent.EventName,
+			e => state.CommanderRanks = state.CommanderRanks.WithReputation(e));
+		dispatcher.On<PromotionEvent>(PromotionEvent.EventName, e =>
+		{
+			state.CommanderRanks = state.CommanderRanks.WithPromotion(e);
+			// The dashboard shows the last Rank event: a promotion changes it until the next login
+			if (state.Ranks is not null && state.CommanderRanks.HasRanks)
+				state.Ranks = state.CommanderRanks.ToRankEvent(e.Timestamp);
+		});
+		dispatcher.On<EngineerProgressEvent>(EngineerProgressEvent.EventName, e =>
+		{
+			if (e.Engineers is { } all)
+				state.Engineers = state.Engineers.WithAll(all);
+			else if (e.Single is { } one)
+				state.Engineers = state.Engineers.With(one);
+		});
 	}
 
 	/// <summary>Vouchers earned (with the system they were earned in), cashed in, or lost with the ship.</summary>

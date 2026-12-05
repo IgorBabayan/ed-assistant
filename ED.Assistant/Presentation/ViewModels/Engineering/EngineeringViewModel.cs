@@ -10,12 +10,15 @@ namespace ED.Assistant.Presentation.ViewModels.Engineering;
 /// it needs against the live material counts, and material trader swaps for what's missing.
 /// The plan is a few dozen materials, so it is rebuilt on the UI thread whenever the list or the
 /// counts change; the counts are an immutable inventory, so an unchanged one costs one compare.
+/// Each goal also says which engineer crafts it, from the engineers the commander has unlocked
+/// (an immutable roster too: compared by reference).
 /// </summary>
 public partial class EngineeringViewModel : LoadableViewModel
 {
 	private readonly IEngineeringPlanStore _store;
 	private readonly List<EngineeringGoal> _goals;
 	private MaterialInventory _inventory = MaterialInventory.Unknown;
+	private EngineerRoster _engineers = EngineerRoster.Empty;
 
 	public IReadOnlyList<string> Modules { get; } = EngineeringCatalog.Modules.Select(m => m.Name).ToArray();
 
@@ -93,7 +96,17 @@ public partial class EngineeringViewModel : LoadableViewModel
 		var inventory = state.Inventory;
 		if (!ReferenceEquals(inventory, _inventory))
 			RunOnUIThread(() => ApplyInventory(inventory));
+		var engineers = state.Engineers;
+		if (!ReferenceEquals(engineers, _engineers))
+			RunOnUIThread(() => ApplyEngineers(engineers));
 		return Task.CompletedTask;
+	}
+
+	/// <summary>New engineer progress: the goals say again where they can be crafted. UI thread only.</summary>
+	internal void ApplyEngineers(EngineerRoster engineers)
+	{
+		_engineers = engineers;
+		Replan();
 	}
 
 	/// <summary>New material counts. UI thread only.</summary>
@@ -219,7 +232,7 @@ public partial class EngineeringViewModel : LoadableViewModel
 			.ThenBy(g => g.Experimental is not null)
 			.ThenBy(g => g.Blueprint, StringComparer.Ordinal)
 			.ThenBy(g => g.Grade)
-			.Select(GoalRow.From));
+			.Select(g => GoalRow.From(g, _engineers)));
 		Needs.ReplaceAll(plan.Needs.Select(NeedRow.From));
 		Trades.ReplaceAll(plan.Trades.Select(TradeRow.From));
 
