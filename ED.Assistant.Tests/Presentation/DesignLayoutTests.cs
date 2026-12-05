@@ -133,7 +133,7 @@ public sealed partial class DesignLayoutTests
     {
         var window = Load("Presentation/Views/Shell/MainWindow.axaml");
 
-        Assert.Equal("1648", (string?)window.Attribute("Width"));
+        Assert.Equal("1700", (string?)window.Attribute("Width"));
         Assert.Equal("928", (string?)window.Attribute("Height"));
 
         var root = Assert.Single(window.Elements(Avalonia + "Grid"));
