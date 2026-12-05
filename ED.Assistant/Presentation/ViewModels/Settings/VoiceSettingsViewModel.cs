@@ -20,6 +20,14 @@ public sealed record SpeechVoiceOption(string? Id, string Name)
 	public override string ToString() => Name;
 }
 
+/// <summary>Which announcements the list of Settings → Voice shows.</summary>
+public enum AnnouncementFilter
+{
+	All,
+	Enabled,
+	Disabled
+}
+
 /// <summary>
 /// Settings → Voice: which text-to-speech engine (from the installed plugins), voice, speed and volume
 /// to use, with a button to hear the choice before saving. Saved with the Settings dialog.
@@ -37,6 +45,8 @@ public sealed partial class VoiceSettingsViewModel : ObservableObject, IDisposab
 	// The voice to save: the user's pick, or the saved one while the engine's voices are still loading
 	private string? _wantedVoiceId;
 	private bool _applyingSettings;
+	// Set while Load copies the saved settings into the rows: the list is filtered once at the end
+	private bool _loadingTemplates;
 
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(Summary))]
@@ -81,8 +91,46 @@ public sealed partial class VoiceSettingsViewModel : ObservableObject, IDisposab
 	public bool HasEngines => Engines.Count > 0;
 
 	/// <summary>Wording of the announcements spoken in game (samples, undiscovered systems, first footfalls).</summary>
-	public IReadOnlyList<VoiceTemplateViewModel> Templates { get; } =
-		[.. VoiceTemplates.All.Select(t => new VoiceTemplateViewModel(t))];
+	public IReadOnlyList<VoiceTemplateViewModel> Templates { get; }
+
+	/// <summary>The announcement list: <see cref="Templates"/> by category, in the category order.</summary>
+	public IReadOnlyList<VoiceTemplateGroupViewModel> Groups { get; }
+
+	/// <summary>Filters the list by name, description, category or wording.</summary>
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(HasSearchText))]
+	public partial string SearchText { get; set; } = string.Empty;
+
+	public bool HasSearchText => !string.IsNullOrEmpty(SearchText);
+
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(IsAllFilter), nameof(IsEnabledFilter), nameof(IsDisabledFilter))]
+	public partial AnnouncementFilter Filter { get; set; }
+
+	public bool IsAllFilter => Filter == AnnouncementFilter.All;
+	public bool IsEnabledFilter => Filter == AnnouncementFilter.Enabled;
+	public bool IsDisabledFilter => Filter == AnnouncementFilter.Disabled;
+
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(DisabledCount), nameof(EnabledFilterText), nameof(DisabledFilterText))]
+	public partial int EnabledCount { get; private set; }
+
+	public int DisabledCount => Templates.Count - EnabledCount;
+
+	public string AllFilterText => $"All {Templates.Count}";
+	public string EnabledFilterText => $"On {EnabledCount}";
+	public string DisabledFilterText => $"Off {DisabledCount}";
+
+	/// <summary>False when the search and the filter hide every announcement.</summary>
+	[ObservableProperty]
+	public partial bool HasMatches { get; private set; } = true;
+
+	/// <summary>The announcement shown in the editor.</summary>
+	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(HasSelectedTemplate))]
+	public partial VoiceTemplateViewModel? SelectedTemplate { get; set; }
+
+	public bool HasSelectedTemplate => SelectedTemplate is not null;
 
 	/// <summary>Listing the selected engine's voices (completes when they are shown).</summary>
 	internal Task VoicesLoading { get; private set; } = Task.CompletedTask;
@@ -92,7 +140,24 @@ public sealed partial class VoiceSettingsViewModel : ObservableObject, IDisposab
 	public double MinVolume => SpeechOptions.MinVolume;
 	public double MaxVolume => SpeechOptions.MaxVolume;
 
-	public VoiceSettingsViewModel(SpeechService speech) => _speech = speech;
+	public VoiceSettingsViewModel(SpeechService speech)
+	{
+		_speech = speech;
+		Templates = [.. VoiceTemplates.All.Select(t => new VoiceTemplateViewModel(t))];
+		Groups =
+		[
+			.. Templates
+				.GroupBy(t => t.Category)
+				.OrderBy(g => g.Key)
+				.Select(g => new VoiceTemplateGroupViewModel(g.Key, [.. g]))
+		];
+
+		foreach (var template in Templates)
+			template.PropertyChanged += OnTemplateChanged;
+
+		EnabledCount = Templates.Count;
+		SelectedTemplate = Templates.FirstOrDefault();
+	}
 
 	/// <summary>Called each time Settings opens.</summary>
 	public void Load(VoiceSettings? settings)
@@ -106,11 +171,27 @@ public sealed partial class VoiceSettingsViewModel : ObservableObject, IDisposab
 		Volume = Math.Clamp(settings.Volume, SpeechOptions.MinVolume, SpeechOptions.MaxVolume);
 		_wantedVoiceId = settings.VoiceId;
 
-		foreach (var template in Templates)
+		_loadingTemplates = true;
+		try
 		{
-			template.Text = VoiceTemplates.TextOf(settings, template.Key);
-			template.IsEnabled = !VoiceTemplates.IsMuted(settings, template.Key);
+			foreach (var template in Templates)
+			{
+				template.Text = VoiceTemplates.TextOf(settings, template.Key);
+				template.CaretIndex = template.Text.Length;
+				template.IsEnabled = !VoiceTemplates.IsMuted(settings, template.Key);
+			}
+
+			// Each opening starts with the whole list
+			SearchText = string.Empty;
+			Filter = AnnouncementFilter.All;
 		}
+		finally
+		{
+			_loadingTemplates = false;
+		}
+
+		EnabledCount = CountEnabled();
+		ApplyFilter();
 
 		var engine = Engines.FirstOrDefault(e => string.Equals(e.Engine.Id, settings.EngineId, StringComparison.Ordinal))
 		             ?? Engines.FirstOrDefault();
@@ -149,9 +230,98 @@ public sealed partial class VoiceSettingsViewModel : ObservableObject, IDisposab
 
 	public void Dispose()
 	{
+		foreach (var template in Templates)
+			template.PropertyChanged -= OnTemplateChanged;
+
 		StopTest();
 		_voicesLoad?.Cancel();
 		_voicesLoad?.Dispose();
+	}
+
+	partial void OnSearchTextChanged(string value) => ApplyFilter();
+
+	partial void OnFilterChanged(AnnouncementFilter value) => ApplyFilter();
+
+	partial void OnSelectedTemplateChanged(VoiceTemplateViewModel? oldValue, VoiceTemplateViewModel? newValue)
+	{
+		if (oldValue is not null)
+			oldValue.IsSelected = false;
+		if (newValue is not null)
+			newValue.IsSelected = true;
+	}
+
+	private void OnTemplateChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+	{
+		if (_loadingTemplates || e.PropertyName != nameof(VoiceTemplateViewModel.IsEnabled))
+			return;
+
+		EnabledCount = CountEnabled();
+		// Only the On / Off filters depend on the switch: the search result stays as it is
+		if (Filter != AnnouncementFilter.All)
+			ApplyFilter();
+	}
+
+	/// <summary>The All / On / Off buttons; the parameter is an <see cref="AnnouncementFilter"/> name.</summary>
+	[RelayCommand]
+	private void ShowFilter(string? filter) =>
+		Filter = Enum.TryParse<AnnouncementFilter>(filter, ignoreCase: true, out var value) ? value : AnnouncementFilter.All;
+
+	[RelayCommand]
+	private void ClearSearch() => SearchText = string.Empty;
+
+	[RelayCommand]
+	private void SelectTemplate(VoiceTemplateViewModel? template)
+	{
+		if (template is not null)
+			SelectedTemplate = template;
+	}
+
+	private int CountEnabled()
+	{
+		var enabled = 0;
+		foreach (var template in Templates)
+		{
+			if (template.IsEnabled)
+				enabled++;
+		}
+
+		return enabled;
+	}
+
+	/// <summary>
+	/// Shows the rows matching the search and the filter. Rows are only hidden, never rebuilt, so typing in
+	/// the search box creates no controls. A selection the filter hides moves to the first visible row.
+	/// </summary>
+	private void ApplyFilter()
+	{
+		if (_loadingTemplates)
+			return;
+
+		var query = SearchText.Trim();
+		var filter = Filter;
+		var any = false;
+
+		foreach (var template in Templates)
+		{
+			var visible = filter switch
+			{
+				AnnouncementFilter.Enabled => template.IsEnabled,
+				AnnouncementFilter.Disabled => !template.IsEnabled,
+				_ => true
+			} && template.Matches(query);
+
+			template.IsVisible = visible;
+			any |= visible;
+		}
+
+		foreach (var group in Groups)
+			group.Refresh();
+
+		HasMatches = any;
+
+		// Nothing matches: the editor shows nothing rather than an announcement the list hides
+		if (SelectedTemplate is not { IsVisible: true })
+			SelectedTemplate = Templates.FirstOrDefault(t => t.IsVisible);
 	}
 
 	partial void OnSelectedEngineChanged(SpeechEngineOption? value)
