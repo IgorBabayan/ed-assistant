@@ -84,7 +84,8 @@ public partial class MainWindowViewModel : LoadableViewModel
 
 	public InAppNotificationService Notifications { get; }
 
-	public ObservableCollection<NavigationItemViewModel> NavigationItems { get; } = [];
+	/// <summary>The navigation sidebar: groups, favorites, collapsed rail and the quick search (Ctrl+K).</summary>
+	public SidebarViewModel Sidebar { get; }
 
 	// Instance properties on purpose: compiled XAML bindings can't target static members
 #pragma warning disable CA1822
@@ -100,8 +101,8 @@ public partial class MainWindowViewModel : LoadableViewModel
 		ISettingsStorage settingsStorage, IPathFinder pathFinder,
 		IJournalWatchService journalWatchService, IDesktopService desktopService, IFolderPickerService folderPickerService,
 		IEvaluatorImportService evaluatorImportService, InAppNotificationService notificationService, IPluginRegistry pluginRegistry,
-		IUpdateService updateService, JournalSessionViewModel session, IOverlayService? overlay = null,
-		IPluginAutoUpdater? pluginUpdater = null) 
+		IUpdateService updateService, JournalSessionViewModel session, ISidebarStateStore sidebarStore,
+		IOverlayService? overlay = null, IPluginAutoUpdater? pluginUpdater = null)
 			: base(journalLoader, stateStore, memoryCache)
 	{
 		_overlay = overlay;
@@ -134,7 +135,11 @@ public partial class MainWindowViewModel : LoadableViewModel
 		VersionText = FormatVersion(updateService.CurrentVersion);
 		Session.AttachShell(new ShellCommands(SettingsCommand, ImportCommand, AskJournalFolderAsync));
 
-		BuildNavigationItems();
+		Sidebar = new SidebarViewModel(BuildNavigationItems(),
+			new NavigationItemViewModel("Settings", global::Material.Icons.MaterialIconKind.CogOutline, SettingsCommand,
+				typeof(SettingsViewModel)),
+			sidebarStore);
+		Sidebar.UpdateActive(NavigationStore.CurrentViewModel);
 		_ = InitializeAsync(_lifetimeCancellation.Token);
 	}
 
@@ -165,6 +170,8 @@ public partial class MainWindowViewModel : LoadableViewModel
 			notify.PropertyChanged -= OnPropertyChanged;
 		}
 
+		Sidebar.Dispose();
+
 		base.OnDispose();
 	}
 
@@ -176,53 +183,58 @@ public partial class MainWindowViewModel : LoadableViewModel
 		var lastEvent = string.IsNullOrWhiteSpace(state.LastEvent?.Event)
 			? DefaultState.LastEvent
 			: $"Last event: {state.LastEvent!.Event}";
+		var activity = NavigationActivity.From(state);
 
 		RunOnUIThread(() =>
 		{
 			Summary = summary;
 			LogFile = logFile;
 			LastEvent = lastEvent;
+			Sidebar.ApplyActivity(activity);
 		});
 	}
 	
-	private void BuildNavigationItems()
+	/// <summary>Every page of the sidebar with its group (see <see cref="NavigationGroups"/>).</summary>
+	private List<NavigationItemViewModel> BuildNavigationItems()
 	{
-		// Same order as the design; pages the design doesn't show follow Exobiology
-		NavigationItems.Add(new NavigationItemViewModel("Dashboard", NavigationIcons.Dashboard, NavigateToDashboardViewCommand, typeof(DashboardViewModel)));
-		NavigationItems.Add(new NavigationItemViewModel("System", NavigationIcons.System, NavigateToSystemViewCommand, typeof(SystemViewModel)));
-		NavigationItems.Add(new NavigationItemViewModel("Materials", NavigationIcons.Materials, NavigateToMaterialViewCommand, typeof(MaterialViewModel)));
-		NavigationItems.Add(new NavigationItemViewModel("Ship Locker", NavigationIcons.ShipLocker, NavigateToShipLockerViewCommand, typeof(ShipLockerViewModel)));
-		NavigationItems.Add(new NavigationItemViewModel("Exobiology", NavigationIcons.Exobiology, NavigateToExobilogicalViewCommand, typeof(ExobiologyViewModel)));
-		NavigationItems.Add(new NavigationItemViewModel("Engineering", NavigationIcons.Engineering, NavigateToEngineeringViewCommand, typeof(EngineeringViewModel)));
-		// No design pictures for these yet: Material icons, like the plugin pages
-		NavigationItems.Add(new NavigationItemViewModel("Ship", global::Material.Icons.MaterialIconKind.Rocket, NavigateToShipViewCommand, typeof(ShipViewModel)));
-		NavigationItems.Add(new NavigationItemViewModel("Missions", global::Material.Icons.MaterialIconKind.ClipboardListOutline, NavigateToMissionsViewCommand, typeof(MissionsViewModel)));
-		NavigationItems.Add(new NavigationItemViewModel("Mining", global::Material.Icons.MaterialIconKind.Pickaxe, NavigateToMiningViewCommand, typeof(MiningViewModel)));
-		NavigationItems.Add(new NavigationItemViewModel("Carrier", global::Material.Icons.MaterialIconKind.Anchor, NavigateToCarrierViewCommand, typeof(CarrierViewModel)));
-		NavigationItems.Add(new NavigationItemViewModel("Combat", global::Material.Icons.MaterialIconKind.SwordCross, NavigateToCombatViewCommand, typeof(CombatViewModel)));
-		NavigationItems.Add(new NavigationItemViewModel("Powerplay", global::Material.Icons.MaterialIconKind.FlagVariant, NavigateToPowerplayViewCommand, typeof(PowerplayViewModel)));
-		NavigationItems.Add(new NavigationItemViewModel("Colonisation", global::Material.Icons.MaterialIconKind.OfficeBuildingCog, NavigateToColonisationViewCommand, typeof(ColonisationViewModel)));
-		NavigationItems.Add(new NavigationItemViewModel("Sessions", global::Material.Icons.MaterialIconKind.History, NavigateToSessionsViewCommand, typeof(SessionsViewModel)));
-		NavigationItems.Add(new NavigationItemViewModel("Evaluator", NavigationIcons.Evaluator, NavigateToEvaluatorViewCommand, typeof(EvaluatorViewModel)));
-		NavigationItems.Add(new NavigationItemViewModel("Journal", NavigationIcons.Journal, NavigateToJournalViewCommand, typeof(JournalViewModel)));
+		const string exploration = NavigationGroups.Exploration;
+		const string ship = NavigationGroups.ShipAndEquipment;
+		const string activities = NavigationGroups.Activities;
+		const string utilities = NavigationGroups.Utilities;
+
+		List<NavigationItemViewModel> items =
+		[
+			new("Dashboard", NavigationIcons.Dashboard, NavigateToDashboardViewCommand, typeof(DashboardViewModel)),
+
+			new("System", NavigationIcons.System, NavigateToSystemViewCommand, typeof(SystemViewModel), groupKey: exploration),
+			new("Exobiology", NavigationIcons.Exobiology, NavigateToExobilogicalViewCommand, typeof(ExobiologyViewModel), groupKey: exploration),
+
+			new("Ship", global::Material.Icons.MaterialIconKind.Rocket, NavigateToShipViewCommand, typeof(ShipViewModel), groupKey: ship),
+			new("Engineering", NavigationIcons.Engineering, NavigateToEngineeringViewCommand, typeof(EngineeringViewModel), groupKey: ship),
+			new("Materials", NavigationIcons.Materials, NavigateToMaterialViewCommand, typeof(MaterialViewModel), groupKey: ship),
+			new("Ship Locker", NavigationIcons.ShipLocker, NavigateToShipLockerViewCommand, typeof(ShipLockerViewModel), groupKey: ship),
+			new("Carrier", global::Material.Icons.MaterialIconKind.Anchor, NavigateToCarrierViewCommand, typeof(CarrierViewModel), groupKey: ship),
+
+			new("Missions", global::Material.Icons.MaterialIconKind.ClipboardListOutline, NavigateToMissionsViewCommand, typeof(MissionsViewModel), groupKey: activities),
+			new("Mining", global::Material.Icons.MaterialIconKind.Pickaxe, NavigateToMiningViewCommand, typeof(MiningViewModel), groupKey: activities),
+			new("Combat", global::Material.Icons.MaterialIconKind.SwordCross, NavigateToCombatViewCommand, typeof(CombatViewModel), groupKey: activities),
+			new("Powerplay", global::Material.Icons.MaterialIconKind.FlagVariant, NavigateToPowerplayViewCommand, typeof(PowerplayViewModel), groupKey: activities),
+			new("Colonisation", global::Material.Icons.MaterialIconKind.OfficeBuildingCog, NavigateToColonisationViewCommand, typeof(ColonisationViewModel), groupKey: activities),
+
+			new("Sessions", global::Material.Icons.MaterialIconKind.History, NavigateToSessionsViewCommand, typeof(SessionsViewModel), groupKey: utilities),
+			new("Evaluator", NavigationIcons.Evaluator, NavigateToEvaluatorViewCommand, typeof(EvaluatorViewModel), groupKey: utilities),
+			new("Journal", NavigationIcons.Journal, NavigateToJournalViewCommand, typeof(JournalViewModel), groupKey: utilities)
+		];
 
 		foreach (var host in _pluginRegistry.Pages)
 		{
 			var cmd = new AsyncRelayCommand(ct => _navigationService.NavigateToAsync(host, ct));
-			NavigationItems.Add(new NavigationItemViewModel(host.Page.Title, host.Page.Icon, cmd,
-				typeof(PluginPageHostViewModel), host));
+			items.Add(new NavigationItemViewModel(host.Page.Title, host.Page.Icon, cmd,
+				typeof(PluginPageHostViewModel), host, key: $"plugin:{host.Page.Title}",
+				groupKey: NavigationGroups.ForPluginPage(host.Page.Title, host.Page.Group)));
 		}
-	}
 
-	private void UpdateActiveNavigationItem()
-	{
-		var current = NavigationStore.CurrentViewModel;
-		foreach (var item in NavigationItems)
-		{
-			item.IsActive = item.TargetInstance is not null
-				? ReferenceEquals(item.TargetInstance, current)
-				: item.TargetViewModel.IsInstanceOfType(current);
-		}
+		return items;
 	}
 
 	internal static string FormatVersion(Version version)
@@ -511,9 +523,10 @@ public partial class MainWindowViewModel : LoadableViewModel
 
 	private void OnPropertyChanged(object? sender, PropertyChangedEventArgs args)
 	{
-		if (args.PropertyName == nameof(NavigationStore.CurrentViewModel))
-			LoadCommand.NotifyCanExecuteChanged();
-		
-		UpdateActiveNavigationItem();
+		if (args.PropertyName is not (nameof(NavigationStore.CurrentViewModel) or null or ""))
+			return;
+
+		LoadCommand.NotifyCanExecuteChanged();
+		Sidebar.UpdateActive(NavigationStore.CurrentViewModel);
 	}
 }

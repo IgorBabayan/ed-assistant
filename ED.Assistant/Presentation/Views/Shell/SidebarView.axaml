@@ -1,0 +1,326 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Shell"
+             xmlns:controls="using:ED.Assistant.Presentation.Controls"
+             mc:Ignorable="d" d:DesignWidth="232" d:DesignHeight="800"
+             x:Class="ED.Assistant.Presentation.Views.Shell.SidebarView"
+             x:DataType="vm:SidebarViewModel"
+             Width="{Binding Width}"
+             ClipToBounds="True"
+             Background="{StaticResource SidebarBackgroundBrush}">
+	<!--
+		Navigation sidebar. Full: 232 px, quick search, favorites, top-level pages and collapsible groups.
+		Collapsed: a 64 px icon rail; a group icon opens its pages in a flyout (hover or click).
+		Settings stays fixed at the bottom in both. Only the visible mode is laid out and rendered.
+		Sizes (Shell.axaml): items 40 px high, icons 20 px, titles 14 px, categories 11 px uppercase,
+		corner radius 8, animations 200 ms.
+	-->
+	<UserControl.Resources>
+		<!-- A page's icon: the design's picture, or a Material icon (plugin pages, pages without one) -->
+		<DataTemplate x:Key="NavIcon" x:DataType="vm:NavigationItemViewModel">
+			<Panel Width="20" Height="20">
+				<Image Width="20" Height="20"
+				       Source="{Binding IconPath, Converter={StaticResource AssetImageConverter}}"
+				       IsVisible="{Binding HasIconPath}"/>
+				<materialIcons:MaterialIcon Kind="{Binding MaterialIcon}"
+				                            Width="20" Height="20"
+				                            Foreground="{StaticResource PrimaryTextBrush}"
+				                            IsVisible="{Binding !HasIconPath}"/>
+			</Panel>
+		</DataTemplate>
+
+		<!-- A page of the full sidebar: icon, title, activity badge, favorite star (shown on hover) -->
+		<DataTemplate x:Key="NavItem" x:DataType="vm:NavigationItemViewModel">
+			<Button Classes="ed-nav"
+			        Classes.active="{Binding IsActive}"
+			        Command="{Binding Command}">
+				<Button.ContextFlyout>
+					<MenuFlyout>
+						<MenuItem Header="{Binding FavoriteMenuText}" Command="{Binding ToggleFavoriteCommand}"/>
+						<MenuItem Header="Move up" Command="{Binding MoveFavoriteUpCommand}" IsVisible="{Binding IsFavorite}"/>
+						<MenuItem Header="Move down" Command="{Binding MoveFavoriteDownCommand}" IsVisible="{Binding IsFavorite}"/>
+					</MenuFlyout>
+				</Button.ContextFlyout>
+				<Grid ColumnDefinitions="20,*,Auto,Auto" ColumnSpacing="12">
+					<ContentControl Grid.Column="0" Content="{Binding}" ContentTemplate="{StaticResource NavIcon}"/>
+					<TextBlock Grid.Column="1" Classes="ed-nav-title" Text="{Binding Title}"/>
+					<Border Grid.Column="2"
+					        Classes="ed-nav-badge"
+					        IsVisible="{Binding HasBadge}"
+					        ToolTip.Tip="{Binding BadgeToolTip}">
+						<TextBlock Text="{Binding BadgeText}"/>
+					</Border>
+					<Button Grid.Column="3"
+					        Classes="ed-nav-star"
+					        Classes.on="{Binding IsFavorite}"
+					        Command="{Binding ToggleFavoriteCommand}"
+					        ToolTip.Tip="{Binding FavoriteMenuText}">
+						<Panel>
+							<materialIcons:MaterialIcon Kind="Star" Width="14" Height="14" IsVisible="{Binding IsFavorite}"/>
+							<materialIcons:MaterialIcon Kind="StarOutline" Width="14" Height="14" IsVisible="{Binding !IsFavorite}"/>
+						</Panel>
+					</Button>
+				</Grid>
+			</Button>
+		</DataTemplate>
+
+		<!-- A page in a rail flyout: a click navigates and closes the flyout -->
+		<DataTemplate x:Key="FlyoutItem" x:DataType="vm:NavigationItemViewModel">
+			<Button Classes="ed-nav"
+			        Classes.active="{Binding IsActive}"
+			        Command="{Binding Command}"
+			        Click="OnFlyoutItemClick">
+				<Grid ColumnDefinitions="20,*,Auto" ColumnSpacing="12">
+					<ContentControl Grid.Column="0" Content="{Binding}" ContentTemplate="{StaticResource NavIcon}"/>
+					<TextBlock Grid.Column="1" Classes="ed-nav-title" Text="{Binding Title}"/>
+					<Border Grid.Column="2"
+					        Classes="ed-nav-badge"
+					        IsVisible="{Binding HasBadge}"
+					        ToolTip.Tip="{Binding BadgeToolTip}">
+						<TextBlock Text="{Binding BadgeText}"/>
+					</Border>
+				</Grid>
+			</Button>
+		</DataTemplate>
+
+		<!-- A top-level page on the rail (Dashboard) -->
+		<DataTemplate x:Key="RailItem" x:DataType="vm:NavigationItemViewModel">
+			<Button Classes="ed-rail"
+			        Classes.active="{Binding IsActive}"
+			        Command="{Binding Command}"
+			        ToolTip.Tip="{Binding Title}"
+			        ToolTip.Placement="Right">
+				<Panel>
+					<ContentControl Content="{Binding}" ContentTemplate="{StaticResource NavIcon}"/>
+					<Ellipse Classes="ed-activity-dot rail" IsVisible="{Binding HasBadge}"/>
+				</Panel>
+			</Button>
+		</DataTemplate>
+
+		<!-- A group (or the favorites) on the rail: its pages open in a flyout on hover or click -->
+		<DataTemplate x:Key="RailGroup" x:DataType="vm:NavigationGroupViewModel">
+			<Button Classes="ed-rail"
+			        Classes.active="{Binding IsActive}"
+			        Click="OnRailGroupClick"
+			        PointerEntered="OnRailPointerEntered"
+			        PointerExited="OnRailPointerExited">
+				<FlyoutBase.AttachedFlyout>
+					<Flyout Placement="RightEdgeAlignedTop"
+					        HorizontalOffset="10"
+					        OverlayDismissEventPassThrough="True"
+					        FlyoutPresenterClasses="ed-nav-flyout">
+						<StackPanel Width="212" Spacing="2">
+							<TextBlock Classes="ed-nav-category-title" Text="{Binding Title}" Margin="12,6,12,6"/>
+							<ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource FlyoutItem}">
+								<ItemsControl.ItemsPanel>
+									<ItemsPanelTemplate>
+										<StackPanel Spacing="2"/>
+									</ItemsPanelTemplate>
+								</ItemsControl.ItemsPanel>
+							</ItemsControl>
+						</StackPanel>
+					</Flyout>
+				</FlyoutBase.AttachedFlyout>
+				<Panel>
+					<materialIcons:MaterialIcon Kind="{Binding Icon}" Width="22" Height="22"/>
+					<Ellipse Classes="ed-activity-dot rail" IsVisible="{Binding HasActivity}"/>
+				</Panel>
+			</Button>
+		</DataTemplate>
+
+		<!-- Sidebar options: the accordion mode and opening / closing every group at once -->
+		<MenuFlyout x:Key="SidebarOptions">
+			<MenuItem Header="Accordion mode (one group open)"
+			          ToggleType="CheckBox"
+			          IsChecked="{Binding IsAccordionMode, Mode=OneWay}"
+			          Command="{Binding ToggleAccordionModeCommand}"/>
+			<Separator/>
+			<MenuItem Header="Expand all groups" Command="{Binding ExpandAllCommand}"/>
+			<MenuItem Header="Collapse all groups" Command="{Binding CollapseAllCommand}"/>
+		</MenuFlyout>
+	</UserControl.Resources>
+
+	<Panel>
+		<Image Classes="ed-art"
+		       Source="/Assets/UI/Art/sidebar-planet.png"
+		       Width="207" Height="296"
+		       HorizontalAlignment="Left"
+		       VerticalAlignment="Bottom"/>
+
+		<!-- Full sidebar -->
+		<Grid Classes="ed-sidebar-pane"
+		      RowDefinitions="Auto,*,Auto"
+		      IsVisible="{Binding IsFull}">
+
+			<Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4" Margin="12,16,12,10">
+				<Button Grid.Column="0"
+				        Classes="ed-quick-search"
+				        Command="{Binding QuickSearch.OpenCommand}"
+				        ToolTip.Tip="Go to any page by typing its name">
+					<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+						<materialIcons:MaterialIcon Kind="Magnify" Width="16" Height="16"/>
+						<TextBlock Grid.Column="1" Classes="ed-quick-search-text" Text="Search"/>
+						<Border Grid.Column="2" Classes="ed-kbd">
+							<TextBlock Text="{x:Static vm:QuickSearchViewModel.ShortcutText}"/>
+						</Border>
+					</Grid>
+				</Button>
+				<Button Grid.Column="1"
+				        Classes="ed-sidebar-tool"
+				        ToolTip.Tip="Sidebar options"
+				        Flyout="{StaticResource SidebarOptions}">
+					<materialIcons:MaterialIcon Kind="DotsVertical" Width="18" Height="18"/>
+				</Button>
+				<Button Grid.Column="2"
+				        Classes="ed-sidebar-tool"
+				        Command="{Binding ToggleCollapsedCommand}"
+				        ToolTip.Tip="{Binding ToggleToolTip}">
+					<materialIcons:MaterialIcon Kind="DockLeft" Width="18" Height="18"/>
+				</Button>
+			</Grid>
+
+			<ScrollViewer Grid.Row="1"
+			              Classes="ed-sidebar-scroll"
+			              VerticalScrollBarVisibility="Auto"
+			              HorizontalScrollBarVisibility="Disabled">
+				<StackPanel Margin="12,0,12,12" Spacing="2">
+
+					<!-- Favorites: pinned from a page's star or menu, reordered by dragging -->
+					<StackPanel Spacing="2" IsVisible="{Binding HasFavorites}">
+						<StackPanel Classes="ed-nav-category-row"
+						            Orientation="Horizontal"
+						            Spacing="6"
+						            Background="Transparent"
+						            ToolTip.Tip="Drag the pages to reorder them">
+							<materialIcons:MaterialIcon Kind="StarOutline" Width="13" Height="13" Foreground="{StaticResource FavoriteBrush}"/>
+							<TextBlock Classes="ed-nav-category-title" Text="FAVORITES"/>
+						</StackPanel>
+						<ItemsControl x:Name="FavoritesList"
+						              ItemsSource="{Binding Favorites}"
+						              ItemTemplate="{StaticResource NavItem}">
+							<ItemsControl.ItemsPanel>
+								<ItemsPanelTemplate>
+									<StackPanel Spacing="2"/>
+								</ItemsPanelTemplate>
+							</ItemsControl.ItemsPanel>
+						</ItemsControl>
+						<Border Classes="ed-divider" Margin="4,10,4,8"/>
+					</StackPanel>
+
+					<ItemsControl ItemsSource="{Binding TopItems}" ItemTemplate="{StaticResource NavItem}">
+						<ItemsControl.ItemsPanel>
+							<ItemsPanelTemplate>
+								<StackPanel Spacing="2"/>
+							</ItemsPanelTemplate>
+						</ItemsControl.ItemsPanel>
+					</ItemsControl>
+
+					<ItemsControl ItemsSource="{Binding Groups}">
+						<ItemsControl.ItemTemplate>
+							<DataTemplate x:DataType="vm:NavigationGroupViewModel">
+								<StackPanel Spacing="2">
+									<Button Classes="ed-nav-category"
+									        Classes.expanded="{Binding IsExpanded}"
+									        Command="{Binding ToggleCommand}">
+										<Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+											<TextBlock Classes="ed-nav-category-title" Text="{Binding Title}"/>
+											<Ellipse Grid.Column="1"
+											         Classes="ed-activity-dot"
+											         IsVisible="{Binding ShowCollapsedActivity}"/>
+											<materialIcons:MaterialIcon Grid.Column="2"
+											                            Classes="ed-chevron"
+											                            Kind="ChevronDown"/>
+										</Grid>
+									</Button>
+									<controls:CollapsiblePanel IsExpanded="{Binding IsExpanded}">
+										<ItemsControl ItemsSource="{Binding Items}" ItemTemplate="{StaticResource NavItem}">
+											<ItemsControl.ItemsPanel>
+												<ItemsPanelTemplate>
+													<StackPanel Spacing="2"/>
+												</ItemsPanelTemplate>
+											</ItemsControl.ItemsPanel>
+										</ItemsControl>
+									</controls:CollapsiblePanel>
+								</StackPanel>
+							</DataTemplate>
+						</ItemsControl.ItemTemplate>
+					</ItemsControl>
+				</StackPanel>
+			</ScrollViewer>
+
+			<!-- Settings: fixed at the bottom -->
+			<StackPanel Grid.Row="2" Margin="12,0,12,12">
+				<Border Classes="ed-divider" Margin="4,0,4,8"/>
+				<Button Classes="ed-nav" Command="{Binding SettingsItem.Command}">
+					<Grid ColumnDefinitions="20,*" ColumnSpacing="12">
+						<Image Width="20" Height="20"
+						       Source="/Assets/UI/Icons/nav-settings.png"/>
+						<TextBlock Grid.Column="1" Classes="ed-nav-title" Text="Settings"/>
+					</Grid>
+				</Button>
+			</StackPanel>
+		</Grid>
+
+		<!-- Collapsed: icon rail -->
+		<Grid Classes="ed-sidebar-pane"
+		      RowDefinitions="Auto,*,Auto"
+		      IsVisible="{Binding IsCollapsed}">
+
+			<StackPanel Grid.Row="0" Margin="12,16,12,6" Spacing="6">
+				<Button Classes="ed-rail"
+				        Command="{Binding ToggleCollapsedCommand}"
+				        ToolTip.Tip="{Binding ToggleToolTip}"
+				        ToolTip.Placement="Right">
+					<materialIcons:MaterialIcon Kind="DockLeft" Width="20" Height="20"/>
+				</Button>
+				<Border Classes="ed-divider" Margin="4,4"/>
+				<Button Classes="ed-rail"
+				        Command="{Binding QuickSearch.OpenCommand}"
+				        ToolTip.Tip="{x:Static vm:QuickSearchViewModel.ShortcutText}"
+				        ToolTip.Placement="Right">
+					<materialIcons:MaterialIcon Kind="Magnify" Width="20" Height="20"/>
+				</Button>
+			</StackPanel>
+
+			<ScrollViewer Grid.Row="1"
+			              Classes="ed-sidebar-scroll"
+			              VerticalScrollBarVisibility="Hidden"
+			              HorizontalScrollBarVisibility="Disabled">
+				<StackPanel Margin="12,0,12,12" Spacing="6">
+					<ContentControl Content="{Binding FavoritesGroup}"
+					                ContentTemplate="{StaticResource RailGroup}"
+					                IsVisible="{Binding HasFavorites}"/>
+					<ItemsControl ItemsSource="{Binding TopItems}" ItemTemplate="{StaticResource RailItem}">
+						<ItemsControl.ItemsPanel>
+							<ItemsPanelTemplate>
+								<StackPanel Spacing="6"/>
+							</ItemsPanelTemplate>
+						</ItemsControl.ItemsPanel>
+					</ItemsControl>
+					<ItemsControl ItemsSource="{Binding Groups}" ItemTemplate="{StaticResource RailGroup}">
+						<ItemsControl.ItemsPanel>
+							<ItemsPanelTemplate>
+								<StackPanel Spacing="6"/>
+							</ItemsPanelTemplate>
+						</ItemsControl.ItemsPanel>
+					</ItemsControl>
+				</StackPanel>
+			</ScrollViewer>
+
+			<!-- Settings: fixed at the bottom -->
+			<StackPanel Grid.Row="2" Margin="12,0,12,12">
+				<Border Classes="ed-divider" Margin="4,0,4,8"/>
+				<Button Classes="ed-rail"
+				        Command="{Binding SettingsItem.Command}"
+				        ToolTip.Tip="Settings"
+				        ToolTip.Placement="Right">
+					<Image Width="20" Height="20"
+					       Source="/Assets/UI/Icons/nav-settings.png"/>
+				</Button>
+			</StackPanel>
+		</Grid>
+	</Panel>
+</UserControl>
