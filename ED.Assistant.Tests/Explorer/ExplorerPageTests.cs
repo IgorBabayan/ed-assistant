@@ -186,39 +186,26 @@ public sealed class ExplorerPageTests : IDisposable
     }
 
     [Theory]
-    [InlineData("Earthlike body", true, false, false)]
-    [InlineData("Water world", false, true, false)]
-    [InlineData("Ammonia world", false, false, true)]
-    [InlineData("ammonia world", false, false, true)]
-    [InlineData("High metal content body", false, false, false)]
-    [InlineData("Gas giant with ammonia based life", false, false, false)]
-    public void Row_HighlightsValuableWorlds(string planetClass, bool earthlike, bool waterWorld, bool ammoniaWorld)
-    {
-        var row = ExplorerItemViewModel.From(Body(1, "B", planetClass, 1_000), 1, false);
-
-        Assert.Equal(earthlike, row.IsEarthlike);
-        Assert.Equal(waterWorld, row.IsWaterWorld);
-        Assert.Equal(ammoniaWorld, row.IsAmmoniaWorld);
-    }
+    [InlineData("Earthlike body", true)]
+    [InlineData("earthlike BODY", true)]
+    [InlineData("Water world", false)]
+    [InlineData("Ammonia world", false)]
+    [InlineData("High metal content body", false)]
+    public void Row_HighlightsEarthlikeWorlds(string planetClass, bool earthlike)
+        => Assert.Equal(earthlike, ExplorerItemViewModel.From(Body(1, "B", planetClass, 1_000), 1, false).IsEarthlike);
 
     [Theory]
-    [InlineData("High metal content body", true, true)]    // terraformable: announced, so yellow
-    [InlineData("Earthlike body", false, true)]
-    [InlineData("High metal content body", false, false)]
-    [InlineData("Icy body", false, false)]
-    public void Row_MarksValuablePlanets_AsTheVoiceAnnouncesThem(string planetClass, bool terraformable, bool valuable)
+    [InlineData(1_971_272, true)]     // terraformable HMC, mapped
+    [InlineData(1_199_337, true)]     // water world, mapped
+    [InlineData(1_000_001, true)]
+    [InlineData(1_000_000, false)]    // more than a million only
+    [InlineData(426_264, false)]      // terraformable HMC, not mapped: valuable but under a million
+    [InlineData(259_343, false)]      // water world, not mapped
+    public void Row_IsYellow_OnlyAboveAMillion(long value, bool high)
     {
-        var row = ExplorerItemViewModel.From(Body(1, "B", planetClass, 1_000, terraformable: terraformable), 1, false);
+        var body = Body(1, "B", "High metal content body", value, terraformable: true);
 
-        Assert.Equal(valuable, row.IsValuable);
-    }
-
-    [Fact]
-    public void Row_FollowsTheStoredFlag()
-    {
-        var body = Body(1, "B", "Icy body", 500);
-        body.IsValuable = true;
-
-        Assert.True(ExplorerItemViewModel.From(body).IsValuable);
+        Assert.Equal(high, ExplorerItemViewModel.From(body, 2, false).IsHighValue);
+        Assert.Equal(1_000_000, ExplorerItemViewModel.HighValue);
     }
 }

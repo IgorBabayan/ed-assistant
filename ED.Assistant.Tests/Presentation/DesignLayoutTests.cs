@@ -457,20 +457,25 @@ public sealed partial class DesignLayoutTests
     }
 
     [Fact]
-    public void Explorer_ValuablePlanetValues_AreYellow_UnlessGreen()
+    public void Explorer_ValuesAboveAMillion_AreYellow_UnlessGreen()
     {
         var path = Path.Combine(Path.GetDirectoryName(ProjectFolder)!, "Plugins", "ED.Assistant.Plugins.Explorer", "Views", "ExplorerView.axaml");
         var view = XDocument.Load(path).Root!;
 
         var value = Assert.Single(view.Descendants(Avalonia + "TextBlock"), e => (string?)e.Attribute("Text") == "{Binding Value}");
-        Assert.Equal("{Binding IsValuable}", (string?)value.Attribute("Classes.valuable"));
+        Assert.Equal("{Binding IsHighValue}", (string?)value.Attribute("Classes.high"));
+        // Yellow means "over a million" only: no class-based yellow left
+        Assert.Null(value.Attribute("Classes.waterworld"));
+        Assert.Null(value.Attribute("Classes.ammonia"));
+        Assert.Null(value.Attribute("Classes.valuable"));
 
         var styles = view.Descendants(Avalonia + "Style").Select(e => (string?)e.Attribute("Selector")).ToList();
-        var valuable = styles.IndexOf("TextBlock.value.valuable");
+        var valuable = styles.IndexOf("TextBlock.value.high");
         var green = styles.IndexOf("TextBlock.value.top, TextBlock.value.earthlike");
         Assert.True(valuable >= 0 && green >= 0);
         // Same priority, the later style wins: the top body and Earth-like worlds stay green
-        Assert.True(valuable < green, "the valuable style must come before the green one");
+        Assert.True(valuable < green, "the yellow style must come before the green one");
+        Assert.DoesNotContain(styles, s => s is not null && (s.Contains(".waterworld") || s.Contains(".ammonia")));
 
         var setter = Assert.Single(view.Descendants(Avalonia + "Style").ElementAt(valuable).Elements(Avalonia + "Setter"));
         Assert.Equal("Foreground", (string?)setter.Attribute("Property"));
