@@ -67,11 +67,11 @@
 			</Button>
 		</DataTemplate>
 
-		<!-- A page in a rail flyout: a click navigates and closes the flyout -->
+		<!-- A page in a rail flyout: the click closes the flyout and navigates (in code-behind, no Command
+		     binding: closing the flyout detaches the button, and a bound Command would be gone by then) -->
 		<DataTemplate x:Key="FlyoutItem" x:DataType="vm:NavigationItemViewModel">
 			<Button Classes="ed-nav"
 			        Classes.active="{Binding IsActive}"
-			        Command="{Binding Command}"
 			        Click="OnFlyoutItemClick">
 				<Grid ColumnDefinitions="20,*,Auto" ColumnSpacing="12">
 					<ContentControl Grid.Column="0" Content="{Binding}" ContentTemplate="{StaticResource NavIcon}"/>

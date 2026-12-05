@@ -368,6 +368,19 @@ public sealed class SidebarViewModelTests
     }
 
     [Fact]
+    public void RailFlyoutPage_Navigates()
+    {
+        var opened = 0;
+        var page = new NavigationItemViewModel("System", MaterialIconKind.Circle, new RelayCommand(() => opened++), typeof(SystemPage));
+        var blocked = new NavigationItemViewModel("Ship", MaterialIconKind.Circle, new RelayCommand(() => opened++, () => false), typeof(ShipPage));
+
+        Assert.True(ED.Assistant.Presentation.Views.Shell.SidebarView.Navigate(page));
+        Assert.False(ED.Assistant.Presentation.Views.Shell.SidebarView.Navigate(blocked));
+        Assert.False(ED.Assistant.Presentation.Views.Shell.SidebarView.Navigate(null));
+        Assert.Equal(1, opened);
+    }
+
+    [Fact]
     public void QuickSearch_ListsEveryPageAndSettings()
     {
         var sidebar = Create(new MemorySidebarStore());

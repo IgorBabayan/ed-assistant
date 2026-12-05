@@ -112,6 +112,28 @@
 	<SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="{StaticResource PrimaryButtonHoverBackground}" />
 	<SolidColorBrush x:Key="CheckBoxCheckGlyphForegroundChecked" Color="{StaticResource PrimaryButtonText}" />
 
+	<!-- Context menus and menu flyouts: the card surface and the sidebar's hover / selected fills
+	     instead of Fluent's grey, whatever the OS theme -->
+	<SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="{StaticResource CardBackground}" />
+	<SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="{StaticResource CardBorder}" />
+	<SolidColorBrush x:Key="MenuFlyoutItemBackground" Color="Transparent" />
+	<SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="{StaticResource NavHoverBackground}" />
+	<SolidColorBrush x:Key="MenuFlyoutItemBackgroundPressed" Color="{StaticResource NavSelectedBackground}" />
+	<SolidColorBrush x:Key="MenuFlyoutItemBackgroundDisabled" Color="Transparent" />
+	<SolidColorBrush x:Key="MenuFlyoutItemForeground" Color="{StaticResource PrimaryText}" />
+	<SolidColorBrush x:Key="MenuFlyoutItemForegroundPointerOver" Color="{StaticResource PrimaryText}" />
+	<SolidColorBrush x:Key="MenuFlyoutItemForegroundPressed" Color="{StaticResource PrimaryText}" />
+	<SolidColorBrush x:Key="MenuFlyoutItemForegroundDisabled" Color="#5E7889" />
+	<SolidColorBrush x:Key="MenuFlyoutItemKeyboardAcceleratorTextForeground" Color="{StaticResource SecondaryText}" />
+	<SolidColorBrush x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundPointerOver" Color="{StaticResource SecondaryText}" />
+	<SolidColorBrush x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundPressed" Color="{StaticResource SecondaryText}" />
+	<SolidColorBrush x:Key="MenuFlyoutItemKeyboardAcceleratorTextForegroundDisabled" Color="#5E7889" />
+	<SolidColorBrush x:Key="MenuFlyoutSubItemChevron" Color="{StaticResource SecondaryText}" />
+	<SolidColorBrush x:Key="MenuFlyoutSubItemChevronPointerOver" Color="{StaticResource PrimaryText}" />
+	<SolidColorBrush x:Key="MenuFlyoutSubItemChevronPressed" Color="{StaticResource PrimaryText}" />
+	<SolidColorBrush x:Key="MenuFlyoutSubItemChevronSubMenuOpened" Color="{StaticResource PrimaryText}" />
+	<SolidColorBrush x:Key="MenuFlyoutSubItemChevronDisabled" Color="#5E7889" />
+
 	<!-- Inputs: search boxes, numeric fields -->
 	<Color x:Key="InputBackground">#0A1C29</Color>
 	<SolidColorBrush x:Key="InputBackgroundBrush" Color="{StaticResource InputBackground}" />

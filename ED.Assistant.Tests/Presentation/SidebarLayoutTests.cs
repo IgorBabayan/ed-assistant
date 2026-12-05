@@ -124,6 +124,42 @@ public sealed class SidebarLayoutTests
     }
 
     [Fact]
+    public void FlyoutPages_NavigateFromTheClickHandler_NotABoundCommand()
+    {
+        // Closing the flyout detaches its buttons: a bound Command is gone before Button runs it (regression:
+        // pages picked from the collapsed rail did not open)
+        var item = Sidebar().Descendants(Avalonia + "DataTemplate").Single(e => (string?)e.Attribute(Xaml + "Key") == "FlyoutItem");
+        var button = Assert.Single(item.Elements(Avalonia + "Button"));
+
+        Assert.Equal("OnFlyoutItemClick", (string?)button.Attribute("Click"));
+        Assert.Null(button.Attribute("Command"));
+    }
+
+    [Theory]
+    [InlineData("MenuFlyoutPresenterBackground", "{StaticResource CardBackground}")]
+    [InlineData("MenuFlyoutPresenterBorderBrush", "{StaticResource CardBorder}")]
+    [InlineData("MenuFlyoutItemBackgroundPointerOver", "{StaticResource NavHoverBackground}")]
+    [InlineData("MenuFlyoutItemBackgroundPressed", "{StaticResource NavSelectedBackground}")]
+    [InlineData("MenuFlyoutItemForeground", "{StaticResource PrimaryText}")]
+    [InlineData("MenuFlyoutItemForegroundPointerOver", "{StaticResource PrimaryText}")]
+    public void ContextMenus_UseTheAppColours(string key, string color)
+    {
+        var theme = Load("Presentation/Styles/Theme.axaml");
+
+        var brush = Assert.Single(theme.Elements(Avalonia + "SolidColorBrush"), e => (string?)e.Attribute(Xaml + "Key") == key);
+        Assert.Equal(color, (string?)brush.Attribute("Color"));
+    }
+
+    [Fact]
+    public void ContextMenus_AreRoundedLikeTheCards()
+    {
+        Assert.Equal("8", Setter("MenuFlyoutPresenter, ContextMenu", "CornerRadius"));
+        Assert.Equal("6", Setter("MenuItem", "CornerRadius"));
+        Assert.Equal("{StaticResource DividerBrush}", Setter("MenuFlyoutPresenter Separator, ContextMenu Separator", "Background"));
+        Assert.Equal("{StaticResource PrimaryAccentBrush}", Setter("MenuItem:checked", "Foreground"));
+    }
+
+    [Fact]
     public void Groups_OpenWithTheCollapsiblePanel()
     {
         var panel = Assert.Single(Sidebar().Descendants(Controls + "CollapsiblePanel"));

@@ -541,6 +541,26 @@
 		<Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
 	</Style>
 
+	<!-- Context menus and menu flyouts: rounded card with rounded items (colours: Theme.axaml, MenuFlyout*) -->
+	<Style Selector="MenuFlyoutPresenter, ContextMenu">
+		<Setter Property="CornerRadius" Value="8"/>
+		<Setter Property="Padding" Value="4"/>
+		<Setter Property="BorderThickness" Value="1"/>
+	</Style>
+	<Style Selector="MenuItem">
+		<Setter Property="CornerRadius" Value="6"/>
+		<Setter Property="Padding" Value="10,7"/>
+		<Setter Property="FontSize" Value="13"/>
+	</Style>
+	<Style Selector="MenuItem:checked">
+		<Setter Property="Foreground" Value="{StaticResource PrimaryAccentBrush}"/>
+	</Style>
+	<Style Selector="MenuFlyoutPresenter Separator, ContextMenu Separator">
+		<Setter Property="Background" Value="{StaticResource DividerBrush}"/>
+		<Setter Property="Margin" Value="6,4"/>
+		<Setter Property="Height" Value="1"/>
+	</Style>
+
 	<!-- Click-to-copy text (CopyableTextBlock, system names): looks like a link, a click copies it.
 	     Last in the file so it wins over the text roles above. Transparent background: the whole
 	     text box takes the click, not only the glyphs. -->

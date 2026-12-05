@@ -87,8 +87,24 @@ public partial class SidebarView : UserControl
 
 	private void OnFlyoutItemClick(object? sender, RoutedEventArgs e)
 	{
+		// Read the page first: once the flyout is closed its content has no DataContext any more
+		var page = (sender as StyledElement)?.DataContext as NavigationItemViewModel;
+		e.Handled = true;
+
 		_openFlyout?.Hide();
 		_openFlyout = null;
+
+		Navigate(page);
+	}
+
+	/// <summary>Runs the page's navigation command; nothing for a missing page or one that can't open now.</summary>
+	internal static bool Navigate(NavigationItemViewModel? page)
+	{
+		if (page?.Command is not { } command || !command.CanExecute(null))
+			return false;
+
+		command.Execute(null);
+		return true;
 	}
 
 	private void ShowRailFlyout(Button button, FlyoutShowMode mode)
