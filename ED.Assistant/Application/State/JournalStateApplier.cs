@@ -130,6 +130,22 @@ internal class JournalStateApplier : IJournalStateApplier
 	public async Task ApplyFromLinesAsync(JournalState state, IAsyncEnumerable<string> lines,
 		CancellationToken cancellationToken = default)
 	{
+		var dispatcher = CreateDispatcher(state);
+		await dispatcher.DispatchAsync(CaptureAsync(state.Log, lines, cancellationToken), cancellationToken).ConfigureAwait(false);
+	}
+
+	private static readonly Lazy<IReadOnlySet<string>> Subscribed =
+		new(() => CreateDispatcher(new JournalState()).EventNames);
+
+	/// <summary>
+	/// The events that change the state (case-insensitive). Any other line only shows on the Journal
+	/// page: the journal cache keeps just these for files read before.
+	/// </summary>
+	public static IReadOnlySet<string> SubscribedEvents => Subscribed.Value;
+
+	/// <summary>Every handler of the state, on a new dispatcher bound to <paramref name="state"/>.</summary>
+	private static JournalEventDispatcher CreateDispatcher(JournalState state)
+	{
 		// Used through their interfaces: the applier only depends on the dispatch/aggregate contracts
 		var dispatcher = new JournalEventDispatcher();
 		var aggregator = new JournalStateAggregator(dispatcher);
@@ -344,8 +360,7 @@ internal class JournalStateApplier : IJournalStateApplier
 			"CarrierJump",
 			ApplyLocation);
 
-		await dispatcher.DispatchAsync(CaptureAsync(state.Log, lines, cancellationToken), cancellationToken).ConfigureAwait(false);
-		return;
+		return dispatcher;
 
 		// Session counters only exist after a login
 		void Count(Func<SessionStats, SessionStats> change)
@@ -773,21 +788,29 @@ internal class JournalStateApplier : IJournalStateApplier
 	{
 		foreach (var filePath in filePaths)
 		{
-			// Synchronous handle: the load runs on a pool thread, and one 64 KB read per block costs
-			// less than an overlapped read per 4 KB
-			await using var stream = new FileStream(filePath, new FileStreamOptions
-			{
-				Mode = FileMode.Open,
-				Access = FileAccess.Read,
-				Share = FileShare.ReadWrite,
-				Options = FileOptions.SequentialScan,
-				BufferSize = 0
-			});
-
-			using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, ReadBufferSize);
-
-			while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
+			await foreach (var line in ReadFileLinesAsync(filePath, cancellationToken).ConfigureAwait(false))
 				yield return line;
 		}
+	}
+
+	/// <summary>One journal file's lines, as the state reads them.</summary>
+	internal static async IAsyncEnumerable<string> ReadFileLinesAsync(string filePath,
+		[EnumeratorCancellation] CancellationToken cancellationToken = default)
+	{
+		// Synchronous handle: the load runs on a pool thread, and one 64 KB read per block costs
+		// less than an overlapped read per 4 KB
+		await using var stream = new FileStream(filePath, new FileStreamOptions
+		{
+			Mode = FileMode.Open,
+			Access = FileAccess.Read,
+			Share = FileShare.ReadWrite,
+			Options = FileOptions.SequentialScan,
+			BufferSize = 0
+		});
+
+		using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true, ReadBufferSize);
+
+		while (await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
+			yield return line;
 	}
 }

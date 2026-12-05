@@ -74,6 +74,9 @@ internal sealed class JournalEventDispatcher : IJournalEventDispatcher
 
 	public void OnAny(Action<IJournalEvent> handler) => _anySubscriptions.Add(handler);
 
+	/// <summary>The event names something listens to (case-insensitive).</summary>
+	public IReadOnlySet<string> EventNames => new HashSet<string>(_subscriptions.Keys, StringComparer.OrdinalIgnoreCase);
+
 	public void On<TEvent>(string eventName, Action<TEvent> handler)
 		where TEvent : IJournalEvent
 	{

@@ -1,4 +1,6 @@
 using System.Xml.Linq;
+using ED.Assistant.Application.State;
+using ED.Assistant.Domain.Events;
 using ED.Assistant.Domain.Colonisation;
 using ED.Assistant.Presentation.ViewModels.Colonisation;
 using ED.Assistant.Tests.Colonisation;
@@ -25,6 +27,39 @@ public sealed class ColonisationPageTests
         Assert.Equal(ColonisationTests.Site, vm.SelectedProject?.MarketId);
         Assert.Equal("600 t", vm.Detail.Remaining);
         Assert.Equal("1 trip of 720 t", vm.Detail.Trips);
+    }
+
+    [Fact]
+    public void StopsListeningToTheJournal_WhenDisposed()
+    {
+        var store = new CountingStore();
+        var vm = new ColonisationViewModel(new NoopLoader(), store, PageServices.Cache());
+        Assert.Equal(1, store.Listeners);
+
+        vm.Dispose();
+
+        Assert.Equal(0, store.Listeners);
+    }
+
+    private sealed class CountingStore : IJournalStateStore
+    {
+        private EventHandler<JournalState>? _changed;
+
+        public int Listeners => _changed?.GetInvocationList().Length ?? 0;
+
+        public JournalState CurrentState { get; private set; } = new();
+
+        public event EventHandler<JournalState>? StateChanged
+        {
+            add => _changed += value;
+            remove => _changed -= value;
+        }
+
+        public void Update(JournalState state)
+        {
+            CurrentState = state;
+            _changed?.Invoke(this, state);
+        }
     }
 
     [Fact]

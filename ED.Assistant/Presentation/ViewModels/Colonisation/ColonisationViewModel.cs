@@ -51,6 +51,8 @@ public partial class ColonisationViewModel : LoadableViewModel
 	{
 		if (_markets is not null)
 			_markets.MarketChanged -= OnMarketChanged;
+		// The base stops listening to the journal state: without it the page stayed subscribed
+		base.OnDispose();
 	}
 
 	// Background thread: only the selected site's detail changes

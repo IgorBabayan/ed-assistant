@@ -36,6 +36,12 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 	private FileSystemWatcher? _watcher;
 	private CancellationTokenSource? _cancellation;
 	private Task _worker = Task.CompletedTask;
+
+	// The folder is listed only when a journal appeared, another one changed, or the watcher
+	// overflowed; otherwise each change reads just the journal being written. A folder holds
+	// years of journals: listing and sorting them on every write (several times a second) was waste.
+	private int _rescan = 1;
+	private volatile string? _currentName;
 	
 	public bool IsRunning => _watcher is not null;
 
@@ -78,13 +84,20 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 		{
 			NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size
 		};
-		watcher.Changed += (_, _) => changes.Writer.TryWrite(true);
-		watcher.Created += (_, _) => changes.Writer.TryWrite(true);
-		watcher.Renamed += (_, _) => changes.Writer.TryWrite(true);
+		Interlocked.Exchange(ref _rescan, 1);
+		_currentName = currentFile is null ? null : IOPath.GetFileName(currentFile);
+		watcher.Changed += (_, e) =>
+		{
+			if (!string.Equals(e.Name, _currentName, StringComparison.Ordinal))
+				Interlocked.Exchange(ref _rescan, 1);
+			changes.Writer.TryWrite(true);
+		};
+		watcher.Created += (_, _) => Rescan(changes.Writer);
+		watcher.Renamed += (_, _) => Rescan(changes.Writer);
 		watcher.Error += (_, e) =>
 		{
 			Debug.WriteLine($"Journal watcher error: {e.GetException()}");
-			changes.Writer.TryWrite(true);
+			Rescan(changes.Writer);
 		};
 
 		try
@@ -194,8 +207,9 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 
 			try
 			{
-				var files = Directory.EnumerateFiles(folder, "Journal.*.log")
-                    .OrderBy(IOPath.GetFileName, StringComparer.Ordinal).ToArray();
+				var files = currentFile is null || Interlocked.Exchange(ref _rescan, 0) == 1
+					? ListFrom(folder, currentFile)
+					: [currentFile];
                 foreach (var path in files)
                 {
                     if (currentFile is not null && string.CompareOrdinal(IOPath.GetFileName(path), IOPath.GetFileName(currentFile)) < 0)
@@ -207,6 +221,7 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
                     }
                     position = await ReadNewLinesAsync(path, position, cancellationToken);
                 }
+				_currentName = currentFile is null ? null : IOPath.GetFileName(currentFile);
 			}
 			catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
 			{
@@ -214,9 +229,29 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 			}
 			catch (Exception ex)
 			{
+				Interlocked.Exchange(ref _rescan, 1); // the journal may have moved: list again next time
 				Debug.WriteLine($"Journal read failed: {ex}");
 			}
 		}
+	}
+
+	private void Rescan(ChannelWriter<bool> changes)
+	{
+		Interlocked.Exchange(ref _rescan, 1);
+		changes.TryWrite(true);
+	}
+
+	/// <summary>The journals from <paramref name="currentFile"/> on (by name, so by time), oldest first.</summary>
+	internal static string[] ListFrom(string folder, string? currentFile)
+	{
+		var current = currentFile is null ? null : IOPath.GetFileName(currentFile);
+		// Filter before sorting: only the newest one or two journals are left to sort
+		return
+		[
+			.. Directory.EnumerateFiles(folder, "Journal.*.log")
+				.Where(path => current is null || string.CompareOrdinal(IOPath.GetFileName(path), current) >= 0)
+				.OrderBy(IOPath.GetFileName, StringComparer.Ordinal)
+		];
 	}
 
 	private async Task<long> ReadNewLinesAsync(string path, long position, CancellationToken cancellationToken)
@@ -319,29 +354,42 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 		stream.Seek(position, SeekOrigin.Begin);
 
 		var lines = new List<string>();
-		var buffer = new byte[8192];
-		using var line = new MemoryStream();
-		var offset = position;
+		var buffer = new byte[64 * 1024];
+		// The start of a line that continues in the next block
+		using var carry = new MemoryStream();
+		var blockStart = position;
 		int read;
 		while ((read = await stream.ReadAsync(buffer, cancellationToken)) > 0)
 		{
-			for (var i = 0; i < read; i++)
+			var block = buffer.AsSpan(0, read);
+			var start = 0;
+			int newline;
+			while ((newline = block[start..].IndexOf((byte)'\n')) >= 0)
 			{
-				offset++;
-				if (buffer[i] != (byte)'\n')
+				var end = start + newline;
+				string text;
+				if (carry.Length > 0)
 				{
-					line.WriteByte(buffer[i]);
-					continue;
+					carry.Write(block[start..end]);
+					text = Encoding.UTF8.GetString(carry.GetBuffer(), 0, (int)carry.Length);
+					carry.SetLength(0);
+				}
+				else
+				{
+					text = Encoding.UTF8.GetString(block[start..end]);
 				}
 
-				var text = Encoding.UTF8.GetString(line.GetBuffer(), 0, (int)line.Length).TrimEnd('\r');
+				text = text.TrimEnd('\r');
 				if (position == 0)
 					text = text.TrimStart('\uFEFF');
 				if (!string.IsNullOrWhiteSpace(text))
 					lines.Add(text);
-				line.SetLength(0);
-				position = offset;
+				position = blockStart + end + 1;
+				start = end + 1;
 			}
+
+			carry.Write(block[start..]);
+			blockStart += read;
 		}
 		// Bytes after the last newline are read again once the game completes the record.
 		return (lines, position);
