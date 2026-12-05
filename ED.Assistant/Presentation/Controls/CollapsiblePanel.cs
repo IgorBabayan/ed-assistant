@@ -50,6 +50,9 @@ public class CollapsiblePanel : Decorator
 		set => SetValue(ProgressProperty, value);
 	}
 
+	/// <summary>The <see cref="Progress"/> an open / closed panel settles at.</summary>
+	public static double ProgressFor(bool isExpanded) => isExpanded ? 1d : 0d;
+
 	/// <summary>The height shown for a child of <paramref name="fullHeight"/> at <paramref name="progress"/>.</summary>
 	public static double VisibleHeight(double fullHeight, double progress)
 		=> fullHeight * Math.Clamp(double.IsNaN(progress) ? 0 : progress, 0, 1);
@@ -60,7 +63,9 @@ public class CollapsiblePanel : Decorator
 
 		if (change.Property == IsExpandedProperty)
 		{
-			SetCurrentValue(ProgressProperty, IsExpanded ? 1d : 0d);
+			// A local value, not SetCurrentValue: during a transition the "current" value would be written at
+			// the animation's priority, and when the transition ends the panel would fall back to the old state
+			Progress = ProgressFor(IsExpanded);
 		}
 		else if (change.Property == ProgressProperty || change.Property == ChildProperty)
 		{
