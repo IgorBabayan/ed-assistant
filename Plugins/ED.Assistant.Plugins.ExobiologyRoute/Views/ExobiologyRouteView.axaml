@@ -1,0 +1,173 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:materialIcons="using:Material.Icons.Avalonia"
+             xmlns:views="using:ED.Assistant.Plugins.ExobiologyRoute.Views"
+             xmlns:bio="using:ED.Assistant.Plugins.ExobiologyRoute.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="1402" d:DesignHeight="780"
+             x:Class="ED.Assistant.Plugins.ExobiologyRoute.Views.ExobiologyRouteView"
+             x:DataType="bio:ExobiologyRouteViewModel">
+    <!-- Laid out like the host's pages: the ed-* classes and brushes come from the host theme,
+         so they are looked up at run time (DynamicResource) -->
+    <UserControl.Styles>
+        <Style Selector="Border.bio-planet">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundAltBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource CardCornerRadius}"/>
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+        </Style>
+        <Style Selector="Border.bio-planet.collected">
+            <Setter Property="Opacity" Value="0.55"/>
+        </Style>
+        <Style Selector="TextBlock.bio-message">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.bio-message.error">
+            <Setter Property="Foreground" Value="#EF5350"/>
+        </Style>
+    </UserControl.Styles>
+
+    <!-- One planet: SYSTEM (click to copy for the galaxy map), PLANET, BIOLOGICAL SIGNALS -->
+    <UserControl.DataTemplates>
+        <DataTemplate DataType="bio:BioPlanetRow">
+            <Border Classes="bio-planet"
+                    Classes.collected="{Binding IsCollected}"
+                    ToolTip.Tip="{Binding CollectedTip}">
+                <Grid ColumnDefinitions="*,*,160" ColumnSpacing="12">
+                    <views:CopyableText Grid.Column="0" Classes="ed-text s15 bold" VerticalAlignment="Center"
+                                        TextTrimming="CharacterEllipsis"
+                                        ToolTip.Tip="Click to copy, then paste into the galaxy map"
+                                        Text="{Binding System}"/>
+                    <TextBlock Grid.Column="1" Classes="ed-text s14" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"
+                               Text="{Binding Body}"/>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <materialIcons:MaterialIcon Kind="Leaf" Width="16" Height="16"
+                                                    Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        <TextBlock Classes="ed-text s14" VerticalAlignment="Center" Text="{Binding Signals}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
+
+        <!-- Header -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+            <materialIcons:MaterialIcon Grid.Column="0" Kind="Leaf"
+                                        Width="44" Height="44"
+                                        Foreground="{DynamicResource HeadingTextBrush}"
+                                        VerticalAlignment="Center"/>
+
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Classes="ed-page-title" Text="Exobiology route"/>
+                <TextBlock Classes="ed-page-subtitle" Text="Planets of a Spansh body search with biological signals nobody has sampled yet."/>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Classes="ed-text s15 muted" HorizontalAlignment="Right" Text="{Binding Summary}"/>
+                <TextBlock Classes="ed-text s13 muted" HorizontalAlignment="Right" Text="{Binding Title}"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Import -->
+        <Border Grid.Row="1" Classes="ed-panel" Padding="16,12">
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+                    <TextBox Grid.Column="0" Classes="ed-search"
+                             PlaceholderText="Paste a Spansh body search link, e.g. https://spansh.co.uk/bodies/search/…"
+                             Text="{Binding LinkText}">
+                        <TextBox.InnerLeftContent>
+                            <materialIcons:MaterialIcon Kind="Link"
+                                                        Width="20" Height="20"
+                                                        Margin="10,0,4,0"
+                                                        Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        </TextBox.InnerLeftContent>
+                        <TextBox.KeyBindings>
+                            <KeyBinding Gesture="Enter" Command="{Binding ImportLinkCommand}"/>
+                        </TextBox.KeyBindings>
+                    </TextBox>
+                    <Button Grid.Column="1" Classes="ed-button primary"
+                            ToolTip.Tip="Fetch the search's planets from Spansh"
+                            Command="{Binding ImportLinkCommand}"
+                            Content="Import link"/>
+                    <Button Grid.Column="2" Classes="ed-button"
+                            ToolTip.Tip="Import a CSV exported from a Spansh body search"
+                            CommandParameter="{Binding $parent[UserControl]}"
+                            Command="{Binding ImportFileCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <materialIcons:MaterialIcon Kind="FileDelimitedOutline" Width="18" Height="18"/>
+                            <TextBlock Text="Import CSV..." VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Grid.Column="3" Classes="ed-button"
+                            IsVisible="{Binding HasRoute}"
+                            ToolTip.Tip="Forget this route"
+                            Command="{Binding ClearCommand}"
+                            Content="Clear"/>
+                </Grid>
+                <TextBlock Classes="ed-text s14 bio-message"
+                           Classes.error="{Binding IsError}"
+                           TextWrapping="Wrap"
+                           IsVisible="{Binding HasMessage}"
+                           Text="{Binding Message}"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Planets -->
+        <Border Grid.Row="2" Classes="ed-panel" Padding="16,12">
+            <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8">
+                <!-- Hides the planets Spansh lists genuses for: someone has sampled them -->
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="12,0"
+                      IsVisible="{Binding HasRoute}">
+                    <TextBlock Grid.Column="0" Classes="ed-text s13 muted" VerticalAlignment="Center" TextWrapping="Wrap"
+                               IsVisible="{Binding HasNoCollectedInfo}"
+                               Text="This CSV has no &quot;Genuses&quot; column: sampled planets can't be told apart. Import the search's link to exclude them."/>
+                    <ToggleSwitch Grid.Column="1" x:Name="ExcludeCollectedToggle"
+                                  OnContent="Exclude collected" OffContent="Exclude collected"
+                                  ToolTip.Tip="Hide the planets someone has already sampled (Spansh lists their genuses)"
+                                  IsEnabled="{Binding CanExcludeCollected}"
+                                  IsChecked="{Binding ExcludeCollected}"/>
+                </Grid>
+
+                <Grid Grid.Row="1" ColumnDefinitions="*,*,160" ColumnSpacing="12" Margin="12,0"
+                      IsVisible="{Binding HasRoute}">
+                    <TextBlock Grid.Column="0" Classes="ed-column-title" Text="SYSTEM NAME"/>
+                    <TextBlock Grid.Column="1" Classes="ed-column-title" Text="PLANET"/>
+                    <TextBlock Grid.Column="2" Classes="ed-column-title" Text="BIOLOGICAL SIGNALS"/>
+                </Grid>
+
+                <Panel Grid.Row="2">
+                    <TextBlock Classes="ed-text s15 muted" Margin="12,8" TextWrapping="Wrap"
+                               IsVisible="{Binding !HasRoute}"
+                               Text="Run a body search on spansh.co.uk (for example landable planets with biological signals near you), then paste the results page's link above, or import the CSV it exports."/>
+                    <TextBlock Classes="ed-text s15 muted" Margin="12,8" TextWrapping="Wrap"
+                               IsVisible="{Binding IsFilteredEmpty}"
+                               Text="Every planet of this search has been sampled already. Turn off &quot;Exclude collected&quot; to see them."/>
+
+                    <!-- Searches run to thousands of planets: only the rows on screen are built -->
+                    <ItemsControl x:Name="PlanetList" IsVisible="{Binding HasPlanets}"
+                                  ItemsSource="{Binding Planets}">
+                        <ItemsControl.Template>
+                            <ControlTemplate TargetType="ItemsControl">
+                                <ScrollViewer Classes="ed-scroll"
+                                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsPresenter/>
+                                </ScrollViewer>
+                            </ControlTemplate>
+                        </ItemsControl.Template>
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </Panel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

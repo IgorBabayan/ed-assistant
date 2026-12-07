@@ -1,0 +1,35 @@
+using ED.Assistant.Plugins.ExobiologyRoute.Services;
+using ED.Assistant.Plugins.ExobiologyRoute.ViewModels;
+using ED.Assistant.Plugins.ExobiologyRoute.Views;
+using Material.Icons;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ED.Assistant.Plugins.ExobiologyRoute;
+
+/// <summary>
+/// Lists the planets of a Spansh body search (imported from its link or a CSV export) with their
+/// biological signals, leaving out by default those someone has already sampled.
+/// </summary>
+public sealed class ExobiologyRoutePlugin : IPlugin
+{
+    public string Id => "exobiology-route";
+    public string Name => "Exobiology route";
+    public Version Version => typeof(ExobiologyRoutePlugin).Assembly.GetName().Version ?? new Version(1, 0);
+
+    public void ConfigureServices(IServiceCollection services, IPluginContext context)
+    {
+        services.AddSingleton<IBioRouteStore>(new BioRouteStore(context));
+        services.AddSingleton<ISpanshBodiesClient, SpanshBodiesClient>();
+        services.AddSingleton<IBioRouteFilePicker, BioRouteFilePicker>();
+        services.AddSingleton<IBioRouteService, BioRouteService>();
+        services.AddSingleton<ExobiologyRouteViewModel>();
+    }
+
+    public IEnumerable<PluginPage> GetPages() =>
+    [
+        new PluginPage("Exobiology route", MaterialIconKind.Leaf, typeof(ExobiologyRouteViewModel), () => new ExobiologyRouteView())
+        {
+            Group = PluginPageGroups.Exploration
+        }
+    ];
+}
