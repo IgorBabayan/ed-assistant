@@ -1032,17 +1032,6 @@
 								</StackPanel>
 							</Grid>
 
-							<StackPanel Orientation="Horizontal" Spacing="12">
-								<ToggleSwitch OnContent="" OffContent=""
-								              VerticalAlignment="Center"
-								              IsEnabled="{Binding Plugins.IsShopConfigured}"
-								              IsChecked="{Binding AutoUpdatePlugins, Mode=TwoWay}"/>
-								<TextBlock Classes="ed-label"
-								           VerticalAlignment="Center"
-								           ToolTip.Tip="Checked in the background after startup; updates take effect the next time ED Assistant starts"
-								           Text="Automatically update plugins"/>
-							</StackPanel>
-
 							<ContentControl Content="{Binding Plugins}" ContentTemplate="{StaticResource PluginActivityTemplate}"/>
 						</StackPanel>
 					</Border>

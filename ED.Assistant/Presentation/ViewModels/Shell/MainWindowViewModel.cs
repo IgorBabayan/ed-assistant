@@ -48,7 +48,7 @@ public partial class MainWindowViewModel : LoadableViewModel
 	private readonly IEvaluatorImportService _evaluatorImportService;
 	private readonly IPluginRegistry _pluginRegistry;
 	private readonly IUpdateService _updateService;
-	private readonly IPluginAutoUpdater? _pluginUpdater;
+	private readonly IPluginUpdateChecker? _pluginUpdates;
 	private readonly SettingsViewModel _settingsViewModel;
 
 	private static class DefaultState
@@ -104,7 +104,7 @@ public partial class MainWindowViewModel : LoadableViewModel
 		IJournalWatchService journalWatchService, IDesktopService desktopService, IFolderPickerService folderPickerService,
 		IEvaluatorImportService evaluatorImportService, InAppNotificationService notificationService, IPluginRegistry pluginRegistry,
 		IUpdateService updateService, JournalSessionViewModel session, ISidebarStateStore sidebarStore,
-		IOverlayService? overlay = null, IPluginAutoUpdater? pluginUpdater = null)
+		IOverlayService? overlay = null, IPluginUpdateChecker? pluginUpdates = null)
 			: base(journalLoader, stateStore, memoryCache)
 	{
 		_overlay = overlay;
@@ -116,7 +116,7 @@ public partial class MainWindowViewModel : LoadableViewModel
 		Notifications = notificationService;
 		_pluginRegistry = pluginRegistry;
 		_updateService = updateService;
-		_pluginUpdater = pluginUpdater;
+		_pluginUpdates = pluginUpdates;
 
 		_journalWatchService = journalWatchService;
 		_desktopService = desktopService;
@@ -494,8 +494,8 @@ public partial class MainWindowViewModel : LoadableViewModel
 			if (settings.AutoUpdate)
 				_ = _updateService.CheckAndInstallAsync(cancellationToken);
 
-			if (settings.AutoUpdatePlugins)
-				_ = UpdatePluginsAsync(cancellationToken);
+			// Plugins are never updated in the background: new versions are announced, then updated by hand
+			_ = WatchPluginUpdatesAsync(cancellationToken);
 			
             try
             {
@@ -518,30 +518,40 @@ public partial class MainWindowViewModel : LoadableViewModel
 	}
 
 	/// <summary>
-	/// Background plugin updates, a little after startup; they take effect on the next start.
-	/// Stays on the UI context: installing updates the plugin catalog the Settings window shows.
+	/// A little after startup, then every few hours: a toast for each new plugin version. Nothing is installed:
+	/// the user updates from Settings → Plugins, which shows the same catalog.
 	/// </summary>
-	private async Task UpdatePluginsAsync(CancellationToken cancellationToken)
+	private async Task WatchPluginUpdatesAsync(CancellationToken cancellationToken)
 	{
-		if (_pluginUpdater is null)
+		if (_pluginUpdates is null)
 			return;
 
 		try
 		{
-			await Task.Delay(PluginAutoUpdater.StartupDelay, cancellationToken);
-			var updated = await _pluginUpdater.UpdateAsync(cancellationToken);
-			if (updated.Count > 0)
-				Notifications.Show("Plugins updated", PluginAutoUpdater.Describe(updated),
-					global::Material.Icons.MaterialIconKind.Update); // global::, else ViewModels.Material wins
+			await Task.Delay(PluginUpdateChecker.StartupDelay, cancellationToken);
+			while (true)
+			{
+				var updates = await _pluginUpdates.CheckAsync(cancellationToken);
+				if (updates.Count > 0)
+					Notifications.Show(updates.Count == 1 ? "Plugin update available" : "Plugin updates available",
+						PluginUpdateChecker.Describe(updates),
+						global::Material.Icons.MaterialIconKind.Update, // global::, else ViewModels.Material wins
+						PluginUpdateToastDuration);
+
+				await Task.Delay(PluginUpdateChecker.CheckInterval, cancellationToken);
+			}
 		}
 		catch (OperationCanceledException)
 		{
 		}
 		catch (Exception ex)
 		{
-			Trace.WriteLine($"Plugin auto-update failed: {ex}");
+			Trace.WriteLine($"Plugin update check failed: {ex}");
 		}
 	}
+
+	/// <summary>Longer than the usual toast: it asks for something to do.</summary>
+	internal static readonly TimeSpan PluginUpdateToastDuration = TimeSpan.FromSeconds(15);
 
 	private void OnPropertyChanged(object? sender, PropertyChangedEventArgs args)
 	{

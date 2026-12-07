@@ -16,6 +16,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0    # tags and history: the plugin version check compares with the last release
+
+      # A plugin changed without a version bump never reaches the installed copies (they update only to a higher version)
+      - name: Check plugin versions
+        run: bash installer/check-plugin-versions.sh
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
