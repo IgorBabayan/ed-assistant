@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using Avalonia;
 using ED.Assistant.Plugins;
 using ED.Assistant.Plugins.Spansh.Routes;
@@ -111,85 +112,167 @@ public sealed class ExpeditionViewModelTests
         Assert.Equal((1, 0), (changes, _service.Listeners));
     }
 
+    private static string[] Names(IEnumerable<ExpeditionStopRow> rows) => rows.Select(r => r.System).ToArray();
+
     [Fact]
-    public void Page_ShowsTheSavedRoute_WithTheNextStopMarked()
+    public void Page_SplitsTheRoute_NextStopFirst_LastVisitedFirst()
     {
-        _service.Current = Route("Sol");
+        _service.Current = Route("Sirius", "Sol");
         using var vm = Create();
 
         Assert.True(vm.HasRoute);
-        Assert.Equal(new[] { "Sol", "Alpha Centauri", "Sirius" }, vm.Stops.Select(r => r.System));
-        Assert.Equal(new[] { true, false, false }, vm.Stops.Select(r => r.IsVisited));
-        Assert.Equal(new[] { false, true, false }, vm.Stops.Select(r => r.IsNext));
-        Assert.Equal(("1", "0 jumps", "2 M", "Mark as not visited"), (vm.Stops[0].Number, vm.Stops[0].Jumps, vm.Stops[0].Value, vm.Stops[0].ToggleTip));
-        Assert.Equal(new[] { "Sol 3", "Sol 4" }, vm.Stops[0].Bodies.Select(b => b.Name));
-        Assert.Empty(vm.Stops[2].Bodies);
+        Assert.Equal(new[] { "Alpha Centauri" }, Names(vm.NotVisited));
+        // The last visited comes first
+        Assert.Equal(new[] { "Sol", "Sirius" }, Names(vm.Visited));
+        Assert.Equal((1, 2, "1 system", "2 systems"), (vm.NotVisitedCount, vm.VisitedCount, vm.NotVisitedSummary, vm.VisitedSummary));
+
+        var sol = vm.Visited[0];
+        Assert.Equal(("1", "0 jumps", "2 M", true), (sol.Number, sol.Jumps, sol.Value, sol.IsLastVisited));
+        Assert.Equal(new[] { "Sol 3", "Sol 4" }, sol.Bodies.Select(b => b.Name));
+        Assert.Empty(vm.Visited[1].Bodies);
+        Assert.True(vm.NotVisited[0].IsNext);
     }
 
     [Fact]
-    public void Ticking_KeepsTheRows_OnlyTheMarksMove()
+    public void Groups_StartCollapsed_AndToggle()
+    {
+        using var vm = Create();
+        Assert.False(vm.IsNotVisitedExpanded);
+        Assert.False(vm.IsVisitedExpanded);
+
+        vm.ToggleNotVisitedGroupCommand.Execute(null);
+        vm.ToggleVisitedGroupCommand.Execute(null);
+        Assert.True(vm.IsNotVisitedExpanded && vm.IsVisitedExpanded);
+
+        vm.ToggleVisitedGroupCommand.Execute(null);
+        Assert.False(vm.IsVisitedExpanded);
+        Assert.True(vm.IsNotVisitedExpanded);
+    }
+
+    [Fact]
+    public void OnlyTheHeadOfEachGroup_CanMove()
+    {
+        _service.Current = new Expedition("Road", ExpeditionKind.RoadToRiches, "link", DateTime.UtcNow,
+            [.. Stops, new ExpeditionStop("Vega", 2, [])], ["Sol", "Alpha Centauri"]);
+        using var vm = Create();
+
+        Assert.Equal(new[] { true, false }, vm.NotVisited.Select(r => r.CanToggle));
+        Assert.Equal(new[] { true, false }, vm.Visited.Select(r => r.CanToggle));
+        Assert.Equal(new[] { "Mark as visited", "Only the next stop can be marked as visited" }, vm.NotVisited.Select(r => r.ToggleTip));
+        Assert.Equal(new[] { "Mark as not visited", "Only the last visited system can be marked as not visited" }, vm.Visited.Select(r => r.ToggleTip));
+
+        // A row that isn't a head is left alone
+        vm.ToggleVisitedCommand.Execute(vm.NotVisited[1]);
+        vm.ToggleVisitedCommand.Execute(vm.Visited[1]);
+        vm.ToggleVisitedCommand.Execute(null);
+        Assert.Equal(new[] { "Sirius", "Vega" }, Names(vm.NotVisited));
+        Assert.Equal(new[] { "Alpha Centauri", "Sol" }, Names(vm.Visited));
+    }
+
+    [Fact]
+    public void MarkingTheNextStop_MovesItToTheHeadOfVisited_AndBack()
+    {
+        _service.Current = Route("Sol");
+        using var vm = Create();
+        var (notVisited, visited) = (vm.NotVisited, vm.Visited);
+        var alpha = vm.NotVisited[0];
+
+        vm.ToggleVisitedCommand.Execute(alpha);
+        Assert.True(_service.Current!.IsVisited("Alpha Centauri"));
+        Assert.Equal(new[] { "Sirius" }, Names(vm.NotVisited));
+        Assert.Equal(new[] { "Alpha Centauri", "Sol" }, Names(vm.Visited));
+        // The same row, now the last visited; the next stop moved on
+        Assert.Same(alpha, vm.Visited[0]);
+        Assert.True(alpha is { IsVisited: true, IsLastVisited: true, IsNext: false, CanToggle: true });
+        Assert.False(vm.Visited[1].CanToggle);
+        Assert.True(vm.NotVisited[0].IsNext);
+
+        // Marking it as not visited puts it back at the head of "Not visited"
+        vm.ToggleVisitedCommand.Execute(alpha);
+        Assert.Equal(new[] { "Alpha Centauri", "Sirius" }, Names(vm.NotVisited));
+        Assert.Equal(new[] { "Sol" }, Names(vm.Visited));
+        Assert.True(alpha is { IsVisited: false, IsNext: true, IsLastVisited: false });
+        Assert.True(vm.Visited[0].IsLastVisited);
+
+        // The bound lists are never replaced
+        Assert.Same(notVisited, vm.NotVisited);
+        Assert.Same(visited, vm.Visited);
+    }
+
+    [Fact]
+    public void Ticking_MovesOneRow_TheRowsAndListsStay()
     {
         _service.Current = Route();
         using var vm = Create();
-        var rows = vm.Stops;
+        var rows = vm.NotVisited.ToArray();
+        var changes = new List<NotifyCollectionChangedAction>();
+        vm.NotVisited.CollectionChanged += (_, e) => changes.Add(e.Action);
+        vm.Visited.CollectionChanged += (_, e) => changes.Add(e.Action);
 
+        // The journal ticks a stop
+        _service.Set(Route("Sol"));
+
+        Assert.Equal(new[] { NotifyCollectionChangedAction.Remove, NotifyCollectionChangedAction.Reset }, changes);
+        Assert.Same(rows[0], vm.Visited[0]);
+        Assert.Equal(new[] { rows[1], rows[2] }, vm.NotVisited);
+
+        changes.Clear();
         _service.Set(Route("Sol", "Alpha Centauri"));
-
-        Assert.Same(rows, vm.Stops);
-        Assert.Equal(new[] { true, true, false }, vm.Stops.Select(r => r.IsVisited));
-        Assert.True(vm.Stops[2].IsNext);
+        Assert.Equal(new[] { NotifyCollectionChangedAction.Remove, NotifyCollectionChangedAction.Add }, changes);
+        Assert.Equal(new[] { "Alpha Centauri", "Sol" }, Names(vm.Visited));
 
         // A new route builds new rows
         vm.Show(new Expedition("Other", ExpeditionKind.Route, "x", DateTime.UtcNow, [new ExpeditionStop("Achenar", 0, [])]));
-        Assert.Equal("Achenar", Assert.Single(vm.Stops).System);
+        Assert.Equal("Achenar", Assert.Single(vm.NotVisited).System);
+        Assert.Empty(vm.Visited);
 
         vm.Show(null);
-        Assert.Empty(vm.Stops);
+        Assert.Empty(vm.NotVisited);
+        Assert.Empty(vm.Visited);
+        Assert.Equal((0, 0, false, false), (vm.NotVisitedCount, vm.VisitedCount, vm.HasNotVisited, vm.HasVisited));
         Assert.False(vm.HasRoute);
     }
 
     [Fact]
-    public void SortByValue_CyclesHighestLowestRoute_NextStaysOnTheRoute()
+    public void SortByValue_SortsInsideEachGroup_NextStaysOnTheRoute()
     {
         // Values: Sol 2 M, Alpha Centauri 19.01 M, Sirius none
-        _service.Current = Route("Sol");
+        _service.Current = Route();
         using var vm = Create();
-        var routeRows = vm.Stops;
         Assert.Equal(("VALUE", StopOrder.Route, false), (vm.ValueHeader, vm.Order, vm.IsSortedByValue));
 
         vm.SortByValueCommand.Execute(null);
-        Assert.Equal(new[] { "Alpha Centauri", "Sol", "Sirius" }, vm.Stops.Select(r => r.System));
+        Assert.Equal(new[] { "Alpha Centauri", "Sol", "Sirius" }, Names(vm.NotVisited));
         Assert.Equal(("VALUE ↓", "Sort by value, lowest first", true), (vm.ValueHeader, vm.ValueHeaderTip, vm.IsSortedByValue));
         // Route numbers and the next stop don't move with the sort
-        Assert.Equal(new[] { "2", "1", "3" }, vm.Stops.Select(r => r.Number));
-        Assert.True(vm.Stops[0].IsNext);
+        Assert.Equal(new[] { "2", "1", "3" }, vm.NotVisited.Select(r => r.Number));
+        Assert.Equal("Sol", Assert.Single(vm.NotVisited, r => r.IsNext).System);
 
         vm.SortByValueCommand.Execute(null);
-        Assert.Equal(new[] { "Sirius", "Sol", "Alpha Centauri" }, vm.Stops.Select(r => r.System));
+        Assert.Equal(new[] { "Sirius", "Sol", "Alpha Centauri" }, Names(vm.NotVisited));
         Assert.Equal("VALUE ↑", vm.ValueHeader);
 
+        // Ticks keep the order of each group
+        _service.Set(Route("Alpha Centauri", "Sol"));
+        Assert.Equal(new[] { "Sirius" }, Names(vm.NotVisited));
+        Assert.Equal(new[] { "Sol", "Alpha Centauri" }, Names(vm.Visited));
+        Assert.True(vm.Visited[0].IsLastVisited);
+
         vm.SortByValueCommand.Execute(null);
-        Assert.Same(routeRows, vm.Stops);
         Assert.Equal(("VALUE", "Sort by value, highest first"), (vm.ValueHeader, vm.ValueHeaderTip));
+        Assert.Equal(new[] { "Sol", "Alpha Centauri" }, Names(vm.Visited));
     }
 
     [Fact]
-    public void Sorted_TicksKeepTheOrder_ANewRouteIsSortedToo()
+    public void Sorted_ANewRouteIsSortedToo_EqualValuesKeepTheirOrder()
     {
         _service.Current = Route();
         using var vm = Create();
         vm.SortByValueCommand.Execute(null);
-        var sorted = vm.Stops;
 
-        _service.Set(Route("Sol"));
-        Assert.Same(sorted, vm.Stops);
-        Assert.Equal(new[] { false, true, false }, vm.Stops.Select(r => r.IsVisited));
-        Assert.Equal("Alpha Centauri", Assert.Single(vm.Stops, r => r.IsNext).System);
-
-        // Equal values keep their route order
         vm.Show(new Expedition("Other", ExpeditionKind.Route, "x", DateTime.UtcNow,
             [new ExpeditionStop("A", 0, []), new ExpeditionStop("B", 1, []), new ExpeditionStop("C", 1, [new ExpeditionBody("C 1", "Water world", 5)])]));
-        Assert.Equal(new[] { "C", "A", "B" }, vm.Stops.Select(r => r.System));
+        Assert.Equal(new[] { "C", "A", "B" }, Names(vm.NotVisited));
     }
 
     [Fact]
@@ -233,14 +316,14 @@ public sealed class ExpeditionViewModelTests
         _service.Current = Route();
         using var vm = Create();
 
-        vm.ToggleVisitedCommand.Execute(vm.Stops[1]);
-        Assert.True(_service.Current!.IsVisited("Alpha Centauri"));
-        Assert.True(vm.Stops[1].IsVisited);
-        vm.ToggleVisitedCommand.Execute(null);
+        vm.ToggleVisitedCommand.Execute(vm.NotVisited[0]);
+        Assert.True(_service.Current!.IsVisited("Sol"));
+        Assert.True(vm.Visited[0].IsVisited);
 
         vm.ClearCommand.Execute(null);
         Assert.Null(_service.Current);
-        Assert.Empty(vm.Stops);
+        Assert.Empty(vm.NotVisited);
+        Assert.Empty(vm.Visited);
     }
 
     [Fact]

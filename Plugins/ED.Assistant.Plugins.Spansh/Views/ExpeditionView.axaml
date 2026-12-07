@@ -36,6 +36,37 @@
         <Style Selector="Button.expedition-tick.visited">
             <Setter Property="Foreground" Value="{DynamicResource PrimaryAccentBrush}"/>
         </Style>
+        <Style Selector="Button.expedition-tick:disabled">
+            <Setter Property="Opacity" Value="0.35"/>
+            <Setter Property="Cursor" Value="Arrow"/>
+        </Style>
+        <Style Selector="Button.expedition-tick:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <!-- Group headers: a full-width row; the chevron turns as the group opens -->
+        <Style Selector="Button.expedition-group">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.expedition-group:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundAltBrush}"/>
+        </Style>
+        <Style Selector="Button.expedition-group materialIcons|MaterialIcon.expedition-chevron">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+            <Setter Property="RenderTransform" Value="rotate(0deg)"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="CubicEaseOut"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.expedition-group.expanded materialIcons|MaterialIcon.expedition-chevron">
+            <Setter Property="RenderTransform" Value="rotate(90deg)"/>
+        </Style>
         <Style Selector="Button.expedition-tick:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
@@ -61,6 +92,56 @@
             <Setter Property="Foreground" Value="#EF5350"/>
         </Style>
     </UserControl.Styles>
+
+    <!-- One stop, shared by both groups -->
+    <UserControl.DataTemplates>
+        <DataTemplate DataType="expeditions:ExpeditionStopRow">
+            <Border Classes="expedition-stop"
+                    Classes.visited="{Binding IsVisited}"
+                    Classes.next="{Binding IsNext}">
+                <Grid ColumnDefinitions="40,*,*,90,120,44" ColumnSpacing="12">
+                    <TextBlock Grid.Column="0" Classes="ed-text s14 muted" VerticalAlignment="Center"
+                               Text="{Binding Number}"/>
+                    <views:CopyableText Grid.Column="1" Classes="ed-text s15 bold" VerticalAlignment="Center"
+                                        Text="{Binding System}"
+                                        TextTrimming="CharacterEllipsis"/>
+                    <!-- Every body Spansh lists for the stop: full name, then its type or species -->
+                    <ItemsControl Grid.Column="2" VerticalAlignment="Center"
+                                  ItemsSource="{Binding Bodies}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Spacing="4"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="expeditions:ExpeditionBodyRow">
+                                <StackPanel Spacing="0">
+                                    <TextBlock Classes="ed-text s14" TextTrimming="CharacterEllipsis"
+                                               ToolTip.Tip="{Binding Name}"
+                                               Text="{Binding Name}"/>
+                                    <TextBlock Classes="ed-text s13 muted" TextTrimming="CharacterEllipsis"
+                                               Text="{Binding Detail}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Grid.Column="3" Classes="ed-text s14" VerticalAlignment="Center"
+                               Text="{Binding Jumps}"/>
+                    <TextBlock Grid.Column="4" Classes="ed-text s14" VerticalAlignment="Center"
+                               Text="{Binding Value}"/>
+                    <!-- Only the head of a group moves; the view swipes it out, then the page moves it -->
+                    <Button Grid.Column="5" Classes="expedition-tick"
+                            Classes.visited="{Binding IsVisited}"
+                            IsEnabled="{Binding CanToggle}"
+                            ToolTip.ShowOnDisabled="True"
+                            ToolTip.Tip="{Binding ToggleTip}">
+                        <materialIcons:MaterialIcon Kind="{Binding IsVisited, Converter={x:Static expeditions:ExpeditionTexts.TickIcon}}"
+                                                    Width="20" Height="20"/>
+                    </Button>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.DataTemplates>
 
     <!-- Expedition page: import a Spansh route (results link or CSV), see the next stop and tick
          stops off; arriving in a stop ticks it by itself -->
@@ -169,63 +250,60 @@
                                IsVisible="{Binding !HasRoute}"
                                Text="Plot a route on spansh.co.uk (Road to Riches, Expressway to Exomastery or the neutron plotter), then paste the results page's link above, or import the CSV it exports. Stops tick themselves off as you arrive."/>
 
-                    <!-- Routes run to hundreds of stops: only the rows on screen are built -->
+                    <!-- Routes run to hundreds of stops: only the rows on screen are built, in either group -->
                     <ScrollViewer Classes="ed-scroll" IsVisible="{Binding HasRoute}"
                                   VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <ItemsControl ItemsSource="{Binding Stops}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <VirtualizingStackPanel/>
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="expeditions:ExpeditionStopRow">
-                                    <Border Classes="expedition-stop"
-                                            Classes.visited="{Binding IsVisited}"
-                                            Classes.next="{Binding IsNext}">
-                                        <Grid ColumnDefinitions="40,*,*,90,120,44" ColumnSpacing="12">
-                                            <TextBlock Grid.Column="0" Classes="ed-text s14 muted" VerticalAlignment="Center"
-                                                       Text="{Binding Number}"/>
-                                            <views:CopyableText Grid.Column="1" Classes="ed-text s15 bold" VerticalAlignment="Center"
-                                                                Text="{Binding System}"
-                                                                TextTrimming="CharacterEllipsis"/>
-                                            <!-- Every body Spansh lists for the stop: full name, then its type or species -->
-                                            <ItemsControl Grid.Column="2" VerticalAlignment="Center"
-                                                          ItemsSource="{Binding Bodies}">
-                                                <ItemsControl.ItemsPanel>
-                                                    <ItemsPanelTemplate>
-                                                        <StackPanel Spacing="4"/>
-                                                    </ItemsPanelTemplate>
-                                                </ItemsControl.ItemsPanel>
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate x:DataType="expeditions:ExpeditionBodyRow">
-                                                        <StackPanel Spacing="0">
-                                                            <TextBlock Classes="ed-text s14" TextTrimming="CharacterEllipsis"
-                                                                       ToolTip.Tip="{Binding Name}"
-                                                                       Text="{Binding Name}"/>
-                                                            <TextBlock Classes="ed-text s13 muted" TextTrimming="CharacterEllipsis"
-                                                                       Text="{Binding Detail}"/>
-                                                        </StackPanel>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                            <TextBlock Grid.Column="3" Classes="ed-text s14" VerticalAlignment="Center"
-                                                       Text="{Binding Jumps}"/>
-                                            <TextBlock Grid.Column="4" Classes="ed-text s14" VerticalAlignment="Center"
-                                                       Text="{Binding Value}"/>
-                                            <Button Grid.Column="5" Classes="expedition-tick"
-                                                    Classes.visited="{Binding IsVisited}"
-                                                    ToolTip.Tip="{Binding ToggleTip}"
-                                                    Command="{Binding $parent[UserControl].((expeditions:ExpeditionViewModel)DataContext).ToggleVisitedCommand}"
-                                                    CommandParameter="{Binding}">
-                                                <materialIcons:MaterialIcon Kind="{Binding IsVisited, Converter={x:Static expeditions:ExpeditionTexts.TickIcon}}"
-                                                                            Width="20" Height="20"/>
-                                            </Button>
-                                        </Grid>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <StackPanel Spacing="4">
+                            <!-- Not visited: the next stop first; only it can be marked as visited -->
+                            <Button Classes="expedition-group"
+                                    Classes.expanded="{Binding IsNotVisitedExpanded}"
+                                    Command="{Binding ToggleNotVisitedGroupCommand}">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                    <materialIcons:MaterialIcon Grid.Column="0" Classes="expedition-chevron"
+                                                                Kind="ChevronRight" Width="20" Height="20"/>
+                                    <TextBlock Grid.Column="1" Classes="ed-column-title" VerticalAlignment="Center" Text="NOT VISITED"/>
+                                    <TextBlock Grid.Column="2" Classes="ed-text s13 muted" VerticalAlignment="Center"
+                                               Text="{Binding NotVisitedSummary}"/>
+                                </Grid>
+                            </Button>
+                            <StackPanel IsVisible="{Binding IsNotVisitedExpanded}">
+                                <TextBlock Classes="ed-text s14 muted" Margin="12,4"
+                                           IsVisible="{Binding !HasNotVisited}"
+                                           Text="Every system of the route is visited."/>
+                                <ItemsControl x:Name="NotVisitedList" ItemsSource="{Binding NotVisited}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <VirtualizingStackPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <!-- Visited: the last visited first; only it can be marked as not visited -->
+                            <Button Classes="expedition-group"
+                                    Classes.expanded="{Binding IsVisitedExpanded}"
+                                    Command="{Binding ToggleVisitedGroupCommand}">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                    <materialIcons:MaterialIcon Grid.Column="0" Classes="expedition-chevron"
+                                                                Kind="ChevronRight" Width="20" Height="20"/>
+                                    <TextBlock Grid.Column="1" Classes="ed-column-title" VerticalAlignment="Center" Text="VISITED"/>
+                                    <TextBlock Grid.Column="2" Classes="ed-text s13 muted" VerticalAlignment="Center"
+                                               Text="{Binding VisitedSummary}"/>
+                                </Grid>
+                            </Button>
+                            <StackPanel IsVisible="{Binding IsVisitedExpanded}">
+                                <TextBlock Classes="ed-text s14 muted" Margin="12,4"
+                                           IsVisible="{Binding !HasVisited}"
+                                           Text="No system visited yet."/>
+                                <ItemsControl x:Name="VisitedList" ItemsSource="{Binding Visited}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <VirtualizingStackPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </StackPanel>
+                        </StackPanel>
                     </ScrollViewer>
                 </Panel>
             </Grid>
