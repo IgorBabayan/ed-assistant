@@ -86,8 +86,15 @@ public partial class MainWindowViewModel : LoadableViewModel
 
 	public InAppNotificationService Notifications { get; }
 
-	/// <summary>The navigation sidebar: groups, favorites, collapsed rail and the quick search (Ctrl+K).</summary>
-	public SidebarViewModel Sidebar { get; }
+	/// <summary>
+	/// The navigation sidebar: groups, favorites, collapsed rail and the quick search (Ctrl+K). Built again when a
+	/// plugin's pages come or go; its layout and favorites are kept in sidebar.json, so they stay as they were.
+	/// </summary>
+	[ObservableProperty]
+	public partial SidebarViewModel Sidebar { get; private set; }
+
+	private readonly ISidebarStateStore _sidebarStore;
+	private NavigationActivity _activity;
 
 	// Instance properties on purpose: compiled XAML bindings can't target static members
 #pragma warning disable CA1822
@@ -137,11 +144,9 @@ public partial class MainWindowViewModel : LoadableViewModel
 		VersionText = FormatVersion(updateService.CurrentVersion);
 		Session.AttachShell(new ShellCommands(SettingsCommand, ImportCommand, AskJournalFolderAsync));
 
-		Sidebar = new SidebarViewModel(BuildNavigationItems(),
-			new NavigationItemViewModel("Settings", global::Material.Icons.MaterialIconKind.CogOutline, SettingsCommand,
-				typeof(SettingsViewModel)),
-			sidebarStore);
-		Sidebar.UpdateActive(NavigationStore.CurrentViewModel);
+		_sidebarStore = sidebarStore;
+		Sidebar = CreateSidebar();
+		_pluginRegistry.PagesChanged += OnPluginPagesChanged;
 		_ = InitializeAsync(_lifetimeCancellation.Token);
 	}
 
@@ -172,6 +177,7 @@ public partial class MainWindowViewModel : LoadableViewModel
 			notify.PropertyChanged -= OnPropertyChanged;
 		}
 
+		_pluginRegistry.PagesChanged -= OnPluginPagesChanged;
 		Sidebar.Dispose();
 
 		base.OnDispose();
@@ -192,8 +198,44 @@ public partial class MainWindowViewModel : LoadableViewModel
 			Summary = summary;
 			LogFile = logFile;
 			LastEvent = lastEvent;
+			_activity = activity;
 			Sidebar.ApplyActivity(activity);
 		});
+	}
+
+	private SidebarViewModel CreateSidebar()
+	{
+		var sidebar = new SidebarViewModel(BuildNavigationItems(),
+			new NavigationItemViewModel("Settings", global::Material.Icons.MaterialIconKind.CogOutline, SettingsCommand,
+				typeof(SettingsViewModel)),
+			_sidebarStore);
+		sidebar.UpdateActive(NavigationStore.CurrentViewModel);
+		sidebar.ApplyActivity(_activity);
+		return sidebar;
+	}
+
+	// A plugin was loaded or unloaded (Settings → Plugins): its pages come or go without a restart
+	private void OnPluginPagesChanged(object? sender, EventArgs e) => RunOnUIThread(() => _ = ApplyPluginPagesAsync());
+
+	internal async Task ApplyPluginPagesAsync()
+	{
+		try
+		{
+			// The page on screen belongs to a plugin that is gone: back to the dashboard before it is disposed
+			if (NavigationStore.CurrentViewModel is PluginPageHostViewModel host && !_pluginRegistry.Pages.Contains(host))
+				await _navigationService.NavigateToAsync<DashboardViewModel>(_lifetimeCancellation.Token);
+
+			var old = Sidebar;
+			Sidebar = CreateSidebar();
+			old.Dispose();
+		}
+		catch (OperationCanceledException)
+		{
+		}
+		catch (Exception ex)
+		{
+			Trace.WriteLine($"Updating the plugin pages failed: {ex}");
+		}
 	}
 	
 	/// <summary>Every page of the sidebar with its group (see <see cref="NavigationGroups"/>).</summary>

@@ -42,6 +42,43 @@ public sealed class VoiceSettingsViewModelTests
     }
 
     [Fact]
+    public void RefreshEngines_AVoicePluginInstalledWhileSettingsIsOpen_IsListedAtOnce()
+    {
+        var speech = new SpeechService([], () => new VoiceSettings());
+        using var vm = new VoiceSettingsViewModel(speech);
+        vm.Load(new VoiceSettings());
+        Assert.False(vm.HasEngines);
+        var changed = new List<string?>();
+        vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        speech.SetEngines([_first]);
+        vm.RefreshEngines();
+
+        Assert.True(vm.HasEngines);
+        Assert.Equal("first", vm.SelectedEngine?.Engine.Id);
+        Assert.Contains(nameof(VoiceSettingsViewModel.Engines), changed);
+        Assert.Contains(nameof(VoiceSettingsViewModel.HasEngines), changed);
+    }
+
+    [Fact]
+    public void RefreshEngines_KeepsTheSelectedEngineWhileItRuns_AndDoesNothingWithoutAChange()
+    {
+        var speech = new SpeechService([_first, _second], () => new VoiceSettings());
+        using var vm = new VoiceSettingsViewModel(speech);
+        vm.Load(new VoiceSettings { EngineId = "second" });
+        var selected = vm.SelectedEngine;
+
+        vm.RefreshEngines();
+        Assert.Same(selected, vm.SelectedEngine);
+
+        // The first engine's plugin was removed: the second stays selected
+        speech.SetEngines([_second]);
+        vm.RefreshEngines();
+        Assert.Equal("second", vm.SelectedEngine?.Engine.Id);
+        Assert.Equal(new[] { "second" }, vm.Engines.Select(e => e.Engine.Id));
+    }
+
+    [Fact]
     public async Task Summary_ShowsTheStateEngineAndVolume()
     {
         using var vm = CreateViewModel();

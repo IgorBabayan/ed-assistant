@@ -1,9 +1,8 @@
 using System.Diagnostics;
 using System.IO;
+using System.Reflection;
 
 namespace ED.Assistant.Plugins;
-
-public sealed record LoadedPlugin(IPlugin Plugin, string Directory);
 
 /// <summary>
 /// A plugin found on disk, described without loading its assembly, so disabled
@@ -29,7 +28,7 @@ public static class PluginLoader
                 continue;
 
             var key = IOPath.GetFileName(dir);
-            // The host's own folders: _data (plugin data), _pending and _staging (installs)
+            // The host's own folders: _data (plugin data), _pending and _staging (installs), _runtime (loaded copies)
             if (key.StartsWith('_') || key.StartsWith('.'))
                 continue;
 
@@ -41,16 +40,19 @@ public static class PluginLoader
         return result;
     }
 
-    /// <summary>Loads the assembly and creates its plugins. Throws if it can't be loaded.</summary>
-    public static IReadOnlyList<LoadedPlugin> Load(PluginDescriptor descriptor)
-    {
-        var asm = new PluginLoadContext(descriptor.AssemblyPath).LoadFromAssemblyPath(descriptor.AssemblyPath);
+    /// <summary>
+    /// Loads a plugin assembly into its own load context. Throws if it can't be loaded. Pass the path of its
+    /// <see cref="PluginShadowCopy"/>, so the installed files stay free to update or delete.
+    /// </summary>
+    public static Assembly LoadAssembly(string assemblyPath)
+        => new PluginLoadContext(assemblyPath).LoadFromAssemblyPath(assemblyPath);
 
-        return asm.GetExportedTypes()
+    /// <summary>A new instance of every <see cref="IPlugin"/> the assembly exports.</summary>
+    public static IReadOnlyList<IPlugin> CreatePlugins(Assembly assembly)
+        => assembly.GetExportedTypes()
             .Where(t => typeof(IPlugin).IsAssignableFrom(t) && t is { IsAbstract: false, IsInterface: false })
-            .Select(t => new LoadedPlugin((IPlugin)Activator.CreateInstance(t)!, descriptor.Directory))
+            .Select(t => (IPlugin)Activator.CreateInstance(t)!)
             .ToList();
-    }
 
     internal static PluginDescriptor Describe(string key, string dir, string dll)
     {

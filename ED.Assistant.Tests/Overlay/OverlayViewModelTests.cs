@@ -10,6 +10,8 @@ using ED.Assistant.Domain.Types;
 using ED.Assistant.Plugins;
 using ED.Assistant.Presentation.Helpers.Overlay;
 using ED.Assistant.Presentation.ViewModels.Overlay;
+using ED.Assistant.Tests.Plugins;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ED.Assistant.Tests.Overlay;
 
@@ -223,5 +225,40 @@ public sealed class OverlayViewModelTests
         using var vm = new OverlayViewModel(_state, _store) { OnUIThread = action => action() };
         vm.Activate();
         Assert.Empty(vm.PluginSections);
+    }
+
+    [Fact]
+    public async Task PluginSections_FollowThePluginsLoadedAndUnloaded()
+    {
+        var folder = Directory.CreateTempSubdirectory("ed-assistant-overlay-");
+        try
+        {
+            var root = Path.Combine(folder.FullName, "plugins");
+            PluginTestFiles.CreateInstalledPlugin(root);
+            var fromPlugin = new FakeSection { Current = new PluginOverlayContent("EXPEDITION", "Sirius", []) };
+            using var runtime = RuntimeTestPlugins.CreateRuntime(PluginCatalog.Create(root),
+                _ => [new TestPlugin("spansh", (s, _) => s.AddSingleton<IPluginOverlaySection>(fromPlugin))]);
+            var hostBlock = new PluginOverlayContent("MISSIONS", "2 active", []);
+            _section.Current = hostBlock;
+            using var vm = new OverlayViewModel(_state, _store, pluginSections: [_section], runtime: runtime)
+                { OnUIThread = action => action() };
+            vm.Activate();
+            Assert.Same(hostBlock, Assert.Single(vm.PluginSections));
+
+            // Installed or enabled while the overlay is open: its block shows at once and follows its changes
+            await runtime.LoadAsync(PluginTestFiles.Key);
+            Assert.Equal(new[] { "MISSIONS", "EXPEDITION" }, vm.PluginSections.Select(p => p.Title));
+            Assert.Equal(1, fromPlugin.Listeners);
+
+            // Unloaded: its block goes and the overlay lets go of it
+            await runtime.UnloadAsync(PluginTestFiles.Key);
+            Assert.Same(hostBlock, Assert.Single(vm.PluginSections));
+            Assert.Equal(0, fromPlugin.Listeners);
+            Assert.Equal(1, _section.Listeners);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
     }
 }

@@ -27,7 +27,10 @@ public sealed partial class OverlayViewModel : ObservableObject, IDisposable
 	private readonly IRouteTracker? _routeTracker;
 	private readonly ISampleDistanceTracker? _sampleTracker;
 	private readonly IUnsoldDataService? _unsold;
-	private readonly IPluginOverlaySection[] _pluginSections;
+	private readonly IPluginOverlaySection[] _hostSections;
+	private readonly IPluginRuntime? _runtime;
+	// The app's own blocks, then the running plugins' (replaced when a plugin is loaded or unloaded)
+	private IPluginOverlaySection[] _pluginSections;
 	private ThreadingTimer? _clock;
 	private bool _isActive;
 
@@ -65,15 +68,19 @@ public sealed partial class OverlayViewModel : ObservableObject, IDisposable
 
 	public OverlayViewModel(IJournalStateStore stateStore, IOverlayStateStore overlayState,
 		IRouteTracker? routeTracker = null, ISampleDistanceTracker? sampleTracker = null, IUnsoldDataService? unsold = null,
-		IEnumerable<IPluginOverlaySection>? pluginSections = null)
+		IEnumerable<IPluginOverlaySection>? pluginSections = null, IPluginRuntime? runtime = null)
 	{
 		_stateStore = stateStore;
 		_overlayState = overlayState;
 		_routeTracker = routeTracker;
 		_sampleTracker = sampleTracker;
 		_unsold = unsold;
-		_pluginSections = pluginSections?.ToArray() ?? [];
+		_hostSections = pluginSections?.ToArray() ?? [];
+		_runtime = runtime;
+		_pluginSections = CollectSections();
 		Opacity = overlayState.Load().Opacity;
+		if (_runtime is not null)
+			_runtime.Changed += OnPluginsChanged;
 	}
 
 	/// <summary>Starts following the game: called when the window opens.</summary>
@@ -120,7 +127,36 @@ public sealed partial class OverlayViewModel : ObservableObject, IDisposable
 		_clock = null;
 	}
 
-	public void Dispose() => Deactivate();
+	public void Dispose()
+	{
+		if (_runtime is not null)
+			_runtime.Changed -= OnPluginsChanged;
+		Deactivate();
+	}
+
+	/// <summary>
+	/// A plugin was loaded or unloaded: its blocks come or go. Raised before an unloaded plugin is disposed, so its
+	/// blocks are let go of first.
+	/// </summary>
+	private void OnPluginsChanged(object? sender, EventArgs e)
+	{
+		var sections = CollectSections();
+		var old = Interlocked.Exchange(ref _pluginSections, sections);
+		if (!_isActive)
+			return;
+
+		foreach (var section in old.Except(sections))
+			section.Changed -= OnPluginSectionChanged;
+		foreach (var section in sections.Except(old))
+			section.Changed += OnPluginSectionChanged;
+
+		var content = ReadPluginSections();
+		OnUIThread(() => PluginSections = content);
+	}
+
+	private IPluginOverlaySection[] CollectSections() => _runtime is null
+		? _hostSections
+		: [.. _hostSections, .. _runtime.GetServices<IPluginOverlaySection>()];
 
 	[RelayCommand]
 	private void CycleOpacity()
@@ -171,11 +207,12 @@ public sealed partial class OverlayViewModel : ObservableObject, IDisposable
 	/// <summary>A handful of blocks: read whole on every change. A throwing plugin only loses its own block.</summary>
 	private IReadOnlyList<PluginOverlayContent> ReadPluginSections()
 	{
-		if (_pluginSections.Length == 0)
+		var all = Volatile.Read(ref _pluginSections);
+		if (all.Length == 0)
 			return [];
 
-		var sections = new List<PluginOverlayContent>(_pluginSections.Length);
-		foreach (var section in _pluginSections)
+		var sections = new List<PluginOverlayContent>(all.Length);
+		foreach (var section in all)
 		{
 			try
 			{

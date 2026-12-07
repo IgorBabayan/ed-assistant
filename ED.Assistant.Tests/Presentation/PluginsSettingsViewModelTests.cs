@@ -15,10 +15,17 @@ public sealed class PluginsSettingsViewModelTests : IDisposable
 
     private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("ed-assistant-plugins-vm-");
     private readonly FakeShop _shop = new();
+    private PluginRuntime? _runtime;
+    // What a plugin folder holds when the runtime loads it (no assembly is loaded in these tests)
+    private Func<string, IReadOnlyList<IPlugin>> _plugins = key => [new TestPlugin(key)];
 
     private string Root => Path.Combine(_folder.FullName, "plugins");
 
-    public void Dispose() => _folder.Delete(recursive: true);
+    public void Dispose()
+    {
+        _runtime?.Dispose();
+        _folder.Delete(recursive: true);
+    }
 
     [Fact]
     public void Load_ListsInstalledPluginsWithTheirSavedState()
@@ -161,7 +168,7 @@ public sealed class PluginsSettingsViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Install_FromTheCatalog_InstallsAndAsksForARestart()
+    public async Task Install_FromTheCatalog_InstallsAndRunsItWithoutARestart()
     {
         _shop.Entries = [Entry(NewKey, "Voice", null)];
         _shop.Package = PluginTestFiles.CreatePackage(Directory.CreateDirectory(Path.Combine(_folder.FullName, "dl")).FullName,
@@ -176,12 +183,97 @@ public sealed class PluginsSettingsViewModelTests : IDisposable
         Assert.Equal(NewKey, Assert.Single(catalog.Installed).Descriptor.Key);
         var addon = Assert.Single(vm.Installed);
         Assert.True(addon.IsEnabled);
-        Assert.Equal("Will be loaded after restart", addon.Status);
-        Assert.True(vm.HasPendingChanges);
+        Assert.Equal("Loaded", addon.Status);
+        Assert.False(vm.HasPendingChanges);
+        Assert.True(_runtime!.IsActive(NewKey));
         Assert.Empty(vm.Available);
-        Assert.Contains("installed", vm.StatusText);
+        Assert.Contains("installed and running", vm.StatusText);
         // The downloaded package is not kept
         Assert.False(File.Exists(_shop.Package));
+    }
+
+    [Fact]
+    public async Task Install_APluginTurnedOffInSettings_IsNotLoaded()
+    {
+        var package = PluginTestFiles.CreatePackage(_folder.FullName, key: NewKey);
+        using var vm = CreateViewModel(out _, pickedFile: package);
+        vm.Load(new AppSettings { Addons = { [NewKey] = false } });
+
+        await vm.InstallFromFileCommand.ExecuteAsync(null);
+        await vm.ConfirmInstallFromFileCommand.ExecuteAsync(null);
+
+        Assert.False(_runtime!.IsActive(NewKey));
+        Assert.Contains("turned off", vm.StatusText);
+        var addon = Assert.Single(vm.Installed);
+        Assert.False(addon.IsEnabled);
+        Assert.Equal("Disabled", addon.Status);
+    }
+
+    [Fact]
+    public async Task Install_AnUpdateOfARunningPlugin_ReplacesTheRunningVersion()
+    {
+        PluginTestFiles.CreateInstalledPlugin(Root, key: NewKey);
+        var package = PluginTestFiles.CreatePackage(_folder.FullName, key: NewKey);
+        using var vm = CreateViewModel(out _, pickedFile: package);
+        vm.Load(new AppSettings());
+        await _runtime!.LoadAsync(NewKey);
+        var running = Assert.Single(_runtime.Active);
+
+        await vm.InstallFromFileCommand.ExecuteAsync(null);
+        await vm.ConfirmInstallFromFileCommand.ExecuteAsync(null);
+
+        Assert.NotSame(running, Assert.Single(_runtime.Active));
+        Assert.Equal("Loaded", Assert.Single(vm.Installed).Status);
+        Assert.Contains("installed and running", vm.StatusText);
+    }
+
+    [Fact]
+    public async Task Install_APluginThatFailsToLoad_SaysWhy()
+    {
+        _plugins = _ => [];
+        var package = PluginTestFiles.CreatePackage(_folder.FullName, key: NewKey);
+        using var vm = CreateViewModel(out _, pickedFile: package);
+        vm.Load(new AppSettings());
+
+        await vm.InstallFromFileCommand.ExecuteAsync(null);
+        await vm.ConfirmInstallFromFileCommand.ExecuteAsync(null);
+
+        Assert.Contains("failed to load: No IPlugin implementation found.", vm.StatusText);
+        Assert.True(Assert.Single(vm.Installed).HasError);
+    }
+
+    [Fact]
+    public async Task Toggles_AreAppliedWhenSettingsIsSaved_NotAfterARestart()
+    {
+        PluginTestFiles.CreateInstalledPlugin(Root);
+        using var vm = CreateViewModel(out _);
+        await _runtime!.LoadAsync(PluginTestFiles.Key);
+        vm.Load(new AppSettings());
+        var addon = Assert.Single(vm.Installed);
+        Assert.Equal("Loaded", addon.Status);
+        Assert.False(vm.HasPendingChanges);
+
+        addon.IsEnabled = false;
+
+        Assert.Equal("Unloads when you save", addon.Status);
+        Assert.True(addon.IsChangePending);
+        Assert.False(addon.RequiresRestart);
+        Assert.True(vm.HasPendingChanges);
+        Assert.Equal("Plugin changes apply when you save.", vm.PendingChangesText);
+    }
+
+    [Fact]
+    public void PendingChangesText_ARemovalWaitingForTheNextStart_AsksForARestart()
+    {
+        PluginTestFiles.CreateInstalledPlugin(Root);
+        using var vm = CreateViewModel(out var catalog);
+        Assert.Single(catalog.Installed).IsRemovalPending = true;
+
+        vm.Load(new AppSettings());
+
+        Assert.True(Assert.Single(vm.Installed).RequiresRestart);
+        Assert.True(vm.HasPendingChanges);
+        Assert.Contains("Restart ED Assistant", vm.PendingChangesText);
     }
 
     [Fact]
@@ -236,8 +328,9 @@ public sealed class PluginsSettingsViewModelTests : IDisposable
         IPluginUpdateChecker? updates = null)
     {
         catalog = PluginCatalog.Create(Root);
+        _runtime = RuntimeTestPlugins.CreateRuntime(catalog, key => _plugins(key));
         return new PluginsSettingsViewModel(catalog, new PluginInstaller(catalog), new FakeUninstaller(), _shop,
-            new FakeRegistry(), new FakeDialogs(), new FakePicker(pickedFile), updates);
+            new FakeRegistry(), new FakeDialogs(), new FakePicker(pickedFile), updates, _runtime);
     }
 
     private sealed class FakeUpdateChecker : IPluginUpdateChecker
@@ -293,6 +386,13 @@ public sealed class PluginsSettingsViewModelTests : IDisposable
     internal sealed class FakeRegistry : IPluginRegistry
     {
         public IReadOnlyList<PluginPageHostViewModel> Pages => [];
+
+        public event EventHandler? PagesChanged
+        {
+            add { }
+            remove { }
+        }
+
         public bool HasSettings(string pluginDirectory) => false;
         public PluginSettingsSession CreateSettingsSession(string pluginDirectory) => PluginSettingsSession.Empty;
     }

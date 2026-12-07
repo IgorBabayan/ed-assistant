@@ -28,51 +28,94 @@ public sealed class PluginPageHostViewModel : LoadableViewModel
 
 public interface IPluginRegistry
 {
+    /// <summary>The pages of the plugins running now. Read on the UI thread: views are created on first read.</summary>
     IReadOnlyList<PluginPageHostViewModel> Pages { get; }
 
-    /// <summary>Whether the plugin loaded from <paramref name="pluginDirectory"/> has settings pages.</summary>
-    bool HasSettings(string pluginDirectory);
+    /// <summary>
+    /// A plugin was loaded or unloaded, so <see cref="Pages"/> changed. Raised on the thread that changed the plugins;
+    /// the pages of an unloaded plugin are disposed right after it.
+    /// </summary>
+    event EventHandler? PagesChanged;
+
+    /// <summary>Whether the running plugin <paramref name="pluginKey"/> has settings pages.</summary>
+    bool HasSettings(string pluginKey);
 
     /// <summary>
-    /// Fresh settings tabs of the plugin loaded from <paramref name="pluginDirectory"/>, for one
-    /// opening of its settings dialog. Dispose the session when the dialog closes.
-    /// Never throws: a broken page is skipped.
+    /// Fresh settings tabs of the running plugin <paramref name="pluginKey"/>, for one opening of its settings
+    /// dialog. Dispose the session when the dialog closes. Never throws: a broken page is skipped.
     /// </summary>
-    PluginSettingsSession CreateSettingsSession(string pluginDirectory);
+    PluginSettingsSession CreateSettingsSession(string pluginKey);
 }
 
-internal sealed class PluginRegistry(IEnumerable<LoadedPlugin> plugins, IServiceProvider sp) : IPluginRegistry
+/// <summary>
+/// Plugin pages and settings pages of the running plugins (<see cref="IPluginRuntime"/>). A plugin's page view
+/// models are created once per load, so a page keeps its state while other plugins come and go.
+/// </summary>
+internal sealed class PluginRegistry : IPluginRegistry, IDisposable
 {
-    private sealed record SettingsEntry(IPlugin Plugin, string Directory, IReadOnlyList<PluginSettingsPage> Pages);
+    private sealed record SettingsEntry(IPlugin Plugin, IReadOnlyList<PluginSettingsPage> Pages);
 
-    private IReadOnlyList<PluginPageHostViewModel>? _pages;
-    private IReadOnlyList<SettingsEntry>? _settings;
+    private readonly IPluginRuntime _runtime;
+    private readonly IServiceProvider _sp;
+    private readonly Lock _lock = new();
+    private readonly Dictionary<ActivePlugin, IReadOnlyList<PluginPageHostViewModel>> _pages = new();
+    private readonly Dictionary<ActivePlugin, IReadOnlyList<SettingsEntry>> _settings = new();
+    private IReadOnlyList<PluginPageHostViewModel>? _all;
 
-    public IReadOnlyList<PluginPageHostViewModel> Pages => _pages ??= plugins
-        .SelectMany(p => SafeGet(p.Plugin, plugin => plugin.GetPages()))
-        .Select(page => ActivatorUtilities.CreateInstance<PluginPageHostViewModel>(
-            sp, page, (IPluginPageViewModel)sp.GetRequiredService(page.ViewModelType)))
-        .ToList();
+    public event EventHandler? PagesChanged;
 
-    // One assembly (= one addon folder) may contain several IPlugin types
-    private IReadOnlyList<SettingsEntry> Settings => _settings ??= plugins
-        .Select(p => new SettingsEntry(p.Plugin, p.Directory, SafeGet(p.Plugin, plugin => plugin.GetSettingsPages())))
-        .Where(e => e.Pages.Count > 0)
-        .ToList();
-
-    public bool HasSettings(string pluginDirectory) => Settings.Any(e => IsFrom(e, pluginDirectory));
-
-    public PluginSettingsSession CreateSettingsSession(string pluginDirectory)
+    public PluginRegistry(IPluginRuntime runtime, IServiceProvider sp)
     {
-        var entries = Settings.Where(e => IsFrom(e, pluginDirectory)).ToList();
-        if (entries.Count == 0)
+        _runtime = runtime;
+        _sp = sp;
+        _runtime.Changed += OnRuntimeChanged;
+    }
+
+    public IReadOnlyList<PluginPageHostViewModel> Pages
+    {
+        get
+        {
+            lock (_lock)
+            {
+                if (_all is not null)
+                    return _all;
+
+                var all = new List<PluginPageHostViewModel>();
+                foreach (var active in _runtime.Active)
+                {
+                    if (!_pages.TryGetValue(active, out var pages))
+                        _pages[active] = pages = CreatePages(active);
+
+                    all.AddRange(pages);
+                }
+
+                return _all = all;
+            }
+        }
+    }
+
+    public bool HasSettings(string pluginKey)
+        => Find(pluginKey) is { } active && GetSettings(active).Count > 0;
+
+    public PluginSettingsSession CreateSettingsSession(string pluginKey)
+    {
+        if (Find(pluginKey) is not { } active || GetSettings(active) is not { Count: > 0 } entries)
             return PluginSettingsSession.Empty;
 
-        // Own scope: transient settings view models are disposed with it, not kept by the root container
-        var scope = sp.CreateScope();
-        var tabs = new List<PluginSettingsTabViewModel>();
+        IServiceScope scope;
+        try
+        {
+            // Own scope: transient settings view models are disposed with it, not kept by the plugin's container
+            scope = active.Services.CreateScope();
+        }
+        catch (ObjectDisposedException)
+        {
+            // Unloaded meanwhile
+            return PluginSettingsSession.Empty;
+        }
 
-        foreach (var (plugin, _, pages) in entries)
+        var tabs = new List<PluginSettingsTabViewModel>();
+        foreach (var (plugin, pages) in entries)
         {
             foreach (var page in pages)
             {
@@ -93,8 +136,100 @@ internal sealed class PluginRegistry(IEnumerable<LoadedPlugin> plugins, IService
         return new PluginSettingsSession(scope, tabs);
     }
 
-    private static bool IsFrom(SettingsEntry entry, string pluginDirectory)
-        => string.Equals(entry.Directory, pluginDirectory, StringComparison.Ordinal);
+    public void Dispose()
+    {
+        _runtime.Changed -= OnRuntimeChanged;
+
+        List<PluginPageHostViewModel> pages;
+        lock (_lock)
+        {
+            pages = [.. _pages.Values.SelectMany(p => p)];
+            _pages.Clear();
+            _settings.Clear();
+            _all = null;
+        }
+
+        DisposeAll(pages);
+    }
+
+    private void OnRuntimeChanged(object? sender, EventArgs e)
+    {
+        var removed = new List<PluginPageHostViewModel>();
+        lock (_lock)
+        {
+            var active = _runtime.Active.ToHashSet();
+            foreach (var plugin in _pages.Keys.Where(p => !active.Contains(p)).ToList())
+            {
+                removed.AddRange(_pages[plugin]);
+                _pages.Remove(plugin);
+            }
+
+            foreach (var plugin in _settings.Keys.Where(p => !active.Contains(p)).ToList())
+                _settings.Remove(plugin);
+
+            _all = null;
+        }
+
+        // Listeners leave an unloaded plugin's page first, then it is disposed
+        PagesChanged?.Invoke(this, EventArgs.Empty);
+        DisposeAll(removed);
+    }
+
+    private List<PluginPageHostViewModel> CreatePages(ActivePlugin active)
+    {
+        var result = new List<PluginPageHostViewModel>();
+        foreach (var plugin in active.Plugins)
+        {
+            foreach (var page in SafeGet(plugin, p => p.GetPages()))
+            {
+                try
+                {
+                    var inner = (IPluginPageViewModel)active.Services.GetRequiredService(page.ViewModelType);
+                    result.Add(ActivatorUtilities.CreateInstance<PluginPageHostViewModel>(_sp, page, inner));
+                }
+                catch (Exception ex)
+                {
+                    Trace.WriteLine($"{plugin.Id}: page '{page.Title}' failed to create: {ex}");
+                }
+            }
+        }
+
+        return result;
+    }
+
+    private IReadOnlyList<SettingsEntry> GetSettings(ActivePlugin active)
+    {
+        lock (_lock)
+        {
+            if (!_settings.TryGetValue(active, out var entries))
+            {
+                _settings[active] = entries = active.Plugins
+                    .Select(p => new SettingsEntry(p, SafeGet(p, plugin => plugin.GetSettingsPages())))
+                    .Where(e => e.Pages.Count > 0)
+                    .ToList();
+            }
+
+            return entries;
+        }
+    }
+
+    private ActivePlugin? Find(string key) => _runtime.Active
+        .FirstOrDefault(a => string.Equals(a.Key, key, StringComparison.OrdinalIgnoreCase));
+
+    private static void DisposeAll(IEnumerable<PluginPageHostViewModel> pages)
+    {
+        foreach (var page in pages)
+        {
+            try
+            {
+                page.Dispose();
+            }
+            catch (Exception ex)
+            {
+                Trace.WriteLine($"Disposing plugin page '{page.Page.Title}' failed: {ex}");
+            }
+        }
+    }
 
     private static IReadOnlyList<T> SafeGet<T>(IPlugin plugin, Func<IPlugin, IEnumerable<T>> get)
     {

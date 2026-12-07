@@ -43,7 +43,7 @@ public sealed partial class PluginSettingsDialogViewModel : BaseViewModel
 
 		Tabs.Clear();
 		_session.Dispose();
-		_session = _pluginRegistry.CreateSettingsSession(plugin.Descriptor.Directory);
+		_session = _pluginRegistry.CreateSettingsSession(plugin.Descriptor.Key);
 
 		foreach (var tab in _session.Tabs)
 		{

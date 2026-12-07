@@ -41,6 +41,8 @@ public sealed partial class VoiceSettingsViewModel : ObservableObject, IDisposab
 
 	private readonly SpeechService _speech;
 	private IReadOnlyList<SpeechEngineOption>? _engines;
+	// The engine list _engines was built from: a plugin loaded or unloaded since replaces it
+	private IReadOnlyList<ITextToSpeechEngine>? _enginesSource;
 	private CancellationTokenSource? _voicesLoad;
 	private CancellationTokenSource? _test;
 	// The voice to save: the user's pick, or the saved one while the engine's voices are still loading
@@ -83,11 +85,24 @@ public sealed partial class VoiceSettingsViewModel : ObservableObject, IDisposab
 
 	public ObservableCollection<SpeechVoiceOption> Voices { get; } = [DefaultVoice];
 
-	/// <summary>Engines that can speak on this machine, checked once per app run.</summary>
-	public IReadOnlyList<SpeechEngineOption> Engines => _engines ??= _speech.Engines
-		.Where(SpeechService.IsAvailable)
-		.Select(e => new SpeechEngineOption(e))
-		.ToList();
+	/// <summary>Engines that can speak on this machine, checked once per set of running text-to-speech plugins.</summary>
+	public IReadOnlyList<SpeechEngineOption> Engines
+	{
+		get
+		{
+			var source = _speech.Engines;
+			if (_engines is null || !ReferenceEquals(source, _enginesSource))
+			{
+				_enginesSource = source;
+				_engines = source
+					.Where(SpeechService.IsAvailable)
+					.Select(e => new SpeechEngineOption(e))
+					.ToList();
+			}
+
+			return _engines;
+		}
+	}
 
 	public bool HasEngines => Engines.Count > 0;
 
@@ -166,6 +181,9 @@ public sealed partial class VoiceSettingsViewModel : ObservableObject, IDisposab
 		settings ??= new VoiceSettings();
 		StopTest();
 		StatusText = null;
+
+		// A text-to-speech plugin was installed, enabled or removed since the last opening: the list follows
+		NotifyEnginesChanged();
 
 		IsEnabled = settings.Enabled;
 		Rate = Math.Clamp(settings.Rate, SpeechOptions.MinRate, SpeechOptions.MaxRate);
@@ -323,6 +341,41 @@ public sealed partial class VoiceSettingsViewModel : ObservableObject, IDisposab
 		// Nothing matches: the editor shows nothing rather than an announcement the list hides
 		if (SelectedTemplate is not { IsVisible: true })
 			SelectedTemplate = Templates.FirstOrDefault(t => t.IsVisible);
+	}
+
+	/// <summary>
+	/// Called when another Settings page is shown: a text-to-speech plugin installed or removed on the Plugins page
+	/// shows up here at once. Keeps the selection while its engine still runs.
+	/// </summary>
+	public void RefreshEngines()
+	{
+		if (!NotifyEnginesChanged())
+			return;
+
+		var selected = SelectedEngine is { } current
+			? Engines.FirstOrDefault(e => ReferenceEquals(e.Engine, current.Engine))
+			: null;
+
+		_applyingSettings = true;
+		try
+		{
+			SelectedEngine = selected ?? Engines.FirstOrDefault();
+		}
+		finally
+		{
+			_applyingSettings = false;
+		}
+	}
+
+	private bool NotifyEnginesChanged()
+	{
+		if (ReferenceEquals(_speech.Engines, _enginesSource))
+			return false;
+
+		OnPropertyChanged(nameof(Engines));
+		OnPropertyChanged(nameof(HasEngines));
+		OnPropertyChanged(nameof(Summary));
+		return true;
 	}
 
 	partial void OnSelectedEngineChanged(SpeechEngineOption? value)

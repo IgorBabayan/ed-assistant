@@ -26,7 +26,7 @@ public sealed class PluginInstallerTests : IDisposable
         var plugin = Assert.Single(catalog.Installed);
         Assert.Same(outcome.Plugin, plugin);
         Assert.Equal(Key, plugin.Descriptor.Key);
-        // Nothing is loaded into the running app: it loads after restart
+        // The installer only places the files: loading it is the runtime's job
         Assert.Equal(PluginLoadStatus.Disabled, plugin.Status);
         AssertNoLeftovers();
     }
@@ -51,7 +51,7 @@ public sealed class PluginInstallerTests : IDisposable
     }
 
     [Fact]
-    public async Task InstallAsync_UpdateOfALoadedPlugin_IsAppliedOnTheNextStart()
+    public async Task InstallAsync_UpdateOfALoadedPlugin_ReplacesItsFilesAtOnce()
     {
         CreateInstalledPlugin(Root, marker: "running");
         var catalog = PluginCatalog.Create(Root);
@@ -60,17 +60,15 @@ public sealed class PluginInstallerTests : IDisposable
 
         var outcome = await new PluginInstaller(catalog).InstallAsync(CreatePackage(Downloads, marker: "update"));
 
-        Assert.Equal(PluginInstallResult.PendingRestart, outcome.Result);
-        Assert.Same(running, outcome.Plugin);
-        Assert.True(running.IsUpdatePending);
-        // The running version stays untouched until then
-        Assert.Equal("running", File.ReadAllText(Path.Combine(PluginFolder, "marker.txt")));
-
-        PluginInstaller.ApplyPendingInstalls(Root);
-
+        // It runs from a copy of its folder, so the folder itself is free to replace: no restart
+        Assert.Equal(PluginInstallResult.Installed, outcome.Result);
         Assert.Equal("update", File.ReadAllText(Path.Combine(PluginFolder, "marker.txt")));
-        Assert.False(Directory.Exists(Path.Combine(Root, PluginInstaller.PendingFolder)));
-        Assert.Equal(Key, Assert.Single(PluginCatalog.Create(Root).Installed).Descriptor.Key);
+        var updated = Assert.Single(catalog.Installed);
+        Assert.Same(outcome.Plugin, updated);
+        Assert.False(updated.IsUpdatePending);
+        // Still the running version until the runtime reloads it
+        Assert.Equal(PluginLoadStatus.Loaded, updated.Status);
+        AssertNoLeftovers();
     }
 
     [Fact]
@@ -83,9 +81,9 @@ public sealed class PluginInstallerTests : IDisposable
 
         await installer.InstallAsync(CreatePackage(Downloads, marker: "first", fileName: "1.zip"));
         await installer.InstallAsync(CreatePackage(Downloads, marker: "second", fileName: "2.zip"));
-        PluginInstaller.ApplyPendingInstalls(Root);
 
         Assert.Equal("second", File.ReadAllText(Path.Combine(PluginFolder, "marker.txt")));
+        AssertNoLeftovers();
     }
 
     [Fact]
@@ -147,7 +145,7 @@ public sealed class PluginInstallerTests : IDisposable
     {
         CreateInstalledPlugin(Root);
         // Folders shaped like plugins, but owned by the host
-        foreach (var reserved in new[] { "_data", PluginInstaller.PendingFolder, PluginInstaller.StagingFolder })
+        foreach (var reserved in new[] { "_data", PluginInstaller.PendingFolder, PluginInstaller.StagingFolder, PluginShadowCopy.FolderName })
             CreateInstalledPlugin(Root, key: reserved);
 
         var discovered = PluginLoader.Discover(Root);
