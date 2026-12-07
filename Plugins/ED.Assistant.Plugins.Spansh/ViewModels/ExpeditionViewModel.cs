@@ -1,3 +1,4 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -17,21 +18,48 @@ public enum StopOrder
 
 /// <summary>
 /// Expedition page: import a Spansh route (a results link or a CSV export) and follow it; stops
-/// are ticked off as the journal arrives in them. The service raises a change per tick, so the
-/// rows of the same route are only re-marked in place; a new route builds them once.
+/// are ticked off as the journal arrives in them. The stops are split in two groups: "Not visited"
+/// (the next stop first) and "Visited" (the last visited first). Only the head of a group can be
+/// moved by hand. The service raises a change per tick, so the rows of the same route are only
+/// re-marked and moved between the groups in place; a new route builds them once.
 /// </summary>
 public sealed partial class ExpeditionViewModel : ObservableObject, IPluginPageViewModel, IDisposable
 {
     private readonly IExpeditionService _service;
     private readonly IRouteFilePicker _picker;
     private IReadOnlyList<ExpeditionStop>? _shownStops;
+    private Expedition? _expedition;
 
     // The rows in route order: built once per route, reused by every ordering and tick
     private ExpeditionStopRow[] _routeRows = [];
 
-    /// <summary>Replaced whole when a new route comes in: one change for the list, however long.</summary>
+    /// <summary>Stops still to visit, the next one first (in route order).</summary>
+    public RowCollection<ExpeditionStopRow> NotVisited { get; } = new();
+
+    /// <summary>Stops already visited, the last visited first.</summary>
+    public RowCollection<ExpeditionStopRow> Visited { get; } = new();
+
     [ObservableProperty]
-    public partial IReadOnlyList<ExpeditionStopRow> Stops { get; private set; } = [];
+    [NotifyPropertyChangedFor(nameof(HasNotVisited), nameof(NotVisitedSummary))]
+    public partial int NotVisitedCount { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasVisited), nameof(VisitedSummary))]
+    public partial int VisitedCount { get; private set; }
+
+    public bool HasNotVisited => NotVisitedCount > 0;
+    public bool HasVisited => VisitedCount > 0;
+
+    /// <summary>"67 systems", shown on the group's header.</summary>
+    public string NotVisitedSummary => Systems(NotVisitedCount);
+    public string VisitedSummary => Systems(VisitedCount);
+
+    /// <summary>Both groups start collapsed.</summary>
+    [ObservableProperty]
+    public partial bool IsNotVisitedExpanded { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsVisitedExpanded { get; set; }
 
     /// <summary>Clicking the VALUE header cycles route order → highest value first → lowest value first.</summary>
     [ObservableProperty]
@@ -106,24 +134,25 @@ public sealed partial class ExpeditionViewModel : ObservableObject, IPluginPageV
     internal void Show(Expedition? expedition)
     {
         Display = ExpeditionDisplay.From(expedition);
+        _expedition = expedition;
 
         if (expedition is null)
         {
             _shownStops = null;
             _routeRows = [];
-            Stops = [];
+            Regroup(reset: true);
             return;
         }
 
-        // Ticking keeps the stops: only the marks change, and values never do, so neither does the order
-        if (!ReferenceEquals(expedition.Stops, _shownStops))
+        // Ticking keeps the stops: only the marks change and a row moves between the groups
+        var newRoute = !ReferenceEquals(expedition.Stops, _shownStops);
+        if (newRoute)
         {
             _shownStops = expedition.Stops;
             var rows = new ExpeditionStopRow[expedition.Stops.Count];
             for (var i = 0; i < rows.Length; i++)
                 rows[i] = new ExpeditionStopRow(i, expedition.Stops[i]);
             _routeRows = rows;
-            Stops = Ordered(rows, Order);
         }
 
         // "Next" is the next stop along the route, whatever order the list is shown in
@@ -134,7 +163,62 @@ public sealed partial class ExpeditionViewModel : ObservableObject, IPluginPageV
             row.IsVisited = expedition.IsVisited(row.System);
             row.IsNext = i == next;
         }
+
+        Regroup(reset: newRoute);
     }
+
+    /// <summary>
+    /// Splits the rows into the two groups: "Not visited" in route order, "Visited" last ticked
+    /// first; then each group in the chosen order. A tick changes one row: the groups follow it
+    /// with one move each, a new route or order replaces them whole.
+    /// </summary>
+    private void Regroup(bool reset)
+    {
+        ExpeditionStopRow[] open = [], done = [];
+        if (_expedition is { } expedition && _routeRows.Length > 0)
+        {
+            var visited = expedition.Visited;
+            var openList = new List<ExpeditionStopRow>(Math.Max(0, _routeRows.Length - visited.Count));
+            var doneList = new List<ExpeditionStopRow>(visited.Count);
+            foreach (var row in _routeRows)
+                (row.IsVisited ? doneList : openList).Add(row);
+
+            var rank = new Dictionary<string, int>(visited.Count, StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < visited.Count; i++)
+                rank[visited[i]] = i;
+
+            open = openList.ToArray();
+            // OrderByDescending is stable: a system named twice on the route keeps its route order
+            done = doneList.OrderByDescending(r => rank.GetValueOrDefault(r.System, -1)).ToArray();
+        }
+
+        foreach (var row in open)
+            row.IsLastVisited = false;
+        for (var i = 0; i < done.Length; i++)
+            done[i].IsLastVisited = i == 0;
+
+        var notVisited = Ordered(open, Order);
+        var visitedRows = Ordered(done, Order);
+        if (reset)
+        {
+            NotVisited.ResetTo(notVisited);
+            Visited.ResetTo(visitedRows);
+        }
+        else
+        {
+            NotVisited.SyncTo(notVisited);
+            Visited.SyncTo(visitedRows);
+        }
+
+        NotVisitedCount = open.Length;
+        VisitedCount = done.Length;
+    }
+
+    [RelayCommand]
+    private void ToggleNotVisitedGroup() => IsNotVisitedExpanded = !IsNotVisitedExpanded;
+
+    [RelayCommand]
+    private void ToggleVisitedGroup() => IsVisitedExpanded = !IsVisitedExpanded;
 
     [RelayCommand]
     private void SortByValue()
@@ -145,15 +229,15 @@ public sealed partial class ExpeditionViewModel : ObservableObject, IPluginPageV
             StopOrder.ValueDescending => StopOrder.ValueAscending,
             _ => StopOrder.Route
         };
-        Stops = Ordered(_routeRows, Order);
+        Regroup(reset: true);
     }
 
-    /// <summary>The same row objects, re-ordered; equal values keep their route order (OrderBy is stable).</summary>
-    internal static IReadOnlyList<ExpeditionStopRow> Ordered(ExpeditionStopRow[] routeRows, StopOrder order) => order switch
+    /// <summary>The same row objects, re-ordered; equal values keep their group order (OrderBy is stable).</summary>
+    internal static IReadOnlyList<ExpeditionStopRow> Ordered(ExpeditionStopRow[] rows, StopOrder order) => order switch
     {
-        StopOrder.ValueDescending => routeRows.OrderByDescending(r => r.Stop.Value).ToArray(),
-        StopOrder.ValueAscending => routeRows.OrderBy(r => r.Stop.Value).ToArray(),
-        _ => routeRows
+        StopOrder.ValueDescending => rows.OrderByDescending(r => r.Stop.Value).ToArray(),
+        StopOrder.ValueAscending => rows.OrderBy(r => r.Stop.Value).ToArray(),
+        _ => rows
     };
 
     private bool CanImportLink() => !IsBusy && !string.IsNullOrWhiteSpace(LinkText);
@@ -204,10 +288,11 @@ public sealed partial class ExpeditionViewModel : ObservableObject, IPluginPageV
         Say(string.Empty, false);
     }
 
+    /// <summary>Moves the head of a group to the other one: the next stop to "Visited", the last visited back.</summary>
     [RelayCommand]
     private void ToggleVisited(ExpeditionStopRow? row)
     {
-        if (row is not null)
+        if (row is { CanToggle: true })
             _service.SetVisited(row.System, !row.IsVisited);
     }
 
@@ -216,6 +301,9 @@ public sealed partial class ExpeditionViewModel : ObservableObject, IPluginPageV
         Message = message;
         IsError = isError;
     }
+
+    private static string Systems(int count) =>
+        count == 1 ? "1 system" : count.ToString("#,0", CultureInfo.InvariantCulture) + " systems";
 
     private static void Post(Action action)
     {

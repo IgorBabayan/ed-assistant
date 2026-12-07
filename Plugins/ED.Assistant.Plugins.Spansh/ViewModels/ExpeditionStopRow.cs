@@ -11,7 +11,7 @@ public sealed record ExpeditionBodyRow(string Name, string Detail)
         new(body.Name, body.Species.Length > 0 ? body.Species : body.Subtype);
 }
 
-/// <summary>One stop of the route. Texts are built once; only the tick and the "next" mark change.</summary>
+/// <summary>One stop of the route. Texts are built once; only the tick and the group-head marks change.</summary>
 public sealed partial class ExpeditionStopRow : ObservableObject
 {
     public ExpeditionStopRow(int index, ExpeditionStop stop)
@@ -38,8 +38,24 @@ public sealed partial class ExpeditionStopRow : ObservableObject
     [NotifyPropertyChangedFor(nameof(ToggleTip))]
     public partial bool IsVisited { get; set; }
 
+    /// <summary>The next stop along the route: the first of the "Not visited" group.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanToggle), nameof(ToggleTip))]
     public partial bool IsNext { get; set; }
 
-    public string ToggleTip => IsVisited ? "Mark as not visited" : "Mark as visited";
+    /// <summary>The stop ticked last: the first of the "Visited" group.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanToggle), nameof(ToggleTip))]
+    public partial bool IsLastVisited { get; set; }
+
+    /// <summary>Only the head of each group moves: the next stop forward, the last visited one back.</summary>
+    public bool CanToggle => IsNext || IsLastVisited;
+
+    public string ToggleTip => (IsVisited, CanToggle) switch
+    {
+        (true, true) => "Mark as not visited",
+        (false, true) => "Mark as visited",
+        (true, false) => "Only the last visited system can be marked as not visited",
+        _ => "Only the next stop can be marked as visited"
+    };
 }
