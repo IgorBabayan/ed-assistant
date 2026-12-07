@@ -22,8 +22,10 @@ public sealed class PluginShopItemViewModel(PluginShopEntry entry)
 /// <summary>
 /// Settings → Plugins: installed plugins (enable, settings, update, remove), plugins from the catalog
 /// published with the latest release, and installing a package from a file. Installs and removals happen
-/// at once; enabling and disabling is saved with the Settings dialog. The catalog is downloaded only when
-/// the page is first opened (or refreshed), never at startup.
+/// at once; enabling and disabling is saved with the Settings dialog. Plugins are only ever updated here,
+/// with the "Update" button: the background check (<see cref="IPluginUpdateChecker"/>) only announces new
+/// versions, and its catalog is shown here as soon as Settings opens. Otherwise the catalog is downloaded
+/// when the page is first opened (or refreshed).
 /// </summary>
 public sealed partial class PluginsSettingsViewModel : ObservableObject, IDisposable
 {
@@ -34,6 +36,8 @@ public sealed partial class PluginsSettingsViewModel : ObservableObject, IDispos
 	private readonly IPluginRegistry _registry;
 	private readonly IDialogService _dialogService;
 	private readonly IFolderPickerService _pickerService;
+	private readonly IPluginUpdateChecker? _updates;
+	private PluginShopCatalogResult? _adoptedCheck;
 
 	private Dictionary<string, bool> _savedStates = new(StringComparer.Ordinal);
 	private IReadOnlyList<PluginShopEntry>? _shopEntries;
@@ -106,8 +110,10 @@ public sealed partial class PluginsSettingsViewModel : ObservableObject, IDispos
 		: $"Install {_pendingFileKey} from {IOPath.GetFileName(PendingFile)}? Packages from files are not verified: only install plugins you trust.";
 
 	public PluginsSettingsViewModel(IPluginCatalog catalog, IPluginInstaller installer, IPluginUninstaller uninstaller,
-		IPluginShop shop, IPluginRegistry registry, IDialogService dialogService, IFolderPickerService pickerService)
+		IPluginShop shop, IPluginRegistry registry, IDialogService dialogService, IFolderPickerService pickerService,
+		IPluginUpdateChecker? updates = null)
 	{
+		_updates = updates;
 		_catalog = catalog;
 		_installer = installer;
 		_uninstaller = uninstaller;
@@ -126,6 +132,7 @@ public sealed partial class PluginsSettingsViewModel : ObservableObject, IDispos
 		if (!IsBusy)
 			StatusText = string.Empty;
 
+		AdoptCheckedCatalog();
 		Rebuild(_savedStates);
 	}
 
@@ -142,6 +149,20 @@ public sealed partial class PluginsSettingsViewModel : ObservableObject, IDispos
 		}
 
 		return states;
+	}
+
+	/// <summary>
+	/// A catalog read by the background check since the last one taken: its updates show their "Update"
+	/// button without another download. A catalog refreshed here later wins until the next check.
+	/// </summary>
+	private void AdoptCheckedCatalog()
+	{
+		if (_updates?.Latest is not { } latest || ReferenceEquals(latest, _adoptedCheck) || IsBusy)
+			return;
+
+		_adoptedCheck = latest;
+		_shopEntries = latest.Plugins;
+		_catalogRequested = true;
 	}
 
 	/// <summary>Called when the page is shown: the catalog is fetched once per app run, on demand.</summary>

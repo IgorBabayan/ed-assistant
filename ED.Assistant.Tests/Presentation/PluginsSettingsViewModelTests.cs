@@ -113,6 +113,39 @@ public sealed class PluginsSettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Load_ShowsTheUpdatesOfTheBackgroundCheck_WithoutDownloadingTheCatalogAgain()
+    {
+        PluginTestFiles.CreateInstalledPlugin(Root);
+        var check = new FakeUpdateChecker { Latest = new PluginShopCatalogResult([Entry(PluginTestFiles.Key, "Installed", null, version: "2.0.0")], true) };
+        using var vm = CreateViewModel(out _, updates: check);
+
+        vm.Load(new AppSettings());
+        vm.EnsureCatalog();
+
+        // Updated only with the button: the check installs nothing, the page shows the version it found
+        Assert.Equal("Update to v2.0.0", Assert.Single(vm.Installed).UpdateText);
+        Assert.Equal(0, _shop.CatalogRequests);
+    }
+
+    [Fact]
+    public async Task ARefreshedCatalog_WinsUntilTheNextBackgroundCheck()
+    {
+        PluginTestFiles.CreateInstalledPlugin(Root);
+        var check = new FakeUpdateChecker { Latest = new PluginShopCatalogResult([Entry(PluginTestFiles.Key, "Installed", null, version: "2.0.0")], true) };
+        using var vm = CreateViewModel(out _, updates: check);
+        vm.Load(new AppSettings());
+
+        _shop.Entries = [Entry(PluginTestFiles.Key, "Installed", null, version: "3.0.0")];
+        await vm.RefreshCommand.ExecuteAsync(null);
+        vm.Load(new AppSettings());
+        Assert.Equal("Update to v3.0.0", Assert.Single(vm.Installed).UpdateText);
+
+        check.Latest = new PluginShopCatalogResult([Entry(PluginTestFiles.Key, "Installed", null, version: "4.0.0")], true);
+        vm.Load(new AppSettings());
+        Assert.Equal("Update to v4.0.0", Assert.Single(vm.Installed).UpdateText);
+    }
+
+    [Fact]
     public async Task Refresh_Failure_IsShownAndLeavesTheListsUsable()
     {
         _shop.Failure = new InvalidDataException("The plugin catalog signature is missing or invalid.");
@@ -199,11 +232,20 @@ public sealed class PluginsSettingsViewModelTests : IDisposable
 
     private static string OtherPlatform => PluginShopCatalog.CurrentPlatform == "linux" ? "windows" : "linux";
 
-    private PluginsSettingsViewModel CreateViewModel(out PluginCatalog catalog, string? pickedFile = null)
+    private PluginsSettingsViewModel CreateViewModel(out PluginCatalog catalog, string? pickedFile = null,
+        IPluginUpdateChecker? updates = null)
     {
         catalog = PluginCatalog.Create(Root);
         return new PluginsSettingsViewModel(catalog, new PluginInstaller(catalog), new FakeUninstaller(), _shop,
-            new FakeRegistry(), new FakeDialogs(), new FakePicker(pickedFile));
+            new FakeRegistry(), new FakeDialogs(), new FakePicker(pickedFile), updates);
+    }
+
+    private sealed class FakeUpdateChecker : IPluginUpdateChecker
+    {
+        public PluginShopCatalogResult? Latest { get; set; }
+
+        public Task<IReadOnlyList<PluginUpdate>> CheckAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<PluginUpdate>>([]);
     }
 
     private static PluginShopEntry Entry(string id, string name, List<string>? platforms, string version = "1.0.0") => new()
