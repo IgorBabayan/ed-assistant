@@ -4,7 +4,7 @@ using ED.Assistant.Plugins.ExobiologyRoute.Routes;
 
 namespace ED.Assistant.Plugins.ExobiologyRoute.Services;
 
-/// <summary>Keeps the imported route between runs.</summary>
+/// <summary>Keeps the imported route and its visited planets between runs.</summary>
 public interface IBioRouteStore
 {
     BioRoute? Load();
@@ -21,7 +21,9 @@ internal sealed class BioRouteStore : IBioRouteStore
 {
     internal const string FileName = "exobiology-route.json";
 
-    private sealed record BioRouteFile(string Name, string Source, DateTime Imported, bool KnowsCollected, BioPlanet[] Planets);
+    // Visited is missing in files written by 1.0.0: those routes start with nothing visited
+    private sealed record BioRouteFile(string Name, string Source, DateTime Imported, bool KnowsCollected, BioPlanet[] Planets,
+        string[]? Visited = null);
 
     private readonly string _path;
     private readonly Lock _lock = new();
@@ -81,7 +83,8 @@ internal sealed class BioRouteStore : IBioRouteStore
                 .ToArray();
             return file is null || planets is not { Length: > 0 }
                 ? null
-                : new BioRoute(file.Name ?? "Exobiology route", file.Source ?? string.Empty, file.Imported, planets, file.KnowsCollected);
+                : new BioRoute(file.Name ?? "Exobiology route", file.Source ?? string.Empty, file.Imported, planets, file.KnowsCollected,
+                    file.Visited ?? []);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
         {
@@ -93,6 +96,7 @@ internal sealed class BioRouteStore : IBioRouteStore
 
     private void Write(BioRoute? route)
     {
+        // Marking planets saves often: only the newest route needs to reach the disk
         lock (_lock)
         {
             if (!ReferenceEquals(route, _route))
@@ -111,7 +115,7 @@ internal sealed class BioRouteStore : IBioRouteStore
             if (!string.IsNullOrEmpty(directory))
                 Directory.CreateDirectory(directory);
 
-            var file = new BioRouteFile(route.Name, route.Source, route.Imported, route.KnowsCollected, [.. route.Planets]);
+            var file = new BioRouteFile(route.Name, route.Source, route.Imported, route.KnowsCollected, [.. route.Planets], [.. route.Visited]);
             // Temp file + swap: a crash mid-write can't leave a broken file
             var tempPath = _path + ".tmp";
             using (var stream = File.Create(tempPath))

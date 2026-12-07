@@ -134,19 +134,18 @@ public sealed class ExpeditionViewModelTests
     }
 
     [Fact]
-    public void Groups_StartCollapsed_AndToggle()
+    public void NotVisited_StartsOpen_Visited_Collapsed_AndBothToggle()
     {
         using var vm = Create();
-        Assert.False(vm.IsNotVisitedExpanded);
+        Assert.True(vm.IsNotVisitedExpanded);
         Assert.False(vm.IsVisitedExpanded);
 
-        vm.ToggleNotVisitedGroupCommand.Execute(null);
         vm.ToggleVisitedGroupCommand.Execute(null);
         Assert.True(vm.IsNotVisitedExpanded && vm.IsVisitedExpanded);
 
-        vm.ToggleVisitedGroupCommand.Execute(null);
-        Assert.False(vm.IsVisitedExpanded);
-        Assert.True(vm.IsNotVisitedExpanded);
+        vm.ToggleNotVisitedGroupCommand.Execute(null);
+        Assert.False(vm.IsNotVisitedExpanded);
+        Assert.True(vm.IsVisitedExpanded);
     }
 
     [Fact]
