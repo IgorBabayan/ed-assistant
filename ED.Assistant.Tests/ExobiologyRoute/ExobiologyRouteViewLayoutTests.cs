@@ -1,8 +1,12 @@
 using System.Xml.Linq;
+using ED.Assistant.Plugins.ExobiologyRoute.Views;
 
 namespace ED.Assistant.Tests.ExobiologyRoute;
 
-/// <summary>The plugin's page: import controls, the "Exclude collected" toggle, three columns, one virtualized list.</summary>
+/// <summary>
+/// The plugin's page: import controls, the "Exclude collected" toggle, three columns and a mark,
+/// two virtualized groups like the Expedition page, the host theme at run time.
+/// </summary>
 public sealed class ExobiologyRouteViewLayoutTests
 {
     private static readonly XNamespace Avalonia = "https://github.com/avaloniaui";
@@ -45,31 +49,57 @@ public sealed class ExobiologyRouteViewLayoutTests
     [Fact]
     public void Columns_SystemName_Planet_BiologicalSignals()
     {
-        var view = LoadView();
-
-        var titles = view.Descendants(Avalonia + "TextBlock")
+        var titles = LoadView().Descendants(Avalonia + "TextBlock")
             .Where(e => (string?)e.Attribute("Classes") == "ed-column-title")
-            .Select(e => (string?)e.Attribute("Text"));
-        Assert.Equal(new[] { "SYSTEM NAME", "PLANET", "BIOLOGICAL SIGNALS" }, titles);
+            .Select(e => (string?)e.Attribute("Text"))
+            .ToArray();
 
-        var template = Assert.Single(view.Element(Avalonia + "UserControl.DataTemplates")!.Elements(Avalonia + "DataTemplate"));
-        Assert.Equal("bio:BioPlanetRow", (string?)template.Attribute("DataType"));
-        var bound = template.Descendants().Select(e => (string?)e.Attribute("Text")).Where(t => t is not null);
-        Assert.Equal(new[] { "{Binding System}", "{Binding Body}", "{Binding Signals}" }, bound);
+        Assert.Equal(new[] { "SYSTEM NAME", "PLANET", "BIOLOGICAL SIGNALS" }, titles.Where(t => t is "SYSTEM NAME" or "PLANET" or "BIOLOGICAL SIGNALS"));
+        Assert.Equal(new[] { "NOT VISITED", "VISITED" }, titles.Where(t => t is "NOT VISITED" or "VISITED"));
     }
 
     [Fact]
-    public void Planets_AreOneVirtualizedList_ScrolledByItsOwnViewer()
+    public void TwoGroups_NotVisitedFirst_EachAVirtualizedListBehindItsHeader()
     {
-        var list = Assert.Single(LoadView().Descendants(Avalonia + "ItemsControl"));
+        var view = LoadView();
+        var commands = view.Descendants(Avalonia + "Button").Select(e => (string?)e.Attribute("Command")).ToArray();
 
-        Assert.Equal("{Binding Planets}", (string?)list.Attribute("ItemsSource"));
-        Assert.Equal("PlanetList", (string?)list.Attribute(Xaml + "Name"));
-        Assert.Single(list.Descendants(Avalonia + "VirtualizingStackPanel"));
-        // The panel only virtualizes when the ScrollViewer is its own: a list inside an outer one builds every row
-        var viewer = Assert.Single(list.Descendants(Avalonia + "ScrollViewer"));
-        Assert.Single(viewer.Descendants(Avalonia + "ItemsPresenter"));
-        Assert.Empty(list.Ancestors(Avalonia + "ScrollViewer"));
+        var lists = view.Descendants(Avalonia + "ItemsControl")
+            .Where(e => (string?)e.Attribute("ItemsSource") is "{Binding NotVisited}" or "{Binding Visited}")
+            .ToArray();
+        Assert.Equal(new[] { "{Binding NotVisited}", "{Binding Visited}" }, lists.Select(e => (string?)e.Attribute("ItemsSource")));
+        Assert.Equal(new[] { "NotVisitedList", "VisitedList" }, lists.Select(e => (string?)e.Attribute(Xaml + "Name")));
+        Assert.All(lists, list => Assert.Single(list.Descendants(Avalonia + "VirtualizingStackPanel")));
+        foreach (var group in new[] { "NotVisited", "Visited" })
+        {
+            Assert.Contains($"{{Binding Toggle{group}GroupCommand}}", commands);
+            var list = lists.Single(e => (string?)e.Attribute("ItemsSource") == $"{{Binding {group}}}");
+            Assert.Equal($"{{Binding Is{group}Expanded}}", (string?)list.Parent!.Attribute("IsVisible"));
+        }
+    }
+
+    [Fact]
+    public void BothGroups_ShareOnePlanetTemplate_WithAMark()
+    {
+        var template = Assert.Single(LoadView().Element(Avalonia + "UserControl.DataTemplates")!.Elements(Avalonia + "DataTemplate"));
+        Assert.Equal("bio:BioPlanetRow", (string?)template.Attribute("DataType"));
+
+        var bound = template.Descendants().Select(e => (string?)e.Attribute("Text")).Where(t => t is not null);
+        Assert.Equal(new[] { "{Binding System}", "{Binding Body}", "{Binding Signals}" }, bound);
+
+        // The view animates the move, so the mark has no command of its own; any planet can be marked
+        var tick = Assert.Single(template.Descendants(Avalonia + "Button"), e => (string?)e.Attribute("Classes") == "bio-tick");
+        Assert.Null(tick.Attribute("Command"));
+        Assert.Null(tick.Attribute("IsEnabled"));
+        Assert.Equal("{Binding ToggleTip}", (string?)tick.Attribute("ToolTip.Tip"));
+    }
+
+    [Fact]
+    public void Easing_StartsAtZero_EndsAtOne()
+    {
+        Assert.Equal((0d, 0.5, 1d), (RowAnimation.EaseInOut(0), RowAnimation.EaseInOut(0.5), RowAnimation.EaseInOut(1)));
+        Assert.Equal((0d, 1d), (RowAnimation.EaseOut(0), RowAnimation.EaseOut(1)));
+        Assert.Equal(1d, RowAnimation.Progress(TimeSpan.FromSeconds(1), TimeSpan.FromMilliseconds(200)));
     }
 
     [Fact]

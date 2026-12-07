@@ -54,9 +54,9 @@ public sealed partial class ExpeditionViewModel : ObservableObject, IPluginPageV
     public string NotVisitedSummary => Systems(NotVisitedCount);
     public string VisitedSummary => Systems(VisitedCount);
 
-    /// <summary>Both groups start collapsed.</summary>
+    /// <summary>"Not visited" starts open (the next stops are what the page is for), "Visited" collapsed.</summary>
     [ObservableProperty]
-    public partial bool IsNotVisitedExpanded { get; set; }
+    public partial bool IsNotVisitedExpanded { get; set; } = true;
 
     [ObservableProperty]
     public partial bool IsVisitedExpanded { get; set; }

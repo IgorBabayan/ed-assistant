@@ -6,12 +6,12 @@ namespace ED.Assistant.Plugins.ExobiologyRoute.Services;
 /// <summary>What an import did, said to the commander.</summary>
 public sealed record BioImportResult(bool IsSuccess, string Message);
 
-/// <summary>The imported Spansh body search.</summary>
+/// <summary>The imported Spansh body search: importing it, and marking its planets visited.</summary>
 public interface IBioRouteService
 {
     BioRoute? Current { get; }
 
-    /// <summary>Raised (on any thread) when a route is imported or cleared.</summary>
+    /// <summary>Raised (on any thread) when a route is imported or cleared, or a planet is marked.</summary>
     event EventHandler? Changed;
 
     /// <summary>A Spansh body search link (https://spansh.co.uk/bodies/search/…).</summary>
@@ -21,15 +21,29 @@ public interface IBioRouteService
     Task<BioImportResult> ImportFileAsync(string path, CancellationToken cancellationToken = default);
 
     void Clear();
+
+    /// <summary>Marks a planet visited (or not) by hand.</summary>
+    void SetVisited(string body, bool visited);
 }
 
 /// <summary>
 /// Imports a body search: the saved search is recalled, then its pages are fetched at once (a few
 /// large pages, not many small ones) up to <see cref="MaxPlanets"/>, nearest first as Spansh sorts
-/// them. The route is immutable: an import is one new object, saved in the background.
+/// them. Landing on a planet of the route (the journal's Touchdown) marks it visited; only that
+/// event is parsed. The route is immutable: every change is one new object, saved in the
+/// background. Registered as a background service so it listens from startup, page opened or not.
 /// </summary>
-internal sealed class BioRouteService : IBioRouteService
+internal sealed class BioRouteService : IBioRouteService, IPluginBackgroundService, IDisposable
 {
+    internal const string TouchdownEvent = "Touchdown";
+
+    /// <summary>The only fields read from a Touchdown.</summary>
+    internal sealed class Touchdown
+    {
+        public string? Body { get; set; }
+        public bool PlayerControlled { get; set; } = true;
+    }
+
     /// <summary>Spansh counts up to 10,000 matches; the nearest few thousand are a route's worth and load in seconds.</summary>
     internal const int MaxPlanets = 2000;
 
@@ -44,15 +58,27 @@ internal sealed class BioRouteService : IBioRouteService
 
     private readonly IBioRouteStore _store;
     private readonly ISpanshBodiesClient _spansh;
+    private readonly IDisposable _subscription;
     private readonly Lock _lock = new();
     private BioRoute? _current;
 
-    public BioRouteService(IBioRouteStore store, ISpanshBodiesClient spansh)
+    public BioRouteService(IBioRouteStore store, ISpanshBodiesClient spansh, IPluginHost host)
     {
         _store = store;
         _spansh = spansh;
         _current = store.Load();
+        _subscription = host.OnJournalEvent<Touchdown>(TouchdownEvent, touchdown =>
+        {
+            // A ship sent down on its own (recalled, dismissed) is no visit
+            if (touchdown.PlayerControlled)
+                Land(touchdown.Body);
+        });
     }
+
+    // Listening starts in the constructor; the host only has to create the service at startup
+    public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public void Dispose() => _subscription.Dispose();
 
     public BioRoute? Current
     {
@@ -170,6 +196,30 @@ internal sealed class BioRouteService : IBioRouteService
                 return;
             _current = null;
             _store.Save(null);
+        }
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void SetVisited(string body, bool visited) => Update(r => r.WithVisited(body, visited));
+
+    /// <summary>The journal says we landed on <paramref name="body"/>. Called on the journal watcher's thread.</summary>
+    internal void Land(string? body)
+    {
+        if (!string.IsNullOrEmpty(body))
+            Update(r => r.WithVisited(body));
+    }
+
+    private void Update(Func<BioRoute, BioRoute> change)
+    {
+        lock (_lock)
+        {
+            if (_current is null)
+                return;
+            var changed = change(_current);
+            if (ReferenceEquals(changed, _current))
+                return;
+            _current = changed;
+            _store.Save(changed);
         }
         Changed?.Invoke(this, EventArgs.Empty);
     }

@@ -16,11 +16,50 @@
             <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="{DynamicResource CardCornerRadius}"/>
-            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="Padding" Value="12,6,6,6"/>
             <Setter Property="Margin" Value="0,0,0,4"/>
         </Style>
-        <Style Selector="Border.bio-planet.collected">
+        <Style Selector="Border.bio-planet.collected, Border.bio-planet.visited">
             <Setter Property="Opacity" Value="0.55"/>
+        </Style>
+        <Style Selector="Button.bio-tick">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="6"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.bio-tick.visited">
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryAccentBrush}"/>
+        </Style>
+        <Style Selector="Button.bio-tick:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+        </Style>
+        <!-- Group headers: a full-width row; the chevron turns as the group opens -->
+        <Style Selector="Button.bio-group">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.bio-group:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundAltBrush}"/>
+        </Style>
+        <Style Selector="Button.bio-group materialIcons|MaterialIcon.bio-chevron">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+            <Setter Property="RenderTransform" Value="rotate(0deg)"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="CubicEaseOut"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.bio-group.expanded materialIcons|MaterialIcon.bio-chevron">
+            <Setter Property="RenderTransform" Value="rotate(90deg)"/>
         </Style>
         <Style Selector="TextBlock.bio-message">
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
@@ -30,13 +69,14 @@
         </Style>
     </UserControl.Styles>
 
-    <!-- One planet: SYSTEM (click to copy for the galaxy map), PLANET, BIOLOGICAL SIGNALS -->
+    <!-- One planet, shared by both groups: SYSTEM (click to copy for the galaxy map), PLANET, BIOLOGICAL SIGNALS, the mark -->
     <UserControl.DataTemplates>
         <DataTemplate DataType="bio:BioPlanetRow">
             <Border Classes="bio-planet"
                     Classes.collected="{Binding IsCollected}"
+                    Classes.visited="{Binding IsVisited}"
                     ToolTip.Tip="{Binding CollectedTip}">
-                <Grid ColumnDefinitions="*,*,160" ColumnSpacing="12">
+                <Grid ColumnDefinitions="*,*,160,44" ColumnSpacing="12">
                     <views:CopyableText Grid.Column="0" Classes="ed-text s15 bold" VerticalAlignment="Center"
                                         TextTrimming="CharacterEllipsis"
                                         ToolTip.Tip="Click to copy, then paste into the galaxy map"
@@ -49,6 +89,13 @@
                                                     Foreground="{DynamicResource SecondaryTextBrush}"/>
                         <TextBlock Classes="ed-text s14" VerticalAlignment="Center" Text="{Binding Signals}"/>
                     </StackPanel>
+                    <!-- Any planet can be marked; the view swipes it out, then the page moves it -->
+                    <Button Grid.Column="3" Classes="bio-tick"
+                            Classes.visited="{Binding IsVisited}"
+                            ToolTip.Tip="{Binding ToggleTip}">
+                        <materialIcons:MaterialIcon Kind="{Binding IsVisited, Converter={x:Static bio:BioTexts.TickIcon}}"
+                                                    Width="20" Height="20"/>
+                    </Button>
                 </Grid>
             </Border>
         </DataTemplate>
@@ -134,7 +181,7 @@
                                   IsChecked="{Binding ExcludeCollected}"/>
                 </Grid>
 
-                <Grid Grid.Row="1" ColumnDefinitions="*,*,160" ColumnSpacing="12" Margin="12,0"
+                <Grid Grid.Row="1" ColumnDefinitions="*,*,160,44" ColumnSpacing="12" Margin="12,0"
                       IsVisible="{Binding HasRoute}">
                     <TextBlock Grid.Column="0" Classes="ed-column-title" Text="SYSTEM NAME"/>
                     <TextBlock Grid.Column="1" Classes="ed-column-title" Text="PLANET"/>
@@ -149,23 +196,61 @@
                                IsVisible="{Binding IsFilteredEmpty}"
                                Text="Every planet of this search has been sampled already. Turn off &quot;Exclude collected&quot; to see them."/>
 
-                    <!-- Searches run to thousands of planets: only the rows on screen are built -->
-                    <ItemsControl x:Name="PlanetList" IsVisible="{Binding HasPlanets}"
-                                  ItemsSource="{Binding Planets}">
-                        <ItemsControl.Template>
-                            <ControlTemplate TargetType="ItemsControl">
-                                <ScrollViewer Classes="ed-scroll"
-                                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                    <ItemsPresenter/>
-                                </ScrollViewer>
-                            </ControlTemplate>
-                        </ItemsControl.Template>
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <VirtualizingStackPanel/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
+                    <!-- Searches run to thousands of planets: only the rows on screen are built, in either group -->
+                    <ScrollViewer Classes="ed-scroll" IsVisible="{Binding HasPlanets}"
+                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Spacing="4">
+                            <!-- Not visited: Spansh's order (nearest first); open by default -->
+                            <Button Classes="bio-group"
+                                    Classes.expanded="{Binding IsNotVisitedExpanded}"
+                                    Command="{Binding ToggleNotVisitedGroupCommand}">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                    <materialIcons:MaterialIcon Grid.Column="0" Classes="bio-chevron"
+                                                                Kind="ChevronRight" Width="20" Height="20"/>
+                                    <TextBlock Grid.Column="1" Classes="ed-column-title" VerticalAlignment="Center" Text="NOT VISITED"/>
+                                    <TextBlock Grid.Column="2" Classes="ed-text s13 muted" VerticalAlignment="Center"
+                                               Text="{Binding NotVisitedSummary}"/>
+                                </Grid>
+                            </Button>
+                            <StackPanel IsVisible="{Binding IsNotVisitedExpanded}">
+                                <TextBlock Classes="ed-text s14 muted" Margin="12,4"
+                                           IsVisible="{Binding !HasNotVisited}"
+                                           Text="Every planet shown is visited."/>
+                                <ItemsControl x:Name="NotVisitedList" ItemsSource="{Binding NotVisited}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <VirtualizingStackPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <!-- Visited: the last visited first -->
+                            <Button Classes="bio-group"
+                                    Classes.expanded="{Binding IsVisitedExpanded}"
+                                    Command="{Binding ToggleVisitedGroupCommand}">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                    <materialIcons:MaterialIcon Grid.Column="0" Classes="bio-chevron"
+                                                                Kind="ChevronRight" Width="20" Height="20"/>
+                                    <TextBlock Grid.Column="1" Classes="ed-column-title" VerticalAlignment="Center" Text="VISITED"/>
+                                    <TextBlock Grid.Column="2" Classes="ed-text s13 muted" VerticalAlignment="Center"
+                                               Text="{Binding VisitedSummary}"/>
+                                </Grid>
+                            </Button>
+                            <StackPanel IsVisible="{Binding IsVisitedExpanded}">
+                                <TextBlock Classes="ed-text s14 muted" Margin="12,4"
+                                           IsVisible="{Binding !HasVisited}"
+                                           Text="No planet visited yet. Landing on one marks it."/>
+                                <ItemsControl x:Name="VisitedList" ItemsSource="{Binding Visited}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <VirtualizingStackPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
                 </Panel>
             </Grid>
         </Border>

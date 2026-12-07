@@ -10,30 +10,56 @@ namespace ED.Assistant.Plugins.ExobiologyRoute.ViewModels;
 
 /// <summary>
 /// Exobiology route page: import a Spansh body search (its link or a CSV export) and list its
-/// planets: system, planet, biological signals. "Exclude collected" (on by default) hides the
-/// planets Spansh already lists genuses for, i.e. someone has sampled them. Rows are built once per
-/// import; the filter only picks among them.
+/// planets: system, planet, biological signals. They are split in two groups, like the Expedition
+/// page: "Not visited" (Spansh's order, open by default) and "Visited" (the last visited first).
+/// Any planet can be marked; landing on one marks it. "Exclude collected" (on by default) hides the
+/// planets Spansh lists genuses for in both groups. Rows are built once per import: a mark only
+/// moves one row between the groups, the filter only picks among the rows.
 /// </summary>
 public sealed partial class ExobiologyRouteViewModel : ObservableObject, IPluginPageViewModel, IDisposable
 {
     private readonly IBioRouteService _service;
     private readonly IBioRouteFilePicker _picker;
     private BioRoute? _route;
+    private IReadOnlyList<BioPlanet>? _shownPlanets;
 
-    // Every planet of the route in Spansh's order, and those not sampled yet: built once per import
-    private BioPlanetRow[] _all = [];
-    private BioPlanetRow[] _notCollected = [];
+    // Every planet of the route in Spansh's order: built once per import, reused by every mark and filter
+    private BioPlanetRow[] _rows = [];
 
-    /// <summary>The rows shown: every planet, or only those not sampled yet.</summary>
+    /// <summary>Planets still to visit, in Spansh's order.</summary>
+    public RowCollection<BioPlanetRow> NotVisited { get; } = new();
+
+    /// <summary>Planets already visited, the last visited first.</summary>
+    public RowCollection<BioPlanetRow> Visited { get; } = new();
+
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPlanets), nameof(IsFilteredEmpty))]
-    public partial IReadOnlyList<BioPlanetRow> Planets { get; private set; } = [];
+    [NotifyPropertyChangedFor(nameof(HasNotVisited), nameof(NotVisitedSummary), nameof(HasPlanets), nameof(IsFilteredEmpty))]
+    public partial int NotVisitedCount { get; private set; }
 
-    public bool HasPlanets => Planets.Count > 0;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasVisited), nameof(VisitedSummary), nameof(HasPlanets), nameof(IsFilteredEmpty))]
+    public partial int VisitedCount { get; private set; }
+
+    public bool HasNotVisited => NotVisitedCount > 0;
+    public bool HasVisited => VisitedCount > 0;
+
+    /// <summary>"67 planets", shown on the group's header.</summary>
+    public string NotVisitedSummary => PlanetCount(NotVisitedCount);
+    public string VisitedSummary => PlanetCount(VisitedCount);
+
+    /// <summary>"Not visited" is open by default, "Visited" closed.</summary>
+    [ObservableProperty]
+    public partial bool IsNotVisitedExpanded { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool IsVisitedExpanded { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsFilteredEmpty))]
     public partial bool HasRoute { get; private set; }
+
+    /// <summary>The filter lets at least one planet through: the groups are shown.</summary>
+    public bool HasPlanets => NotVisitedCount + VisitedCount > 0;
 
     /// <summary>Every planet of the route is sampled already, and they are hidden.</summary>
     public bool IsFilteredEmpty => HasRoute && !HasPlanets;
@@ -84,7 +110,7 @@ public sealed partial class ExobiologyRouteViewModel : ObservableObject, IPlugin
     /// <summary>Runs a change of bound properties on the UI thread; tests run it inline.</summary>
     internal Action<Action> OnUIThread { get; set; } = Post;
 
-    // The list doesn't follow the journal
+    // The route follows the service's own events, not the journal snapshot
     public Task OnJournalChangedAsync(PluginJournalSnapshot snapshot, CancellationToken ct) => Task.CompletedTask;
 
     public void Dispose() => _service.Changed -= OnRouteChanged;
@@ -101,44 +127,103 @@ public sealed partial class ExobiologyRouteViewModel : ObservableObject, IPlugin
         if (route is not null && ReferenceEquals(route, _route))
             return;
 
+        var knewCollected = CanExcludeCollected;
+        var hadRoute = _route is not null;
         _route = route;
+        Title = route?.Name ?? string.Empty;
+        HasRoute = route is not null;
+        if (knewCollected != CanExcludeCollected || hadRoute != HasRoute)
+        {
+            OnPropertyChanged(nameof(CanExcludeCollected));
+            OnPropertyChanged(nameof(HasNoCollectedInfo));
+        }
+
         if (route is null)
         {
-            _all = _notCollected = [];
+            _shownPlanets = null;
+            _rows = [];
+            Regroup(reset: true);
+            return;
+        }
+
+        // Marking keeps the planets: only the marks change and a row moves between the groups
+        var newRoute = !ReferenceEquals(route.Planets, _shownPlanets);
+        if (newRoute)
+        {
+            _shownPlanets = route.Planets;
+            var rows = new BioPlanetRow[route.Planets.Count];
+            for (var i = 0; i < rows.Length; i++)
+                rows[i] = new BioPlanetRow(route.Planets[i]);
+            _rows = rows;
+        }
+
+        foreach (var row in _rows)
+            row.IsVisited = route.IsVisited(row.Body);
+
+        Regroup(reset: newRoute);
+    }
+
+    partial void OnExcludeCollectedChanged(bool value) => Regroup(reset: true);
+
+    /// <summary>
+    /// Splits the rows the filter lets through into the two groups: "Not visited" in Spansh's order,
+    /// "Visited" last visited first. A mark changes one row: the groups follow it with one move each;
+    /// a new route or filter replaces them whole.
+    /// </summary>
+    private void Regroup(bool reset)
+    {
+        BioPlanetRow[] open = [], done = [];
+        var excluding = ExcludeCollected && CanExcludeCollected;
+        if (_route is { } route && _rows.Length > 0)
+        {
+            var visited = route.Visited;
+            var openList = new List<BioPlanetRow>(Math.Max(0, _rows.Length - visited.Count));
+            var doneList = new List<BioPlanetRow>(visited.Count);
+            foreach (var row in _rows)
+            {
+                if (excluding && row.IsCollected)
+                    continue;
+                (row.IsVisited ? doneList : openList).Add(row);
+            }
+
+            var rank = new Dictionary<string, int>(visited.Count, StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < visited.Count; i++)
+                rank[visited[i]] = i;
+
+            open = openList.ToArray();
+            done = doneList.OrderByDescending(r => rank.GetValueOrDefault(r.Body, -1)).ToArray();
+        }
+
+        if (reset)
+        {
+            NotVisited.ResetTo(open);
+            Visited.ResetTo(done);
         }
         else
         {
-            var all = new BioPlanetRow[route.Planets.Count];
-            var open = new BioPlanetRow[route.NotCollectedCount];
-            var next = 0;
-            for (var i = 0; i < all.Length; i++)
-            {
-                var row = new BioPlanetRow(route.Planets[i]);
-                all[i] = row;
-                if (!row.IsCollected)
-                    open[next++] = row;
-            }
-            _all = all;
-            _notCollected = open;
+            NotVisited.SyncTo(open);
+            Visited.SyncTo(done);
         }
 
-        Title = route?.Name ?? string.Empty;
-        HasRoute = route is not null;
-        OnPropertyChanged(nameof(CanExcludeCollected));
-        OnPropertyChanged(nameof(HasNoCollectedInfo));
-        Refilter();
+        NotVisitedCount = open.Length;
+        VisitedCount = done.Length;
+        Summary = _route is not { } shown ? string.Empty
+            : excluding ? $"{Count(open.Length + done.Length)} of {PlanetCount(shown.Planets.Count)} · {Count(shown.CollectedCount)} sampled hidden"
+            : $"{PlanetCount(shown.Planets.Count)} in {SystemCount(shown.SystemCount)}";
     }
 
-    partial void OnExcludeCollectedChanged(bool value) => Refilter();
+    [RelayCommand]
+    private void ToggleNotVisitedGroup() => IsNotVisitedExpanded = !IsNotVisitedExpanded;
 
-    /// <summary>Swaps the shown rows for the other prebuilt set: no row is rebuilt.</summary>
-    private void Refilter()
+    [RelayCommand]
+    private void ToggleVisitedGroup() => IsVisitedExpanded = !IsVisitedExpanded;
+
+    /// <summary>Moves a planet to the other group: to "Visited" (at its head), or back to "Not visited" (in Spansh's order).</summary>
+    [RelayCommand]
+    private void ToggleVisited(BioPlanetRow? row)
     {
-        var excluding = ExcludeCollected && CanExcludeCollected;
-        Planets = excluding ? _notCollected : _all;
-        Summary = _route is not { } route ? string.Empty
-            : excluding ? $"{Count(Planets.Count)} of {PlanetCount(route.Planets.Count)} · {Count(route.CollectedCount)} sampled hidden"
-            : $"{PlanetCount(route.Planets.Count)} in {Systems(route.SystemCount)}";
+        if (row is not null)
+            _service.SetVisited(row.Body, !row.IsVisited);
     }
 
     private bool CanImportLink() => !IsBusy && !string.IsNullOrWhiteSpace(LinkText);
@@ -199,7 +284,7 @@ public sealed partial class ExobiologyRouteViewModel : ObservableObject, IPlugin
 
     private static string PlanetCount(int count) => count == 1 ? "1 planet" : Count(count) + " planets";
 
-    private static string Systems(int count) => count == 1 ? "1 system" : Count(count) + " systems";
+    private static string SystemCount(int count) => count == 1 ? "1 system" : Count(count) + " systems";
 
     private static void Post(Action action)
     {

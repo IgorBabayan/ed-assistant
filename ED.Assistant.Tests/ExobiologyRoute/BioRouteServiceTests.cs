@@ -14,8 +14,24 @@ namespace ED.Assistant.Tests.ExobiologyRoute;
 public sealed class BioRouteServiceTests : IDisposable
 {
     private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("ed-assistant-exobiology-");
+    private readonly FakeHost _host = new();
 
     public void Dispose() => _folder.Delete(recursive: true);
+
+    private sealed class FakeHost : IPluginHost
+    {
+        public event EventHandler? JournalChanged;
+        public event EventHandler<PluginJournalBatch>? JournalLinesRead;
+        public int LineListeners => JournalLinesRead?.GetInvocationList().Length ?? 0;
+
+        public Task<string> GetJournalFolderAsync(CancellationToken cancellationToken = default) => Task.FromResult("");
+
+        public void Changed() => JournalChanged?.Invoke(this, EventArgs.Empty);
+
+        /// <summary>One live journal line: a Touchdown on <paramref name="body"/>.</summary>
+        public void Touchdown(string body, bool playerControlled = true) => JournalLinesRead?.Invoke(this, new PluginJournalBatch("Journal.log", 0, 1,
+            [new PluginJournalEntry("Touchdown", $$"""{"timestamp":"2026-12-07T16:00:00Z","event":"Touchdown","PlayerControlled":{{(playerControlled ? "true" : "false")}},"StarSystem":"Wregoe DD-T b58-6","Body":"{{body}}","BodyID":12,"OnStation":false,"OnPlanet":true}""")]));
+    }
 
     private sealed class MemoryStore(BioRoute? saved = null) : IBioRouteStore
     {
@@ -80,7 +96,7 @@ public sealed class BioRouteServiceTests : IDisposable
     {
         var store = new MemoryStore();
         var spansh = new FakeSpansh(Recall(2, Collected, NotCollected));
-        var service = new BioRouteService(store, spansh);
+        var service = new BioRouteService(store, spansh, _host);
         var changes = 0;
         service.Changed += (_, _) => changes++;
 
@@ -105,7 +121,7 @@ public sealed class BioRouteServiceTests : IDisposable
     {
         // 1,200 matches: three pages of 500, joined in page order whatever order they arrive in
         var spansh = new FakeSpansh(Recall(1200, Bodies(0, 10)), (page, size) => Page(1200, Bodies(page * size, Math.Min(size, 1200 - page * size), i => i % 3 == 0)));
-        var service = new BioRouteService(new MemoryStore(), spansh);
+        var service = new BioRouteService(new MemoryStore(), spansh, _host);
 
         var result = await service.ImportLinkAsync(Link);
 
@@ -122,7 +138,7 @@ public sealed class BioRouteServiceTests : IDisposable
     public async Task HugeSearch_StopsAtTheLimit_AndSaysSo()
     {
         var spansh = new FakeSpansh(Recall(10000, Bodies(0, 10)), (page, size) => Page(10000, Bodies(page * size, size)));
-        var service = new BioRouteService(new MemoryStore(), spansh);
+        var service = new BioRouteService(new MemoryStore(), spansh, _host);
 
         var result = await service.ImportLinkAsync(Link);
 
@@ -137,7 +153,7 @@ public sealed class BioRouteServiceTests : IDisposable
     {
         // Spansh's data moved between two requests: page 1 starts with the last body of page 0
         var spansh = new FakeSpansh(Recall(600, Bodies(0, 10)), (page, _) => page == 0 ? Page(600, Bodies(0, 500)) : Page(600, Bodies(499, 101)));
-        var service = new BioRouteService(new MemoryStore(), spansh);
+        var service = new BioRouteService(new MemoryStore(), spansh, _host);
 
         await service.ImportLinkAsync(Link);
 
@@ -151,7 +167,7 @@ public sealed class BioRouteServiceTests : IDisposable
     public async Task NotABodySearchLink_IsRefused_BeforeAnyRequest(string link, string message)
     {
         var spansh = new FakeSpansh(Recall(1, NotCollected));
-        var service = new BioRouteService(new MemoryStore(), spansh);
+        var service = new BioRouteService(new MemoryStore(), spansh, _host);
 
         var result = await service.ImportLinkAsync(link);
 
@@ -165,7 +181,7 @@ public sealed class BioRouteServiceTests : IDisposable
     public async Task SpanshErrors_KeepTheRouteWeHave()
     {
         var old = new BioRoute("old", "link", DateTime.UtcNow, [new BioPlanet("A", "A 1", 1, false)], true);
-        var service = new BioRouteService(new MemoryStore(old), new FakeSpansh("") { Fail = new SpanshBodiesException("Spansh can't be reached.") });
+        var service = new BioRouteService(new MemoryStore(old), new FakeSpansh("") { Fail = new SpanshBodiesException("Spansh can't be reached.") }, _host);
 
         var result = await service.ImportLinkAsync(Link);
 
@@ -176,7 +192,7 @@ public sealed class BioRouteServiceTests : IDisposable
     [Fact]
     public async Task EmptySearch_IsAnError()
     {
-        var service = new BioRouteService(new MemoryStore(), new FakeSpansh(Recall(0)));
+        var service = new BioRouteService(new MemoryStore(), new FakeSpansh(Recall(0)), _host);
 
         var result = await service.ImportLinkAsync(Link);
 
@@ -190,7 +206,7 @@ public sealed class BioRouteServiceTests : IDisposable
     {
         var path = Path.Combine(_folder.FullName, "bio.csv");
         await File.WriteAllTextAsync(path, "System Name,Name,Biological Signals,Genuses\nA,A 1,2,Bacterial\nB,B 1,3,\n");
-        var service = new BioRouteService(new MemoryStore(), new FakeSpansh(""));
+        var service = new BioRouteService(new MemoryStore(), new FakeSpansh(""), _host);
 
         var result = await service.ImportFileAsync(path);
 
@@ -203,7 +219,7 @@ public sealed class BioRouteServiceTests : IDisposable
     {
         var path = Path.Combine(_folder.FullName, "export.csv");
         await File.WriteAllTextAsync(path, "\"System Name\",\"Name\",\"Type\"\r\n\"A\",\"A 1\",\"Planet\"\r\n");
-        var service = new BioRouteService(new MemoryStore(), new FakeSpansh(""));
+        var service = new BioRouteService(new MemoryStore(), new FakeSpansh(""), _host);
 
         var result = await service.ImportFileAsync(path);
 
@@ -216,7 +232,7 @@ public sealed class BioRouteServiceTests : IDisposable
     [Fact]
     public async Task Csv_Errors()
     {
-        var service = new BioRouteService(new MemoryStore(), new FakeSpansh(""));
+        var service = new BioRouteService(new MemoryStore(), new FakeSpansh(""), _host);
         Assert.Contains("doesn't exist", (await service.ImportFileAsync(Path.Combine(_folder.FullName, "missing.csv"))).Message);
 
         var path = Path.Combine(_folder.FullName, "wrong.csv");
@@ -230,7 +246,7 @@ public sealed class BioRouteServiceTests : IDisposable
     public async Task Clear_ForgetsTheRoute_Once()
     {
         var store = new MemoryStore();
-        var service = new BioRouteService(store, new FakeSpansh(Recall(1, NotCollected)));
+        var service = new BioRouteService(store, new FakeSpansh(Recall(1, NotCollected)), _host);
         await service.ImportLinkAsync(Link);
         var changes = 0;
         service.Changed += (_, _) => changes++;
@@ -249,7 +265,7 @@ public sealed class BioRouteServiceTests : IDisposable
         var path = Path.Combine(_folder.FullName, BioRouteStore.FileName);
         var store = new BioRouteStore(path);
         var route = new BioRoute("Body search", Link, new DateTime(2026, 12, 7, 0, 0, 0, DateTimeKind.Utc),
-            [new BioPlanet("A", "A 1", 2, true), new BioPlanet("B", "B 1", 3, false)], knowsCollected: true);
+            [new BioPlanet("A", "A 1", 2, true), new BioPlanet("B", "B 1", 3, false)], knowsCollected: true, visited: ["B 1"]);
 
         store.Save(route);
         await store.Saving;
@@ -257,6 +273,7 @@ public sealed class BioRouteServiceTests : IDisposable
         var loaded = new BioRouteStore(path).Load()!;
         Assert.Equal((route.Name, route.Source, route.Imported, true), (loaded.Name, loaded.Source, loaded.Imported, loaded.KnowsCollected));
         Assert.Equal(route.Planets, loaded.Planets);
+        Assert.Equal(new[] { "B 1" }, loaded.Visited);
 
         store.Save(null);
         await store.Saving;
@@ -270,6 +287,87 @@ public sealed class BioRouteServiceTests : IDisposable
         File.WriteAllText(path, "{broken");
 
         Assert.Null(new BioRouteStore(path).Load());
+    }
+
+    [Fact]
+    public void Store_FileOfVersion1_0_LoadsWithNothingVisited()
+    {
+        var path = Path.Combine(_folder.FullName, BioRouteStore.FileName);
+        File.WriteAllText(path, """{"Name":"r","Source":"s","Imported":"2026-12-07T00:00:00Z","KnowsCollected":true,"Planets":[{"System":"A","Body":"A 1","BiologicalSignals":2,"IsCollected":false}]}""");
+
+        var route = new BioRouteStore(path).Load()!;
+
+        Assert.Single(route.Planets);
+        Assert.Empty(route.Visited);
+    }
+
+    [Fact]
+    public async Task SetVisited_MovesAPlanet_AndSavesIt()
+    {
+        var store = new MemoryStore();
+        var service = new BioRouteService(store, new FakeSpansh(Recall(2, Collected, NotCollected)), _host);
+        await service.ImportLinkAsync(Link);
+        var changes = 0;
+        service.Changed += (_, _) => changes++;
+
+        service.SetVisited("wregoe dd-t b58-6 a 1", true);
+        service.SetVisited("Wregoe DD-T b58-6 A 1", true);
+        service.SetVisited("Not on the route 1", true);
+
+        Assert.Equal(new[] { "Wregoe DD-T b58-6 A 1" }, service.Current!.Visited);
+        Assert.Same(service.Current, store.Saved);
+        Assert.Equal(1, changes);
+
+        service.SetVisited("Wregoe DD-T b58-6 A 1", false);
+        Assert.Empty(service.Current.Visited);
+        Assert.Equal(2, changes);
+    }
+
+    [Fact]
+    public async Task LandingOnAPlanetOfTheRoute_MarksItVisited()
+    {
+        var service = new BioRouteService(new MemoryStore(), new FakeSpansh(Recall(2, Collected, NotCollected)), _host);
+        await service.ImportLinkAsync(Link);
+
+        _host.Touchdown("Wregoe DD-T b58-6 A 2");
+        _host.Touchdown("Wregoe FY-S b58-4 C 1", playerControlled: false);
+        Assert.Empty(service.Current!.Visited);
+
+        _host.Touchdown("Wregoe DD-T b58-6 A 1");
+        Assert.Equal(new[] { "Wregoe DD-T b58-6 A 1" }, service.Current.Visited);
+    }
+
+    [Fact]
+    public void Landing_WithoutARoute_DoesNothing_AndDispose_StopsListening()
+    {
+        var service = new BioRouteService(new MemoryStore(), new FakeSpansh(""), _host);
+        var changes = 0;
+        service.Changed += (_, _) => changes++;
+
+        _host.Touchdown("Wregoe DD-T b58-6 A 1");
+        service.Land(null);
+        Assert.Equal(0, changes);
+
+        service.Dispose();
+        Assert.Equal(0, _host.LineListeners);
+    }
+
+    [Fact]
+    public void Route_KeepsVisitedPlanetsOfItsOwn_OnceEach_InOrder()
+    {
+        var route = new BioRoute("r", "s", DateTime.UtcNow,
+            [new BioPlanet("A", "A 1", 2, false), new BioPlanet("A", "A 2", 1, false), new BioPlanet("B", "B 1", 1, true)],
+            knowsCollected: true, visited: ["B 1", "x 9", "b 1", "A 2"]);
+
+        Assert.Equal(new[] { "B 1", "A 2" }, route.Visited);
+        Assert.True(route.IsVisited("a 2"));
+        Assert.Same(route, route.WithVisited("A 2"));
+        Assert.Same(route, route.WithVisited("x 9"));
+
+        var more = route.WithVisited("a 1");
+        Assert.Equal(new[] { "B 1", "A 2", "A 1" }, more.Visited);
+        Assert.Same(route.Planets, more.Planets);
+        Assert.Equal(new[] { "A 2", "A 1" }, more.WithVisited("B 1", false).Visited);
     }
 
     [Fact]
@@ -309,16 +407,19 @@ public sealed class BioRouteServiceTests : IDisposable
     }
 
     [Fact]
-    public void Plugin_RegistersThePage_AndItsServices()
+    public void Plugin_RegistersThePage_AndOneServiceForThePageAndStartup()
     {
         var plugin = new ExobiologyRoutePlugin();
         var services = new ServiceCollection();
+        services.AddSingleton<IPluginHost>(_host);
         plugin.ConfigureServices(services, new FakeContext(_folder.FullName));
         using var provider = services.BuildServiceProvider();
 
-        Assert.IsType<BioRouteService>(provider.GetRequiredService<IBioRouteService>());
+        // One service for the page and for startup, so landings are marked with the page closed
+        var service = Assert.IsType<BioRouteService>(provider.GetRequiredService<IBioRouteService>());
+        Assert.Same(service, Assert.Single(provider.GetServices<IPluginBackgroundService>()));
         Assert.NotNull(provider.GetRequiredService<ExobiologyRouteViewModel>());
-        Assert.Empty(provider.GetServices<IPluginBackgroundService>());
+        Assert.Equal(1, _host.LineListeners);
 
         var page = Assert.Single(plugin.GetPages());
         Assert.Equal(("Exobiology route", typeof(ExobiologyRouteViewModel), PluginPageGroups.Exploration), (page.Title, page.ViewModelType, page.Group));

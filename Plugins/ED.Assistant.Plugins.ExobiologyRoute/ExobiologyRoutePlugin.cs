@@ -8,7 +8,8 @@ namespace ED.Assistant.Plugins.ExobiologyRoute;
 
 /// <summary>
 /// Lists the planets of a Spansh body search (imported from its link or a CSV export) with their
-/// biological signals, leaving out by default those someone has already sampled.
+/// biological signals, leaving out by default those someone has already sampled. Planets are split
+/// into "Not visited" and "Visited"; landing on one marks it visited.
 /// </summary>
 public sealed class ExobiologyRoutePlugin : IPlugin
 {
@@ -21,7 +22,12 @@ public sealed class ExobiologyRoutePlugin : IPlugin
         services.AddSingleton<IBioRouteStore>(new BioRouteStore(context));
         services.AddSingleton<ISpanshBodiesClient, SpanshBodiesClient>();
         services.AddSingleton<IBioRouteFilePicker, BioRouteFilePicker>();
-        services.AddSingleton<IBioRouteService, BioRouteService>();
+
+        // A background service so it is created at startup and marks landings whether or not the page is opened
+        services.AddSingleton<BioRouteService>();
+        services.AddSingleton<IBioRouteService>(sp => sp.GetRequiredService<BioRouteService>());
+        services.AddSingleton<IPluginBackgroundService>(sp => sp.GetRequiredService<BioRouteService>());
+
         services.AddSingleton<ExobiologyRouteViewModel>();
     }
 
