@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace ED.Assistant.Plugins;
 
 public enum PluginLoadStatus
@@ -13,15 +11,18 @@ public sealed class InstalledPlugin(PluginDescriptor descriptor)
 {
     public PluginDescriptor Descriptor { get; } = descriptor;
 
-    /// <summary>What happened at this app start.</summary>
+    /// <summary>Whether it runs right now (see <see cref="IPluginRuntime"/>).</summary>
     public PluginLoadStatus Status { get; internal set; } = PluginLoadStatus.Disabled;
 
     public string? Error { get; internal set; }
 
-    /// <summary>Removal was requested but has to finish on the next start.</summary>
+    /// <summary>Removal was requested but has to finish on the next start (its folder was locked).</summary>
     public bool IsRemovalPending { get; internal set; }
 
-    /// <summary>Version of an installed update that replaces this one on the next start, or null.</summary>
+    /// <summary>
+    /// Version of an installed update that replaces this one on the next start, or null. Updates are swapped in at
+    /// once; this is only for one whose folder was locked by another program.
+    /// </summary>
     public string? PendingVersion { get; internal set; }
 
     public bool IsUpdatePending => PendingVersion is not null;
@@ -76,56 +77,13 @@ internal sealed class PluginCatalog : IPluginCatalog
 
     public static PluginCatalog Create(string root) => new(root);
 
-    /// <summary>
-    /// Loads every enabled plugin. Disabled plugins are never loaded into the process.
-    /// Never throws: a broken plugin is marked <see cref="PluginLoadStatus.Failed"/>.
-    /// </summary>
-    public IReadOnlyList<LoadedPlugin> LoadEnabled(Func<string, bool> isEnabled)
+    /// <summary>Records what the runtime did with the plugin <paramref name="key"/>.</summary>
+    internal void SetStatus(string key, PluginLoadStatus status, string? error = null)
     {
-        var result = new List<LoadedPlugin>();
-
-        foreach (var plugin in Installed)
-        {
-            if (!isEnabled(plugin.Descriptor.Key))
-            {
-                plugin.Status = PluginLoadStatus.Disabled;
-                continue;
-            }
-
-            try
-            {
-                var loaded = PluginLoader.Load(plugin.Descriptor);
-                if (loaded.Count == 0)
-                {
-                    plugin.Status = PluginLoadStatus.Failed;
-                    plugin.Error = "No IPlugin implementation found.";
-                    continue;
-                }
-
-                result.AddRange(loaded);
-                plugin.Status = PluginLoadStatus.Loaded;
-            }
-            catch (Exception ex)
-            {
-                plugin.Status = PluginLoadStatus.Failed;
-                plugin.Error = ex.Message;
-                Trace.WriteLine($"Failed to load plugin from '{plugin.Descriptor.Directory}': {ex}");
-            }
-        }
-
-        return result;
-    }
-
-    /// <summary>For failures after loading, e.g. in ConfigureServices.</summary>
-    public void MarkFailed(string directory, Exception ex)
-    {
-        var plugin = Installed.FirstOrDefault(p =>
-            string.Equals(p.Descriptor.Directory, directory, StringComparison.Ordinal));
-
-        if (plugin is null)
+        if (Find(key) is not { } plugin)
             return;
 
-        plugin.Status = PluginLoadStatus.Failed;
-        plugin.Error = ex.Message;
+        plugin.Status = status;
+        plugin.Error = status == PluginLoadStatus.Failed ? error : null;
     }
 }

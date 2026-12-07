@@ -10,6 +10,12 @@ public interface IPlugin
     string Name { get; }
     Version Version { get; }
 
+    /// <summary>
+    /// Registers the plugin's services into a container of its own, created each time the plugin is loaded (at
+    /// startup, or when it is installed, updated or enabled while the app runs) and disposed when it is unloaded:
+    /// implement <see cref="IDisposable"/> to unsubscribe from host events. From the host it holds
+    /// <see cref="IPluginHost"/> and <see cref="ISpeechService"/>.
+    /// </summary>
     void ConfigureServices(IServiceCollection services, IPluginContext context);
 
     IEnumerable<PluginPage> GetPages();

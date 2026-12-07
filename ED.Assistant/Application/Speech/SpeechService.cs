@@ -9,7 +9,7 @@ namespace ED.Assistant.Application.Speech;
 /// <summary>
 /// Speaks queued announcements one at a time with the engine chosen in Settings → Voice.
 /// Costs nothing until the first <see cref="Say"/>: no thread, no settings read, and nothing at all
-/// when no text-to-speech plugin is installed.
+/// when no text-to-speech plugin is running.
 /// </summary>
 public sealed class SpeechService : ISpeechService, IDisposable
 {
@@ -24,8 +24,12 @@ public sealed class SpeechService : ISpeechService, IDisposable
 	// Engines speak one utterance at a time: queued speech and "Test voice" never overlap
 	private readonly SemaphoreSlim _speakGate = new(1, 1);
 	private readonly CancellationTokenSource _lifetime = new();
+	private readonly IPluginRuntime? _runtime;
 
+	private IReadOnlyList<ITextToSpeechEngine> _engines;
 	private VoiceSettings? _settings;
+	// The engine of the utterance being spoken, so unloading its plugin stops it at once
+	private ITextToSpeechEngine? _speakingEngine;
 	private CancellationTokenSource? _current;
 	private SpeechPriority _currentPriority;
 	private string? _currentText;
@@ -40,9 +44,17 @@ public sealed class SpeechService : ISpeechService, IDisposable
 		_storage.SettingsSaved += OnSettingsSaved;
 	}
 
+	/// <summary>Speaks with the engines of the running plugins, following plugins loaded and unloaded later.</summary>
+	public SpeechService(IPluginRuntime runtime, ISettingsStorage storage, IPathFinder pathFinder)
+		: this(runtime.GetServices<ITextToSpeechEngine>(), storage, pathFinder)
+	{
+		_runtime = runtime;
+		_runtime.Changed += OnPluginsChanged;
+	}
+
 	internal SpeechService(IReadOnlyList<ITextToSpeechEngine> engines, Func<VoiceSettings?> loadSettings)
 	{
-		Engines = engines;
+		_engines = engines;
 		_loadSettings = () =>
 		{
 			try
@@ -57,8 +69,24 @@ public sealed class SpeechService : ISpeechService, IDisposable
 		};
 	}
 
-	/// <summary>Every engine the installed plugins registered, available or not.</summary>
-	public IReadOnlyList<ITextToSpeechEngine> Engines { get; }
+	/// <summary>Every engine the running plugins registered, available or not.</summary>
+	public IReadOnlyList<ITextToSpeechEngine> Engines => Volatile.Read(ref _engines);
+
+	/// <summary>
+	/// Replaces the engines (a text-to-speech plugin was loaded or unloaded). An utterance spoken by an engine that is
+	/// gone is stopped at once: its plugin is about to dispose it.
+	/// </summary>
+	public void SetEngines(IReadOnlyList<ITextToSpeechEngine> engines)
+	{
+		ArgumentNullException.ThrowIfNull(engines);
+		Volatile.Write(ref _engines, engines);
+
+		lock (_lock)
+		{
+			if (_speakingEngine is { } speaking && !engines.Contains(speaking))
+				_current?.Cancel();
+		}
+	}
 
 	public bool IsEnabled => Engines.Count > 0 && Settings.Enabled && SelectEngine(Engines, Settings.EngineId) is not null;
 
@@ -228,12 +256,16 @@ public sealed class SpeechService : ISpeechService, IDisposable
 	{
 		if (_storage is not null)
 			_storage.SettingsSaved -= OnSettingsSaved;
+		if (_runtime is not null)
+			_runtime.Changed -= OnPluginsChanged;
 
 		_lifetime.Cancel();
 		StopAll();
 	}
 
 	private void OnSettingsSaved(AppSettings settings) => Apply(settings.Voice);
+
+	private void OnPluginsChanged(object? sender, EventArgs e) => SetEngines(_runtime!.GetServices<ITextToSpeechEngine>());
 
 	private async Task RunAsync()
 	{
@@ -300,10 +332,20 @@ public sealed class SpeechService : ISpeechService, IDisposable
 		await _speakGate.WaitAsync(cancellationToken).ConfigureAwait(false);
 		try
 		{
+			lock (_lock)
+				_speakingEngine = engine;
+
+			// Unloaded between the choice and now: its utterance would be cancelled anyway
+			if (!Engines.Contains(engine))
+				return;
+
 			await engine.SpeakAsync(text, settings.ToOptions(), cancellationToken).ConfigureAwait(false);
 		}
 		finally
 		{
+			lock (_lock)
+				_speakingEngine = null;
+
 			_speakGate.Release();
 		}
 	}

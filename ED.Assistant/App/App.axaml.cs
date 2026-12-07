@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.IO;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using ED.Assistant.Application.History;
@@ -22,7 +21,6 @@ namespace ED.Assistant.App;
 
 public class App : Avalonia.Application
 {
-    private readonly CancellationTokenSource _pluginLifetime = new();
     private ServiceProvider? _provider;
     private MainWindowViewModel? _mainViewModel;
 
@@ -32,7 +30,7 @@ public class App : Avalonia.Application
             return;
 
         // Stop plugin background work first: it may still be reading journals or writing to the DB
-        _pluginLifetime.Cancel();
+        _provider.GetService<PluginRuntime>()?.Stop();
 
         _mainViewModel?.Dispose();
         // Stop background database work before disposing its dependencies.
@@ -65,6 +63,7 @@ public class App : Avalonia.Application
 			})
 			.RegisterDbServices();
 
+        var startupSettings = LoadStartupSettings();
         RegisterPlugins(services);
 
 		// Build provider and keep a reference to it for later use.
@@ -89,6 +88,10 @@ public class App : Avalonia.Application
 	        {
 		        Trace.WriteLine($"Completing pending addon removals failed: {ex}");
 	        }
+
+			// Before the main window, so their pages are in the sidebar from the start
+			var pluginRuntime = provider.GetRequiredService<PluginRuntime>();
+			pluginRuntime.LoadEnabled(startupSettings.IsAddonEnabled);
 
 			// Resolve the MainWindowViewModel from DI and assign as DataContext
 			desktop.MainWindow = new MainWindow
@@ -127,7 +130,7 @@ public class App : Avalonia.Application
 			}
 
             // After the host migration, so plugins can add their tables to an up-to-date database
-            StartPluginServices(provider);
+            pluginRuntime.StartBackgroundServices();
 		}
 
         base.OnFrameworkInitializationCompleted();
@@ -165,45 +168,21 @@ public class App : Avalonia.Application
 	    }
     }
 
+    /// <summary>
+    /// Plugins are loaded by <see cref="PluginRuntime"/> into containers of their own, so they can be loaded and
+    /// unloaded while the app runs (Settings → Plugins needs no restart).
+    /// </summary>
     private static void RegisterPlugins(IServiceCollection services)
     {
         var pluginsRoot = IOPath.Combine(
 	        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ed-assistant", "plugins");
 
-        // Before discovery: updates installed while their plugin was running are swapped in now
+        // Before discovery: updates whose folder was locked last time are swapped in now
         PluginInstaller.ApplyPendingInstalls(pluginsRoot);
         // Explorer and Market Connector ship with the app: installed (and so enabled) on first start;
         // every other plugin is only offered for download
         BundledPlugins.Install(BundledPlugins.DefaultSource, pluginsRoot);
         var catalog = PluginCatalog.Create(pluginsRoot);
-        // DbPathProvider has no dependencies; needed here because the container isn't built yet
-        var databasePath = new DbPathProvider().GetDatabasePath();
-
-        var startupSettings = LoadStartupSettings();
-        foreach (var loaded in catalog.LoadEnabled(startupSettings.IsAddonEnabled))
-        {
-	        try
-	        {
-		        var dataDir = Directory.CreateDirectory(
-			        IOPath.Combine(pluginsRoot, "_data", loaded.Plugin.Id)).FullName;
-
-		        // Register into a scratch collection first: a plugin that throws halfway
-		        // through ConfigureServices leaves nothing behind in the host container
-		        var pluginServices = new ServiceCollection();
-		        loaded.Plugin.ConfigureServices(pluginServices,
-			        new PluginContext(loaded.Directory, dataDir, databasePath));
-
-		        foreach (var descriptor in pluginServices)
-			        services.Add(descriptor);
-
-		        services.AddSingleton(loaded);
-	        }
-	        catch (Exception ex)
-	        {
-		        catalog.MarkFailed(loaded.Directory, ex);
-		        Trace.WriteLine($"Plugin in '{loaded.Directory}' failed to register services: {ex}");
-	        }
-        }
         
         services.AddSingleton(catalog)
 	        .AddSingleton<IPluginCatalog>(catalog)
@@ -211,39 +190,10 @@ public class App : Avalonia.Application
 	        .AddSingleton<PluginHost>()
 	        .AddSingleton<IPluginHost>(sp => sp.GetRequiredService<PluginHost>())
 	        .AddSingleton<IPluginJournalPublisher>(sp => sp.GetRequiredService<PluginHost>())
+	        .AddSingleton(sp => new PluginRuntime(catalog, sp.GetRequiredService<IPluginHost>(),
+		        sp.GetRequiredService<IDbPathProvider>().GetDatabasePath(), () => sp.GetService<ISpeechService>(),
+		        sp.GetRequiredService<ISettingsStorage>()))
+	        .AddSingleton<IPluginRuntime>(sp => sp.GetRequiredService<PluginRuntime>())
 	        .AddSingleton<IPluginRegistry, PluginRegistry>();
-    }
-
-    private void StartPluginServices(IServiceProvider provider)
-    {
-	    List<IPluginBackgroundService> pluginServices;
-	    try
-	    {
-		    pluginServices = provider.GetServices<IPluginBackgroundService>().ToList();
-	    }
-	    catch (Exception ex)
-	    {
-		    Trace.WriteLine($"Plugin background services could not be created: {ex}");
-		    return;
-	    }
-
-	    foreach (var service in pluginServices)
-		    _ = RunPluginServiceAsync(service, _pluginLifetime.Token);
-    }
-
-    private static async Task RunPluginServiceAsync(IPluginBackgroundService service, CancellationToken cancellationToken)
-    {
-	    try
-	    {
-		    // Task.Run: a plugin doing synchronous work before its first await must not block the UI
-		    await Task.Run(() => service.StartAsync(cancellationToken), cancellationToken);
-	    }
-	    catch (OperationCanceledException)
-	    {
-	    }
-	    catch (Exception ex)
-	    {
-		    Trace.WriteLine($"Plugin service {service.GetType().FullName} failed: {ex}");
-	    }
     }
 }

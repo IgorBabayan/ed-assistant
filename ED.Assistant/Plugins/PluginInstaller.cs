@@ -5,10 +5,13 @@ namespace ED.Assistant.Plugins;
 
 public enum PluginInstallResult
 {
-	/// <summary>On disk and in the catalog; it loads on the next start (the running app can't load plugins).</summary>
+	/// <summary>On disk and in the catalog, ready to load (see <see cref="IPluginRuntime.ReloadAsync"/>).</summary>
 	Installed,
 
-	/// <summary>An update of a running plugin: its files are locked, so it is swapped in on the next start.</summary>
+	/// <summary>
+	/// The plugin's folder is locked by another program (an editor, an antivirus scan), so the update is swapped in
+	/// on the next start. A running plugin doesn't lock it: plugins run from a copy (<see cref="PluginShadowCopy"/>).
+	/// </summary>
 	PendingRestart
 }
 
@@ -40,13 +43,12 @@ internal sealed class PluginInstaller(PluginCatalog catalog) : IPluginInstaller
 			throw new InvalidOperationException(
 				$"{existing.Descriptor.Name} will be removed on the next start. Restart ED Assistant, then install it again.");
 
-		// Running plugins have their assembly in the process (and locked on Windows)
-		var isLoaded = existing is not null && existing.Status != PluginLoadStatus.Disabled;
-		var placement = await Task.Run(() => Place(catalog.Root, packagePath, key, isLoaded, cancellationToken), cancellationToken);
+		// Running plugins run from a copy of their folder: the folder itself can be replaced while they run
+		var placement = await Task.Run(() => Place(catalog.Root, packagePath, key, cancellationToken), cancellationToken);
 
 		if (placement.IsPending)
 		{
-			// Keeps showing the running version, marked as updated after restart
+			// Keeps showing the installed version, marked as updated after restart
 			var current = existing ?? new InstalledPlugin(placement.Descriptor);
 			current.PendingVersion = placement.Descriptor.Version;
 			if (existing is null)
@@ -55,14 +57,19 @@ internal sealed class PluginInstaller(PluginCatalog catalog) : IPluginInstaller
 			return new PluginInstallOutcome(PluginInstallResult.PendingRestart, current);
 		}
 
-		var installed = new InstalledPlugin(placement.Descriptor);
+		// Still the running version until the runtime reloads it
+		var installed = new InstalledPlugin(placement.Descriptor)
+		{
+			Status = existing?.Status ?? PluginLoadStatus.Disabled,
+			Error = existing?.Error
+		};
 		catalog.AddOrReplace(installed);
 		return new PluginInstallOutcome(PluginInstallResult.Installed, installed);
 	}
 
 	/// <summary>
-	/// Moves updates staged by a previous session into place. Call before the plugins are discovered,
-	/// while nothing of theirs is loaded. Never throws: a failed swap is retried on the next start.
+	/// Moves updates staged by a previous session (their folder was locked) into place. Call before the plugins
+	/// are discovered, while nothing of theirs is loaded. Never throws: a failed swap is retried on the next start.
 	/// </summary>
 	public static void ApplyPendingInstalls(string root)
 	{
@@ -98,8 +105,7 @@ internal sealed class PluginInstaller(PluginCatalog catalog) : IPluginInstaller
 		TryDeleteDirectory(IOPath.Combine(root, StagingFolder));
 	}
 
-	private static Placement Place(string root, string packagePath, string key, bool isLoaded,
-		CancellationToken cancellationToken)
+	private static Placement Place(string root, string packagePath, string key, CancellationToken cancellationToken)
 	{
 		var staging = IOPath.Combine(root, StagingFolder, Guid.NewGuid().ToString("N"));
 		try
@@ -108,10 +114,10 @@ internal sealed class PluginInstaller(PluginCatalog catalog) : IPluginInstaller
 			cancellationToken.ThrowIfCancellationRequested();
 
 			var target = IOPath.Combine(root, key);
-			if (!isLoaded && (MoveIfMissing(staging, target) || TryReplace(root, target, staging)))
+			if (MoveIfMissing(staging, target) || TryReplace(root, target, staging))
 				return new Placement(Describe(key, target), IsPending: false);
 
-			// Loaded, or its folder is locked: swap it in on the next start
+			// Its folder is locked: swap it in on the next start
 			var pending = IOPath.Combine(root, PendingFolder, key);
 			TryDeleteDirectory(pending); // an older pending update of the same plugin
 			Directory.CreateDirectory(IOPath.GetDirectoryName(pending)!);

@@ -124,6 +124,8 @@ public partial class SettingsViewModel : BaseViewModel
 	{
 		if (value == PluginsTab)
 			Plugins.EnsureCatalog();
+		else
+			Voice.RefreshEngines(); // a voice plugin installed or removed on the Plugins page is listed at once
 	}
 
 	[RelayCommand]

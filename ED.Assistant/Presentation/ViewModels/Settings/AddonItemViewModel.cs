@@ -16,11 +16,11 @@ public sealed partial class AddonItemViewModel : ObservableObject
 	public bool HasDescription => !string.IsNullOrWhiteSpace(Description);
 
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(Status), nameof(RequiresRestart), nameof(HasError))]
+	[NotifyPropertyChangedFor(nameof(Status), nameof(IsChangePending), nameof(HasError))]
 	public partial bool IsEnabled { get; set; }
 
 	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(Status), nameof(RequiresRestart), nameof(HasError), nameof(CanRemove),
+	[NotifyPropertyChangedFor(nameof(Status), nameof(IsChangePending), nameof(RequiresRestart), nameof(HasError), nameof(CanRemove),
 		nameof(CanOpenSettings), nameof(IsSettingsButtonVisible), nameof(HasUpdate))]
 	public partial bool IsRemovalPending { get; set; }
 
@@ -54,9 +54,17 @@ public sealed partial class AddonItemViewModel : ObservableObject
 	// Hidden while "Delete with data?" is shown, to leave room for it
 	public bool IsSettingsButtonVisible => CanOpenSettings && !IsConfirmingRemove;
 
-	/// <summary>The saved choice differs from what is running right now.</summary>
-	public bool RequiresRestart => IsRemovalPending || IsUpdatePending ||
-		(_loadStatus != PluginLoadStatus.Failed && IsEnabled != (_loadStatus == PluginLoadStatus.Loaded));
+	/// <summary>
+	/// A removal or an update that waits for the next start: only when the plugin's folder was locked by another
+	/// program. Everything else (install, update, enable, disable, remove) applies while the app runs.
+	/// </summary>
+	public bool RequiresRestart => IsRemovalPending || IsUpdatePending;
+
+	/// <summary>The toggle differs from what runs now: applied when Settings is saved.</summary>
+	public bool IsToggleUnsaved => _loadStatus != PluginLoadStatus.Failed && IsEnabled != (_loadStatus == PluginLoadStatus.Loaded);
+
+	/// <summary>Shown as pending: waits for Save, or for the next start.</summary>
+	public bool IsChangePending => RequiresRestart || IsToggleUnsaved;
 
 	public bool HasError => RemoveError is not null ||
 		(!IsRemovalPending && IsEnabled && _loadStatus == PluginLoadStatus.Failed);
@@ -69,8 +77,8 @@ public sealed partial class AddonItemViewModel : ObservableObject
 		{
 			(true, PluginLoadStatus.Loaded) => "Loaded",
 			(true, PluginLoadStatus.Failed) => $"Failed to load: {_error}",
-			(true, _) => "Will be loaded after restart",
-			(false, PluginLoadStatus.Loaded) => "Will be unloaded after restart",
+			(true, _) => "Loads when you save",
+			(false, PluginLoadStatus.Loaded) => "Unloads when you save",
 			_ => "Disabled"
 		};
 

@@ -137,7 +137,9 @@ internal static class ServiceCollectionExtensions
 				.AddSingleton<IEvaluatorImportService, EvaluatorImportService>()
 				.AddSingleton<IUnsoldDataService, UnsoldDataService>()
 				.AddSingleton<InAppNotificationService>()
-				.AddSingleton(DesktopNotifierFactory.Create())
+				// The platform default, or the notifier of a running plugin (Noctalia)
+				.AddSingleton<IDesktopNotifier>(sp =>
+					new PluginDesktopNotifier(DesktopNotifierFactory.Create(), sp.GetService<IPluginRuntime>()))
 				.AddSingleton<AlertService>()
 				.AddSingleton(sp => new VoiceAnnouncer(
 					sp.GetRequiredService<ISpeechService>(),
@@ -185,8 +187,7 @@ internal static class ServiceCollectionExtensions
 				.AddSingleton<IPluginInstaller, PluginInstaller>()
 				.AddSingleton<IPluginShop>(_ => PluginShop.CreateDefault())
 				.AddSingleton<IPluginUpdateChecker, PluginUpdateChecker>()
-				.AddSingleton(sp => new SpeechService(ResolveSpeechEngines(sp),
-					sp.GetRequiredService<ISettingsStorage>(), sp.GetRequiredService<IPathFinder>()))
+				.AddSingleton(sp => CreateSpeechService(sp))
 				.AddSingleton<ISpeechService>(sp => sp.GetRequiredService<SpeechService>());
 			
 			if (OperatingSystem.IsWindows())
@@ -232,17 +233,13 @@ internal static class ServiceCollectionExtensions
 		}
 	}
 
-	// A plugin engine that throws in its constructor must not take the voice (or Settings) down with it
-	private static IReadOnlyList<ITextToSpeechEngine> ResolveSpeechEngines(IServiceProvider provider)
+	// The engines of the running plugins, kept up to date as plugins are loaded and unloaded
+	private static SpeechService CreateSpeechService(IServiceProvider provider)
 	{
-		try
-		{
-			return provider.GetServices<ITextToSpeechEngine>().ToList();
-		}
-		catch (Exception ex)
-		{
-			Trace.WriteLine($"Text-to-speech engines could not be created: {ex}");
-			return [];
-		}
+		var storage = provider.GetRequiredService<ISettingsStorage>();
+		var pathFinder = provider.GetRequiredService<IPathFinder>();
+		return provider.GetService<IPluginRuntime>() is { } runtime
+			? new SpeechService(runtime, storage, pathFinder)
+			: new SpeechService([], storage, pathFinder);
 	}
 }

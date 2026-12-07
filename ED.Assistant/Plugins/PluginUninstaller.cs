@@ -26,7 +26,8 @@ public interface IPluginUninstaller
 internal sealed class PluginUninstaller(
     PluginCatalog catalog,
     IDbPathProvider dbPathProvider,
-    IServiceScopeFactory scopeFactory) : IPluginUninstaller
+    IServiceScopeFactory scopeFactory,
+    IPluginRuntime? runtime = null) : IPluginUninstaller
 {
     public const string ManifestFile = "addon.json";
     private const string HostMigrationsHistoryTable = "__EFMigrationsHistory";
@@ -40,9 +41,13 @@ internal sealed class PluginUninstaller(
         if (plugin.IsRemovalPending)
             return PluginRemovalResult.PendingRestart;
 
-        // Its assembly is in the process: the DLL is locked (Windows) and its background
-        // service may still be using its tables. Finish on the next start, before it loads.
-        if (plugin.Status != PluginLoadStatus.Disabled)
+        // Stopped first: its background services may be using its tables. It runs from a copy of its
+        // folder, so the folder itself can be deleted right after.
+        if (runtime is not null)
+            await runtime.UnloadAsync(plugin.Descriptor.Key);
+
+        // Still running (no runtime to stop it): finish on the next start, before it loads
+        if (plugin.Status == PluginLoadStatus.Loaded)
         {
             SchedulePending(plugin);
             return PluginRemovalResult.PendingRestart;
@@ -91,7 +96,7 @@ internal sealed class PluginUninstaller(
     /// <summary>
     /// Tables first, then files: the manifest naming the tables lives in the folder being deleted.
     /// Throws if the tables can't be dropped (nothing is deleted then).
-    /// Returns false if the folder is locked.
+    /// Returns false if the folder or the data is locked.
     /// </summary>
     private bool Remove(string directory, IReadOnlySet<string> hostTables)
     {
@@ -99,7 +104,16 @@ internal sealed class PluginUninstaller(
         if (manifest is not null)
         {
             DropTables(manifest.Tables ?? [], hostTables);
-            DeleteDataDirectory(manifest.Id);
+            try
+            {
+                DeleteDataDirectory(manifest.Id);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // A file of the plugin that was just stopped is still open: finished on the next start
+                Trace.WriteLine($"Can't delete the data of addon '{manifest.Id}' now: {ex.Message}");
+                return false;
+            }
         }
 
         try

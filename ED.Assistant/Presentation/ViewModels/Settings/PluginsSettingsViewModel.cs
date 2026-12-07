@@ -21,8 +21,9 @@ public sealed class PluginShopItemViewModel(PluginShopEntry entry)
 
 /// <summary>
 /// Settings → Plugins: installed plugins (enable, settings, update, remove), plugins from the catalog
-/// published with the latest release, and installing a package from a file. Installs and removals happen
-/// at once; enabling and disabling is saved with the Settings dialog. Plugins are only ever updated here,
+/// published with the latest release, and installing a package from a file. Nothing needs a restart: installs,
+/// updates and removals are loaded or unloaded at once (<see cref="IPluginRuntime"/>); enabling and disabling is
+/// saved with the Settings dialog and applied when it is saved. Plugins are only ever updated here,
 /// with the "Update" button: the background check (<see cref="IPluginUpdateChecker"/>) only announces new
 /// versions, and its catalog is shown here as soon as Settings opens. Otherwise the catalog is downloaded
 /// when the page is first opened (or refreshed).
@@ -37,6 +38,7 @@ public sealed partial class PluginsSettingsViewModel : ObservableObject, IDispos
 	private readonly IDialogService _dialogService;
 	private readonly IFolderPickerService _pickerService;
 	private readonly IPluginUpdateChecker? _updates;
+	private readonly IPluginRuntime? _runtime;
 	private PluginShopCatalogResult? _adoptedCheck;
 
 	private Dictionary<string, bool> _savedStates = new(StringComparer.Ordinal);
@@ -64,7 +66,12 @@ public sealed partial class PluginsSettingsViewModel : ObservableObject, IDispos
 	/// <summary>The catalog was read and offers nothing that isn't installed already.</summary>
 	public bool IsCatalogEmpty => _shopEntries is not null && Available.Count == 0;
 
-	public bool HasPendingChanges => Installed.Any(a => a.RequiresRestart);
+	public bool HasPendingChanges => Installed.Any(a => a.IsChangePending);
+
+	/// <summary>Toggles wait for Save; only a removal or an update whose folder was locked waits for a restart.</summary>
+	public string PendingChangesText => Installed.Any(a => a.RequiresRestart)
+		? "Restart ED Assistant to finish removing or updating plugins whose folder was in use."
+		: "Plugin changes apply when you save.";
 
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(IsIdle), nameof(IsStatusLineVisible))]
@@ -111,9 +118,10 @@ public sealed partial class PluginsSettingsViewModel : ObservableObject, IDispos
 
 	public PluginsSettingsViewModel(IPluginCatalog catalog, IPluginInstaller installer, IPluginUninstaller uninstaller,
 		IPluginShop shop, IPluginRegistry registry, IDialogService dialogService, IFolderPickerService pickerService,
-		IPluginUpdateChecker? updates = null)
+		IPluginUpdateChecker? updates = null, IPluginRuntime? runtime = null)
 	{
 		_updates = updates;
+		_runtime = runtime;
 		_catalog = catalog;
 		_installer = installer;
 		_uninstaller = uninstaller;
@@ -236,7 +244,7 @@ public sealed partial class PluginsSettingsViewModel : ObservableObject, IDispos
 			return;
 
 		await RunAsync($"Installing {_pendingFileKey}…", async token =>
-			ReportInstalled(await _installer.InstallAsync(path, token)));
+			await ApplyInstalledAsync(await _installer.InstallAsync(path, token)));
 	}
 
 	[RelayCommand]
@@ -260,7 +268,7 @@ public sealed partial class PluginsSettingsViewModel : ObservableObject, IDispos
 		{
 			Progress = 0;
 			StatusText = $"Installing {entry.Name}…";
-			ReportInstalled(await _installer.InstallAsync(package, token));
+			await ApplyInstalledAsync(await _installer.InstallAsync(package, token));
 		}
 		finally
 		{
@@ -268,13 +276,45 @@ public sealed partial class PluginsSettingsViewModel : ObservableObject, IDispos
 		}
 	});
 
-	private void ReportInstalled(PluginInstallOutcome outcome)
+	/// <summary>
+	/// Loads what was just installed (an update replaces the running version), unless the plugin is turned off.
+	/// Not cancellable: once the files are in place, the running plugin must follow them.
+	/// </summary>
+	private async Task ApplyInstalledAsync(PluginInstallOutcome outcome)
 	{
-		var name = outcome.Plugin.Descriptor.Name;
-		StatusText = outcome.Result == PluginInstallResult.PendingRestart
-			? $"{name} v{outcome.Plugin.PendingVersion} is installed and replaces the running version after restart."
-			: $"{name} v{outcome.Plugin.Descriptor.Version} is installed and loads after restart.";
+		var plugin = outcome.Plugin;
+		var key = plugin.Descriptor.Key;
+		var name = plugin.Descriptor.Name;
+
+		if (outcome.Result == PluginInstallResult.PendingRestart)
+		{
+			StatusText = $"{name} v{plugin.PendingVersion} is installed and replaces the current version after restart (its folder is in use).";
+			return;
+		}
+
+		var installed = $"{name} v{plugin.Descriptor.Version} is installed";
+		if (_runtime is null)
+		{
+			StatusText = $"{installed}.";
+			return;
+		}
+
+		// Follows the saved choice: an unsaved toggle is applied with Save, like any other
+		if (!IsSavedEnabled(key))
+		{
+			await _runtime.UnloadAsync(key);
+			StatusText = $"{installed}; it is turned off.";
+			return;
+		}
+
+		StatusText = $"Loading {name}…";
+		var status = await _runtime.ReloadAsync(key);
+		StatusText = status == PluginLoadStatus.Loaded
+			? $"{installed} and running."
+			: $"{installed} but failed to load: {_catalog.Installed.FirstOrDefault(p => p.Descriptor.Key == key)?.Error}";
 	}
+
+	private bool IsSavedEnabled(string key) => !_savedStates.TryGetValue(key, out var enabled) || enabled;
 
 	private async Task RunAsync(string status, Func<CancellationToken, Task> work)
 	{
@@ -328,7 +368,7 @@ public sealed partial class PluginsSettingsViewModel : ObservableObject, IDispos
 		{
 			var key = plugin.Descriptor.Key;
 			var item = new AddonItemViewModel(plugin, !states.TryGetValue(key, out var enabled) || enabled,
-				_registry.HasSettings(plugin.Descriptor.Directory), RemoveAsync, OpenSettingsAsync)
+				_registry.HasSettings(key), RemoveAsync, OpenSettingsAsync)
 			{
 				UpdateVersion = FindUpdate(plugin)
 			};
@@ -354,7 +394,13 @@ public sealed partial class PluginsSettingsViewModel : ObservableObject, IDispos
 		OnPropertyChanged(nameof(Summary));
 		OnPropertyChanged(nameof(HasAvailable));
 		OnPropertyChanged(nameof(IsCatalogEmpty));
+		NotifyPendingChanges();
+	}
+
+	private void NotifyPendingChanges()
+	{
 		OnPropertyChanged(nameof(HasPendingChanges));
+		OnPropertyChanged(nameof(PendingChangesText));
 	}
 
 	private string? FindUpdate(InstalledPlugin plugin)
@@ -417,13 +463,13 @@ public sealed partial class PluginsSettingsViewModel : ObservableObject, IDispos
 
 		OnPropertyChanged(nameof(HasInstalled));
 		OnPropertyChanged(nameof(Summary));
-		OnPropertyChanged(nameof(HasPendingChanges));
+		NotifyPendingChanges();
 	}
 
 	private void OnAddonChanged(object? sender, PropertyChangedEventArgs e)
 	{
 		if (e.PropertyName is nameof(AddonItemViewModel.IsEnabled) or nameof(AddonItemViewModel.IsRemovalPending))
-			OnPropertyChanged(nameof(HasPendingChanges));
+			NotifyPendingChanges();
 	}
 
 	private static void TryDelete(string path)

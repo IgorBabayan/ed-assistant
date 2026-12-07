@@ -1,6 +1,10 @@
+using ED.Assistant.Application.Path;
+using ED.Assistant.Application.Settings;
 using ED.Assistant.Application.Speech;
 using ED.Assistant.Domain.Config;
 using ED.Assistant.Plugins;
+using ED.Assistant.Tests.Plugins;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace ED.Assistant.Tests.Speech;
 
@@ -251,6 +255,87 @@ public sealed class SpeechServiceTests
         service.RepeatLast();
 
         Assert.Empty(engine.Spoken);
+    }
+
+    [Fact]
+    public async Task SetEngines_AnEngineThatIsGone_StopsItsUtteranceAtOnce()
+    {
+        var engine = new FakeSpeechEngine("fake") { Hold = true };
+        using var service = new SpeechService([engine], () => new VoiceSettings());
+        service.Say("Sample 1 of 3 logged");
+        await engine.WaitStartedAsync();
+
+        // Its plugin was unloaded: it is about to be disposed
+        service.SetEngines([]);
+        await engine.WaitFinishedAsync();
+
+        Assert.Equal(new[] { "Sample 1 of 3 logged" }, engine.Cancelled);
+        Assert.Empty(service.Engines);
+        Assert.False(service.IsEnabled);
+    }
+
+    [Fact]
+    public async Task SetEngines_AnEngineThatStays_KeepsSpeaking()
+    {
+        var engine = new FakeSpeechEngine("fake") { Hold = true };
+        using var service = new SpeechService([engine], () => new VoiceSettings());
+        service.Say("Undiscovered system");
+        await engine.WaitStartedAsync();
+
+        service.SetEngines([engine, new FakeSpeechEngine("other")]);
+        await Task.Delay(50);
+
+        Assert.Empty(engine.Cancelled);
+        engine.Hold = false;
+        service.StopAll();
+        await engine.WaitFinishedAsync();
+    }
+
+    [Fact]
+    public async Task SetEngines_ANewEngine_SpeaksTheNextAnnouncement()
+    {
+        using var service = new SpeechService([], () => new VoiceSettings());
+        service.Say("Nobody hears this");
+
+        var engine = new FakeSpeechEngine("fake");
+        service.SetEngines([engine]);
+        service.Say("Undiscovered system");
+        await engine.WaitFinishedAsync();
+
+        Assert.Equal(new[] { "Undiscovered system" }, engine.Spoken.Select(s => s.Text));
+        Assert.True(service.IsEnabled);
+    }
+
+    [Fact]
+    public async Task FollowsTheEnginesOfTheRunningPlugins()
+    {
+        var folder = Directory.CreateTempSubdirectory("ed-assistant-speech-");
+        try
+        {
+            var root = Path.Combine(folder.FullName, "plugins");
+            PluginTestFiles.CreateInstalledPlugin(root);
+            var engine = new FakeSpeechEngine("plugin-voice");
+            using var runtime = RuntimeTestPlugins.CreateRuntime(PluginCatalog.Create(root),
+                _ => [new TestPlugin("voice", (s, _) => s.AddSingleton<ITextToSpeechEngine>(_ => engine))]);
+            using var service = new SpeechService(runtime, new SettingsStorage(), new Paths(folder.FullName));
+            Assert.Empty(service.Engines);
+
+            await runtime.LoadAsync(PluginTestFiles.Key);
+            Assert.Same(engine, Assert.Single(service.Engines));
+
+            await runtime.UnloadAsync(PluginTestFiles.Key);
+            Assert.Empty(service.Engines);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    private sealed class Paths(string folder) : IPathFinder
+    {
+        public string GetPathToLogs() => folder;
+        public string GetConfigPath() => Path.Combine(folder, "config.json");
     }
 
     private sealed class ThrowingEngine : ITextToSpeechEngine

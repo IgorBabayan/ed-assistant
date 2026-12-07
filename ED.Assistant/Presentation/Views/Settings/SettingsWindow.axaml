@@ -47,7 +47,7 @@
 			<StackPanel Spacing="12">
 				<TextBlock Classes="ed-hint"
 				           IsVisible="{Binding !HasEngines}"
-				           Text="No text-to-speech engine is installed. Install the Text-to-Speech plugin for your system on the Plugins page, then restart ED Assistant."/>
+				           Text="No text-to-speech engine is installed. Install the Text-to-Speech plugin for your system on the Plugins page."/>
 
 				<StackPanel Spacing="12" IsEnabled="{Binding HasEngines}">
 					<StackPanel Orientation="Horizontal" Spacing="12">
@@ -132,7 +132,7 @@
 			<StackPanel Spacing="10">
 				<TextBlock Classes="ed-hint"
 				           IsVisible="{Binding !HasEngines}"
-				           Text="No text-to-speech engine is installed. Install the Text-to-Speech plugin for your system on the Plugins page, then restart ED Assistant."/>
+				           Text="No text-to-speech engine is installed. Install the Text-to-Speech plugin for your system on the Plugins page."/>
 
 				<Grid Classes="voice-bar"
 				      ColumnDefinitions="Auto,1.3*,1.3*,*,*,Auto"
@@ -249,7 +249,7 @@
 				</Border>
 
 				<TextBlock Classes="warning"
-				           Text="Restart ED Assistant to apply plugin changes."
+				           Text="{Binding PendingChangesText}"
 				           IsVisible="{Binding HasPendingChanges}"/>
 			</StackPanel>
 		</DataTemplate>
@@ -281,7 +281,7 @@
 
 					<Border Grid.Column="4"
 					        Classes="ed-status"
-					        Classes.pending="{Binding RequiresRestart}"
+					        Classes.pending="{Binding IsChangePending}"
 					        Classes.error="{Binding HasError}"
 					        MaxWidth="240"
 					        ToolTip.Tip="{Binding Status}">
