@@ -1,4 +1,5 @@
 using System.Text;
+using System.Threading.Channels;
 using ED.Assistant.Application.JournalLoading;
 
 namespace ED.Assistant.Tests.Journal;
@@ -77,5 +78,105 @@ public sealed class JournalWatchServiceTests : IDisposable
 
         Assert.Equal(new[] { current, next }, JournalWatchService.ListFrom(_folder.FullName, current));
         Assert.Equal(new[] { old, current, next }, JournalWatchService.ListFrom(_folder.FullName, null));
+    }
+
+    [Fact]
+    public void UnreadLength_IsNull_WhenEverythingWasRead()
+    {
+        var path = Write("Journal.a.log", "{\"event\":\"A\"}\n");
+
+        Assert.Null(JournalWatchService.UnreadLength(new JournalTail(path, new FileInfo(path).Length)));
+    }
+
+    [Fact]
+    public void UnreadLength_IsTheFileLength_WhenItGrewOrWasTruncated()
+    {
+        var path = Write("Journal.a.log", "{\"event\":\"A\"}\n");
+        var length = new FileInfo(path).Length;
+
+        Assert.Equal(length, JournalWatchService.UnreadLength(new JournalTail(path, 0)));
+        // Shorter than read: the reader starts the file over, so it must be woken
+        Assert.Equal(length, JournalWatchService.UnreadLength(new JournalTail(path, length + 100)));
+    }
+
+    [Fact]
+    public void UnreadLength_IsNull_ForAMissingJournal()
+    {
+        var tail = new JournalTail(Path.Combine(_folder.FullName, "Journal.gone.log"), 0);
+
+        Assert.Null(JournalWatchService.UnreadLength(tail));
+    }
+
+    [Fact]
+    public async Task Poll_WakesTheReader_WhenTheJournalGrewWithoutANotification()
+    {
+        // The game keeps its journal open; Windows may never report these writes
+        var path = Write("Journal.a.log", "{\"event\":\"A\"}\n");
+        var tail = new JournalTail(path, new FileInfo(path).Length);
+        var changes = Channel.CreateBounded<bool>(1);
+        using var cts = new CancellationTokenSource();
+        var poll = JournalWatchService.PollAsync(() => tail, changes.Writer, TimeSpan.FromMilliseconds(10), cts.Token);
+
+        File.AppendAllText(path, "{\"event\":\"MultiSellExplorationData\"}\n");
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        Assert.True(await changes.Reader.WaitToReadAsync(timeout.Token));
+        await cts.CancelAsync();
+        await poll;
+    }
+
+    [Fact]
+    public async Task Poll_StaysQuiet_WhenNothingNewWasWritten()
+    {
+        var path = Write("Journal.a.log", "{\"event\":\"A\"}\n");
+        var tail = new JournalTail(path, new FileInfo(path).Length);
+        var changes = Channel.CreateBounded<bool>(1);
+        using var cts = new CancellationTokenSource();
+        var poll = JournalWatchService.PollAsync(() => tail, changes.Writer, TimeSpan.FromMilliseconds(10), cts.Token);
+
+        await Task.Delay(150);
+        await cts.CancelAsync();
+        await poll;
+
+        Assert.False(changes.Reader.TryRead(out _));
+    }
+
+    [Fact]
+    public async Task Poll_WakesTheReaderOnce_ForTheSameUnfinishedLine()
+    {
+        // A partial line leaves the read position where it was: it must not wake the reader every tick
+        var path = Write("Journal.a.log", "{\"event\":\"A\"}\n{\"event\":\"B");
+        var tail = new JournalTail(path, File.ReadAllText(path).IndexOf('\n') + 1);
+        var changes = Channel.CreateBounded<bool>(1);
+        using var cts = new CancellationTokenSource();
+        var poll = JournalWatchService.PollAsync(() => tail, changes.Writer, TimeSpan.FromMilliseconds(10), cts.Token);
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        Assert.True(await changes.Reader.WaitToReadAsync(timeout.Token));
+        Assert.True(changes.Reader.TryRead(out _));
+
+        await Task.Delay(150);
+        Assert.False(changes.Reader.TryRead(out _));
+
+        // The game finishes the line: new bytes, so the reader is woken again
+        File.AppendAllText(path, "\"}\n");
+        Assert.True(await changes.Reader.WaitToReadAsync(timeout.Token));
+
+        await cts.CancelAsync();
+        await poll;
+    }
+
+    [Fact]
+    public async Task Poll_DoesNothing_WithoutAJournal()
+    {
+        var changes = Channel.CreateBounded<bool>(1);
+        using var cts = new CancellationTokenSource();
+        var poll = JournalWatchService.PollAsync(() => null, changes.Writer, TimeSpan.FromMilliseconds(10), cts.Token);
+
+        await Task.Delay(100);
+        await cts.CancelAsync();
+        await poll;
+
+        Assert.False(changes.Reader.TryRead(out _));
     }
 }

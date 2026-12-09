@@ -18,6 +18,10 @@ namespace ED.Assistant.Application.JournalLoading;
 internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposable
 {
 	private static readonly TimeSpan ReadDelay = TimeSpan.FromMilliseconds(150);
+	// Windows can hold back change notifications for a file another process keeps open (the game
+	// keeps its journal open), so a quiet moment, such as selling data while docked, could go unread
+	// for minutes. Every interval the journal's real length is checked; only growth wakes the reader.
+	internal static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
 	private readonly IJournalStateStore _stateStore;
 	private readonly IJournalStateApplier _journalStateApplier;
 	private readonly IEvaluatorSyncService _evaluatorSync;
@@ -36,6 +40,11 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 	private FileSystemWatcher? _watcher;
 	private CancellationTokenSource? _cancellation;
 	private Task _worker = Task.CompletedTask;
+	private Task _poller = Task.CompletedTask;
+
+	// The journal being read and how far: written by the reader, read by the poller. One reference,
+	// so the poller never sees a file paired with another file's position.
+	private volatile JournalTail? _tail;
 
 	// The folder is listed only when a journal appeared, another one changed, or the watcher
 	// overflowed; otherwise each change reads just the journal being written. A folder holds
@@ -113,7 +122,9 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 		_watcher = watcher;
 		_cancellation = new CancellationTokenSource();
 		var token = _cancellation.Token;
+		_tail = currentFile is null ? null : new JournalTail(currentFile, position);
 		_worker = Task.Run(() => WatchAsync(logFolder, currentFile, position, changes.Reader, token), token);
+		_poller = Task.Run(() => PollAsync(() => _tail, changes.Writer, PollInterval, token), token);
 		// Catch writes/rotation between taking the initial position and enabling the watcher.
 		changes.Writer.TryWrite(true);
 
@@ -171,7 +182,8 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 			await _marketWatch.StopAsync().ConfigureAwait(false);
 		try
 		{
-			await _worker.ConfigureAwait(false);
+			// Both, even when one was cancelled before it started
+			await Task.WhenAll(_worker, _poller).ConfigureAwait(false);
 		}
 		catch (OperationCanceledException)
 		{
@@ -180,6 +192,7 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 		{
 			_cancellation?.Dispose();
 			_cancellation = null;
+			_tail = null;
 		}
 	}
 
@@ -220,6 +233,7 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
                         position = 0;
                     }
                     position = await ReadNewLinesAsync(path, position, cancellationToken);
+                    _tail = new JournalTail(path, position);
                 }
 				_currentName = currentFile is null ? null : IOPath.GetFileName(currentFile);
 			}
@@ -232,6 +246,56 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 				Interlocked.Exchange(ref _rescan, 1); // the journal may have moved: list again next time
 				Debug.WriteLine($"Journal read failed: {ex}");
 			}
+		}
+	}
+
+	/// <summary>
+	/// Wakes the reader when the journal grew past what was read, whether or not a change
+	/// notification came. An idle check costs one open of the file and a size query: no read,
+	/// no allocation beyond the handle. A file that grew once by a partial line (the game is still
+	/// writing it) wakes the reader once, not every interval.
+	/// </summary>
+	internal static async Task PollAsync(Func<JournalTail?> tail, ChannelWriter<bool> changes,
+		TimeSpan interval, CancellationToken cancellationToken)
+	{
+		using var timer = new PeriodicTimer(interval);
+		long signalledLength = -1;
+		try
+		{
+			while (await timer.WaitForNextTickAsync(cancellationToken))
+			{
+				if (tail() is not { } current || UnreadLength(current) is not { } length)
+					continue;
+				if (length == signalledLength)
+					continue;
+
+				signalledLength = length;
+				changes.TryWrite(true);
+			}
+		}
+		catch (OperationCanceledException)
+		{
+		}
+	}
+
+	/// <summary>
+	/// The journal's length when it holds bytes past <see cref="JournalTail.Position"/>, else null.
+	/// Read from an open handle: the size the folder listing reports can lag while the game writes.
+	/// </summary>
+	internal static long? UnreadLength(JournalTail tail)
+	{
+		try
+		{
+			using var handle = File.OpenHandle(tail.Path, FileMode.Open, FileAccess.Read,
+				FileShare.ReadWrite | FileShare.Delete);
+			var length = RandomAccess.GetLength(handle);
+			// Shorter than read: truncated or replaced, the reader starts it over
+			return length != tail.Position ? length : null;
+		}
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+		{
+			// Moved or deleted: the folder watcher reports what replaced it
+			return null;
 		}
 	}
 
@@ -428,3 +492,6 @@ internal sealed class JournalWatchService : IJournalWatchService, IAsyncDisposab
 		.OrderByDescending(IOPath.GetFileName, StringComparer.Ordinal)
 		.FirstOrDefault();
 }
+
+/// <summary>The journal being read and the byte offset just after the last complete line read.</summary>
+internal sealed record JournalTail(string Path, long Position);
