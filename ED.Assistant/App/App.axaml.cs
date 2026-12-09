@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using ED.Assistant.Application.History;
 using ED.Assistant.Application.Hotkeys;
 using ED.Assistant.Application.Overlay;
@@ -24,8 +25,22 @@ public class App : Avalonia.Application
     private ServiceProvider? _provider;
     private MainWindowViewModel? _mainViewModel;
 
+    // Read from the instance pipe's thread; null until the main window exists and after shutdown starts
+    private static volatile MainWindow? s_mainWindow;
+
+    /// <summary>
+    /// Another start of the app asked for the window: show it, restore it if minimized and focus it.
+    /// Requests before the window exists are dropped, the window is about to appear anyway.
+    /// </summary>
+    internal static void ActivateMainWindow()
+    {
+        if (s_mainWindow is { } window)
+            Dispatcher.UIThread.Post(window.BringToFront);
+    }
+
     internal void DisposeServices()
     {
+        s_mainWindow = null;
         if (_provider is null)
             return;
 
@@ -94,7 +109,7 @@ public class App : Avalonia.Application
 			pluginRuntime.LoadEnabled(startupSettings.IsAddonEnabled);
 
 			// Resolve the MainWindowViewModel from DI and assign as DataContext
-			desktop.MainWindow = new MainWindow
+			desktop.MainWindow = s_mainWindow = new MainWindow
             {
                 DataContext = _mainViewModel = provider.GetRequiredService<MainWindowViewModel>()
             };
