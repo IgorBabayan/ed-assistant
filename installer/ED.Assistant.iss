@@ -49,5 +49,14 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
-; Relaunch after a silent auto-update
-Filename: "{app}\{#AppExe}"; Flags: nowait; Check: WizardSilent
+; Relaunch after a silent auto-update (not when App Launcher passes /RELAUNCH=0)
+Filename: "{app}\{#AppExe}"; Flags: nowait; Check: ShouldRelaunch
+
+[Code]
+// Relaunch after a silent install unless the caller passes /RELAUNCH=0. The app's own updater passes nothing (so it
+// still restarts into the new version); App Launcher passes /RELAUNCH=0 and starts the app itself only when its
+// "Start app after update" setting is on.
+function ShouldRelaunch: Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:RELAUNCH|1}') <> '0');
+end;
