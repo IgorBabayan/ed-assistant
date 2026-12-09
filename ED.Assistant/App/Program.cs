@@ -1,4 +1,6 @@
-﻿using Avalonia.Dialogs;
+﻿using System.Diagnostics;
+using Avalonia.Dialogs;
+using ED.Assistant.Application.Instance;
 using ED.Assistant.Application.Path;
 
 namespace ED.Assistant.App;
@@ -11,6 +13,13 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        // Before Avalonia: a second start only brings the running window to the front and quits
+        using var instance = ClaimInstance(out var alreadyRunning);
+        if (alreadyRunning)
+            return;
+
+        instance?.Listen(App.ActivateMainWindow);
+
         try
         {
             BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
@@ -18,6 +27,23 @@ internal static class Program
         finally
         {
             (Avalonia.Application.Current as App)?.DisposeServices();
+        }
+    }
+
+    private static SingleInstance? ClaimInstance(out bool alreadyRunning)
+    {
+        try
+        {
+            var instance = SingleInstance.Claim(SingleInstance.DefaultLockDirectory, SingleInstance.DefaultPipeName);
+            alreadyRunning = instance is null;
+            return instance;
+        }
+        catch (Exception ex)
+        {
+            // The guard is a convenience: if its lock file can't be made at all, the app still starts
+            Trace.WriteLine($"Single-instance check failed: {ex}");
+            alreadyRunning = false;
+            return null;
         }
     }
 
