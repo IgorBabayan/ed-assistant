@@ -23,7 +23,7 @@ internal sealed class WindowsUpdateInstaller : IUpdateInstaller
 	{
 		// Same AppId => Inno upgrades the existing install in place (same folder, same shortcuts).
 		// /CLOSEAPPLICATIONS closes us if we're still running; the [Run] entry with
-		// Check: WizardSilent in ED.Assistant.iss starts the new version afterwards.
+		// Check: ShouldRelaunch in ED.Assistant.iss starts the new version afterwards (no /RELAUNCH=0 here).
 		Process.Start(new ProcessStartInfo(downloadedFile)
 		{
 			UseShellExecute = true, // lets Windows show UAC if it was installed for all users
