@@ -1,0 +1,275 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:materialIcons="using:Material.Icons.Avalonia"
+             xmlns:views="using:ED.Assistant.Plugins.GalaxyPlotter.Views"
+             xmlns:galaxy="using:ED.Assistant.Plugins.GalaxyPlotter.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="1402" d:DesignHeight="780"
+             x:Class="ED.Assistant.Plugins.GalaxyPlotter.Views.GalaxyPlotterView"
+             x:DataType="galaxy:GalaxyPlotterViewModel">
+    <!-- Laid out like the host's pages: the ed-* classes and brushes come from the host theme,
+         so they are looked up at run time (DynamicResource) -->
+    <UserControl.Styles>
+        <Style Selector="Border.galaxy-jump">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundAltBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource CardCornerRadius}"/>
+            <Setter Property="Padding" Value="12,6,6,6"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+        </Style>
+        <!-- Refuel stops are yellow, as on Spansh's results page -->
+        <Style Selector="Border.galaxy-jump.refuel, Border.galaxy-next.refuel">
+            <Setter Property="Background" Value="#40FFC107"/>
+            <Setter Property="BorderBrush" Value="#FFC107"/>
+        </Style>
+        <Style Selector="Border.galaxy-jump.next">
+            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryAccentBrush}"/>
+        </Style>
+        <Style Selector="Border.galaxy-jump.visited">
+            <Setter Property="Opacity" Value="0.55"/>
+        </Style>
+        <Style Selector="TextBlock.galaxy-flag.yes">
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+        <Style Selector="TextBlock.galaxy-flag.refuel.yes">
+            <Setter Property="Foreground" Value="#FFC107"/>
+        </Style>
+        <Style Selector="Button.galaxy-tick">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="6"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.galaxy-tick.visited">
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryAccentBrush}"/>
+        </Style>
+        <Style Selector="Button.galaxy-tick:disabled">
+            <Setter Property="Opacity" Value="0.35"/>
+            <Setter Property="Cursor" Value="Arrow"/>
+        </Style>
+        <Style Selector="Button.galaxy-tick:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Button.galaxy-tick:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+        </Style>
+        <!-- Group headers: a full-width row; the chevron turns as the group opens -->
+        <Style Selector="Button.galaxy-group">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="Button.galaxy-group:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundAltBrush}"/>
+        </Style>
+        <Style Selector="Button.galaxy-group materialIcons|MaterialIcon.galaxy-chevron">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+            <Setter Property="RenderTransform" Value="rotate(0deg)"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="CubicEaseOut"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.galaxy-group.expanded materialIcons|MaterialIcon.galaxy-chevron">
+            <Setter Property="RenderTransform" Value="rotate(90deg)"/>
+        </Style>
+        <Style Selector="TextBlock.galaxy-message">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.galaxy-message.error">
+            <Setter Property="Foreground" Value="#EF5350"/>
+        </Style>
+    </UserControl.Styles>
+
+    <!-- One system, shared by both groups: SYSTEM NAME (click to copy for the galaxy map), REFUEL, NEUTRON, the tick -->
+    <UserControl.DataTemplates>
+        <DataTemplate DataType="galaxy:GalaxyJumpRow">
+            <Border Classes="galaxy-jump"
+                    Classes.refuel="{Binding IsRefuel}"
+                    Classes.visited="{Binding IsVisited}"
+                    Classes.next="{Binding IsNext}">
+                <Grid ColumnDefinitions="*,120,120,44" ColumnSpacing="12">
+                    <views:CopyableText Grid.Column="0" Classes="ed-text s15 bold" VerticalAlignment="Center"
+                                        TextTrimming="CharacterEllipsis"
+                                        ToolTip.Tip="Click to copy, then paste into the galaxy map"
+                                        Text="{Binding System}"/>
+                    <TextBlock Grid.Column="1" Classes="ed-text s14 galaxy-flag refuel" VerticalAlignment="Center"
+                               Classes.yes="{Binding IsRefuel}"
+                               Text="{Binding Refuel}"/>
+                    <TextBlock Grid.Column="2" Classes="ed-text s14 galaxy-flag neutron" VerticalAlignment="Center"
+                               Classes.yes="{Binding IsNeutron}"
+                               Text="{Binding Neutron}"/>
+                    <!-- Only the head of a group moves; the view swipes it out, then the page moves it -->
+                    <Button Grid.Column="3" Classes="galaxy-tick"
+                            Classes.visited="{Binding IsVisited}"
+                            IsEnabled="{Binding CanToggle}"
+                            ToolTip.ShowOnDisabled="True"
+                            ToolTip.Tip="{Binding ToggleTip}">
+                        <materialIcons:MaterialIcon Kind="{Binding IsVisited, Converter={x:Static galaxy:GalaxyTexts.TickIcon}}"
+                                                    Width="20" Height="20"/>
+                    </Button>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="16">
+
+        <!-- Header -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+            <materialIcons:MaterialIcon Grid.Column="0" Kind="RocketLaunch"
+                                        Width="44" Height="44"
+                                        Foreground="{DynamicResource HeadingTextBrush}"
+                                        VerticalAlignment="Center"/>
+
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Classes="ed-page-title" Text="Galaxy plotter"/>
+                <TextBlock Classes="ed-page-subtitle" Text="Follow a Spansh Galaxy Plotter route: refuel stops and neutron stars at a glance."/>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Classes="ed-text s15 muted" HorizontalAlignment="Right" Text="{Binding Progress}"/>
+                <TextBlock Classes="ed-text s13 muted" HorizontalAlignment="Right" Text="{Binding Summary}"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Import: a Galaxy Plotter results link only -->
+        <Border Grid.Row="1" Classes="ed-panel" Padding="16,12">
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                    <TextBox Grid.Column="0" Classes="ed-search"
+                             PlaceholderText="Paste a Spansh Galaxy Plotter results link, e.g. https://spansh.co.uk/exact-plotter/results/…"
+                             Text="{Binding LinkText}">
+                        <TextBox.InnerLeftContent>
+                            <materialIcons:MaterialIcon Kind="Link"
+                                                        Width="20" Height="20"
+                                                        Margin="10,0,4,0"
+                                                        Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        </TextBox.InnerLeftContent>
+                        <TextBox.KeyBindings>
+                            <KeyBinding Gesture="Enter" Command="{Binding ImportLinkCommand}"/>
+                        </TextBox.KeyBindings>
+                    </TextBox>
+                    <Button Grid.Column="1" Classes="ed-button primary"
+                            ToolTip.Tip="Fetch the route from Spansh"
+                            Command="{Binding ImportLinkCommand}"
+                            Content="Import link"/>
+                    <Button Grid.Column="2" Classes="ed-button"
+                            IsVisible="{Binding HasRoute}"
+                            ToolTip.Tip="Forget this route"
+                            Command="{Binding ClearCommand}"
+                            Content="Clear"/>
+                </Grid>
+                <TextBlock Classes="ed-text s14 galaxy-message"
+                           Classes.error="{Binding IsError}"
+                           TextWrapping="Wrap"
+                           IsVisible="{Binding HasMessage}"
+                           Text="{Binding Message}"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Next system: yellow when it is a refuel stop -->
+        <Border Grid.Row="2" Classes="ed-panel galaxy-next" Padding="16,12"
+                Classes.refuel="{Binding IsNextRefuel}"
+                IsVisible="{Binding HasRoute}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Grid.Column="0" Spacing="2">
+                    <TextBlock Classes="ed-column-title"
+                               Text="{Binding IsComplete, Converter={x:Static galaxy:GalaxyTexts.NextHeading}}"/>
+                    <views:CopyableText Classes="ed-text s24 bold"
+                                        IsVisible="{Binding !IsComplete}"
+                                        ToolTip.Tip="Click to copy, then paste into the galaxy map"
+                                        Text="{Binding NextSystem}"/>
+                    <TextBlock Classes="ed-text s15 muted" Text="{Binding NextDetail}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="2">
+                    <TextBlock Classes="ed-text s15 bold" HorizontalAlignment="Right" Text="Galaxy Plotter"/>
+                    <TextBlock Classes="ed-text s13 muted" HorizontalAlignment="Right" Text="{Binding Title}"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Systems -->
+        <Border Grid.Row="3" Classes="ed-panel" Padding="16,12">
+            <Grid RowDefinitions="Auto,*" RowSpacing="8">
+                <Grid Grid.Row="0" ColumnDefinitions="*,120,120,44" ColumnSpacing="12" Margin="12,0"
+                      IsVisible="{Binding HasRoute}">
+                    <TextBlock Grid.Column="0" Classes="ed-column-title" Text="SYSTEM NAME"/>
+                    <TextBlock Grid.Column="1" Classes="ed-column-title" Text="REFUEL"/>
+                    <TextBlock Grid.Column="2" Classes="ed-column-title" Text="NEUTRON"/>
+                </Grid>
+
+                <Panel Grid.Row="1">
+                    <TextBlock Classes="ed-text s15 muted" Margin="12,8" TextWrapping="Wrap"
+                               IsVisible="{Binding !HasRoute}"
+                               Text="Plot a route with the Galaxy Plotter on spansh.co.uk, then paste the results page's link above. Systems tick themselves off as you arrive; refuel stops are yellow."/>
+
+                    <!-- Routes run to hundreds of systems: only the rows on screen are built, in either group -->
+                    <ScrollViewer Classes="ed-scroll" IsVisible="{Binding HasRoute}"
+                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Spacing="4">
+                            <!-- Not visited: the next system first; only it can be marked as visited -->
+                            <Button Classes="galaxy-group"
+                                    Classes.expanded="{Binding IsNotVisitedExpanded}"
+                                    Command="{Binding ToggleNotVisitedGroupCommand}">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                    <materialIcons:MaterialIcon Grid.Column="0" Classes="galaxy-chevron"
+                                                                Kind="ChevronRight" Width="20" Height="20"/>
+                                    <TextBlock Grid.Column="1" Classes="ed-column-title" VerticalAlignment="Center" Text="NOT VISITED"/>
+                                    <TextBlock Grid.Column="2" Classes="ed-text s13 muted" VerticalAlignment="Center"
+                                               Text="{Binding NotVisitedSummary}"/>
+                                </Grid>
+                            </Button>
+                            <StackPanel IsVisible="{Binding IsNotVisitedExpanded}">
+                                <TextBlock Classes="ed-text s14 muted" Margin="12,4"
+                                           IsVisible="{Binding !HasNotVisited}"
+                                           Text="Every system of the route is visited."/>
+                                <ItemsControl x:Name="NotVisitedList" ItemsSource="{Binding NotVisited}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <VirtualizingStackPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <!-- Visited: the last visited first; only it can be marked as not visited -->
+                            <Button Classes="galaxy-group"
+                                    Classes.expanded="{Binding IsVisitedExpanded}"
+                                    Command="{Binding ToggleVisitedGroupCommand}">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                    <materialIcons:MaterialIcon Grid.Column="0" Classes="galaxy-chevron"
+                                                                Kind="ChevronRight" Width="20" Height="20"/>
+                                    <TextBlock Grid.Column="1" Classes="ed-column-title" VerticalAlignment="Center" Text="VISITED"/>
+                                    <TextBlock Grid.Column="2" Classes="ed-text s13 muted" VerticalAlignment="Center"
+                                               Text="{Binding VisitedSummary}"/>
+                                </Grid>
+                            </Button>
+                            <StackPanel IsVisible="{Binding IsVisitedExpanded}">
+                                <TextBlock Classes="ed-text s14 muted" Margin="12,4"
+                                           IsVisible="{Binding !HasVisited}"
+                                           Text="No system visited yet. Arriving in one ticks it."/>
+                                <ItemsControl x:Name="VisitedList" ItemsSource="{Binding Visited}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <VirtualizingStackPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Panel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

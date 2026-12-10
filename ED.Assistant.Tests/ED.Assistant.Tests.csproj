@@ -29,6 +29,7 @@
         <ProjectReference Include="..\Plugins\ED.Assistant.Plugins.Explorer\ED.Assistant.Plugins.Explorer.csproj"/>
         <ProjectReference Include="..\Plugins\ED.Assistant.Plugins.Spansh\ED.Assistant.Plugins.Spansh.csproj"/>
         <ProjectReference Include="..\Plugins\ED.Assistant.Plugins.ExobiologyRoute\ED.Assistant.Plugins.ExobiologyRoute.csproj"/>
+        <ProjectReference Include="..\Plugins\ED.Assistant.Plugins.GalaxyPlotter\ED.Assistant.Plugins.GalaxyPlotter.csproj"/>
         <ProjectReference Include="..\Plugins\ED.Assistant.Plugins.MarketConnector\ED.Assistant.Plugins.MarketConnector.csproj"/>
         <ProjectReference Include="..\Plugins\ED.Assistant.Plugins.WindowsTextToSpeech\ED.Assistant.Plugins.WindowsTextToSpeech.csproj"/>
         <ProjectReference Include="..\Plugins\ED.Assistant.Plugins.MacTextToSpeech\ED.Assistant.Plugins.MacTextToSpeech.csproj"/>
