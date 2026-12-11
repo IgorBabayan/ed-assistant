@@ -24,7 +24,7 @@
         <Style Selector="TextBlock.value.high">
             <Setter Property="Foreground" Value="#FFD54F"/>
         </Style>
-        <Style Selector="TextBlock.value.top, TextBlock.value.earthlike">
+        <Style Selector="TextBlock.value.very-high">
             <Setter Property="Foreground" Value="#6BE3A0"/>
         </Style>
 
@@ -255,9 +255,8 @@
                                         </Border>
 
                                         <TextBlock Grid.Column="5" Classes="ed-text s15 bold value"
-                                                   Classes.top="{Binding IsTop}"
-                                                   Classes.earthlike="{Binding IsEarthlike}"
                                                    Classes.high="{Binding IsHighValue}"
+                                                   Classes.very-high="{Binding IsVeryHighValue}"
                                                    HorizontalAlignment="Right" VerticalAlignment="Center"
                                                    Text="{Binding Value}"/>
                                     </Grid>

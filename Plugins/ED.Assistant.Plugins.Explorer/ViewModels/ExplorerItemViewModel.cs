@@ -7,11 +7,11 @@ namespace ED.Assistant.Plugins.Explorer.ViewModels;
 
 public sealed class ExplorerItemViewModel
 {
-    /// <summary>A value above this many credits is shown in yellow.</summary>
+    /// <summary>A value of at least this many credits is shown in yellow.</summary>
     public const long HighValue = 1_000_000;
 
-    // Journal PlanetClass value
-    private const string EarthlikeClass = "Earthlike body";
+    /// <summary>A value above this many credits is shown in green.</summary>
+    public const long VeryHighValue = 1_500_000;
 
     /// <summary>Position in the whole filtered list (not just the page).</summary>
     public int Number { get; init; }
@@ -22,10 +22,12 @@ public sealed class ExplorerItemViewModel
     public string ScanTip { get; init; } = string.Empty;
     public string Value { get; init; } = "—";
     public bool IsFirstDiscovery { get; init; }
-    public bool IsEarthlike { get; init; }
 
-    /// <summary>Worth more than <see cref="HighValue"/>: value in yellow.</summary>
+    /// <summary>Worth <see cref="HighValue"/> to <see cref="VeryHighValue"/>: value in yellow.</summary>
     public bool IsHighValue { get; init; }
+
+    /// <summary>Worth more than <see cref="VeryHighValue"/>: value in green.</summary>
+    public bool IsVeryHighValue { get; init; }
 
     /// <summary>Picture of the body: the Tag of the host's Ellipse.ed-planet.</summary>
     public string Kind { get; init; } = BodyKinds.Unknown;
@@ -57,13 +59,19 @@ public sealed class ExplorerItemViewModel
                 : BodyValueCatalog.Describe(kind),
             Value = Formatting.Credits(body.Value),
             IsFirstDiscovery = !body.WasDiscovered,
-            IsEarthlike = string.Equals(body.PlanetClass, EarthlikeClass, StringComparison.OrdinalIgnoreCase),
-            IsHighValue = body.Value > HighValue,
+            IsHighValue = IsHigh(body.Value),
+            IsVeryHighValue = IsVeryHigh(body.Value),
             Kind = bodyKind,
             KindIcon = BodyKinds.Glyph(bodyKind),
             IsTop = isTop
         };
     }
+
+    /// <summary>Yellow: from <see cref="HighValue"/> up to <see cref="VeryHighValue"/>, both included.</summary>
+    public static bool IsHigh(long value) => value is >= HighValue and <= VeryHighValue;
+
+    /// <summary>Green: more than <see cref="VeryHighValue"/>.</summary>
+    public static bool IsVeryHigh(long value) => value > VeryHighValue;
 
     /// <summary>"FSS + FD + DSS": the catalog label with room to read it.</summary>
     public static string ScanText(ScanKind kind) => BodyValueCatalog.Label(kind).Replace("+", " + ", StringComparison.Ordinal);
