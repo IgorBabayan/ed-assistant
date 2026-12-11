@@ -14,15 +14,17 @@ public enum ScanKind
     FssFirstDiscoveryDss
 }
 
+/// <summary>
+/// A row of the wiki's scan value table (Beyond 3.3, median mass). Used for names and as the mass
+/// of a body whose Scan had none; values come from <see cref="BodyValueFormula"/>, which adds the
+/// Odyssey mapping bonus, the first-mapped bonus and the body's own mass.
+/// </summary>
 /// <param name="PlanetClass">The journal's PlanetClass value.</param>
 public sealed record BodyValue(string PlanetClass, string DisplayName, bool IsTerraformable, double MedianMass,
     long Fss, long FssFirstDiscovery, long FssDss, long FssFirstDiscoveryDss);
 
 public static class BodyValueCatalog
 {
-    // The DSS columns include the 25% efficiency bonus; mapping with more probes than the target loses it
-    private const decimal EfficiencyBonus = 1.25m;
-
     private static readonly BodyValue[] Values =
     [
         new("Ammonia world", "Ammonia World", false, 0.43914, 143_463, 373_004, 597_762, 1_724_965),
@@ -66,28 +68,27 @@ public static class BodyValueCatalog
         if (!body.IsMapped)
             return firstDiscovery ? ScanKind.FssFirstDiscovery : ScanKind.Fss;
 
-        // The table has no "first mapped only" column: that case is valued as plain FSS+DSS
+        // No "first mapped only" kind: it's listed as FSS+DSS, but valued with the first-mapped bonus
         return firstDiscovery && firstMapped ? ScanKind.FssFirstDiscoveryDss : ScanKind.FssDss;
     }
 
-    public static long Calculate(ExplorerBody body)
+    public static long Calculate(ExplorerBody body) =>
+        Calculate(body.PlanetClass, body.IsTerraformable, body.MassEm, body.WasDiscovered, body.WasMapped,
+            body.IsMapped, body.IsEfficientMapping);
+
+    /// <summary>
+    /// The body's value with its own mass (the class's median mass when the Scan had none);
+    /// 0 for a class the catalog doesn't list.
+    /// </summary>
+    public static long Calculate(string planetClass, bool isTerraformable, double? massEm, bool wasDiscovered,
+        bool wasMapped, bool isMapped, bool isEfficientMapping)
     {
-        if (!TryGet(body.PlanetClass, body.IsTerraformable, out var rule))
+        if (!TryGet(planetClass, isTerraformable, out var rule))
             return 0;
 
-        var kind = GetScanKind(body);
-        var value = kind switch
-        {
-            ScanKind.Fss => rule.Fss,
-            ScanKind.FssFirstDiscovery => rule.FssFirstDiscovery,
-            ScanKind.FssDss => rule.FssDss,
-            _ => rule.FssFirstDiscoveryDss
-        };
-
-        if (body.IsMapped && !body.IsEfficientMapping)
-            value = (long)Math.Round(value / EfficiencyBonus);
-
-        return value;
+        return BodyValueFormula.Planet(planetClass, isTerraformable, massEm ?? rule.MedianMass,
+            firstDiscoverer: !wasDiscovered, mapped: isMapped, firstMapped: !wasMapped,
+            efficient: isEfficientMapping);
     }
 
     public static string Label(ScanKind kind) => kind switch
@@ -105,6 +106,18 @@ public static class BodyValueCatalog
         ScanKind.FssDss => "Scanned and mapped, not first discovered/mapped",
         _ => "Scanned and mapped, first discovered and first mapped"
     };
+
+    /// <summary>
+    /// <see cref="Describe(ScanKind)"/> for the body: FSS+DSS says when the commander was the first
+    /// to map it, as that's valued with the first-mapped bonus.
+    /// </summary>
+    public static string Describe(ExplorerBody body)
+    {
+        var kind = GetScanKind(body);
+        return kind == ScanKind.FssDss && !body.WasMapped
+            ? "Scanned and mapped, first mapped (not first discovered)"
+            : Describe(kind);
+    }
 
     public static string DisplayName(ExplorerBody body)
     {

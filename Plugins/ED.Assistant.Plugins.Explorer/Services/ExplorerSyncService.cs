@@ -79,6 +79,7 @@ public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
             await using var db = _dbFactory.Create();
             await db.Database.MigrateAsync(cancellationToken);
             await BackfillValuableAsync(db, cancellationToken);
+            await RecalculateValuesAsync(db, cancellationToken);
             _ready.TrySetResult();
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -422,6 +423,64 @@ public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
         {
             db.ChangeTracker.Clear();
             Trace.WriteLine($"Explorer valuable planets backfill failed: {ex}");
+            return 0;
+        }
+    }
+
+    /// <summary>
+    /// Once per database, before the page reads it: values again the bodies stored with the
+    /// Beyond 3.3 table (new scans are valued as they are read). Reads only the columns the formula
+    /// needs and writes only the values that changed; a failure is retried at the next start and
+    /// never blocks the page.
+    /// </summary>
+    internal static async Task<int> RecalculateValuesAsync(ExplorerDbContext db, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (await db.Meta.AnyAsync(m => m.Key == ExplorerMeta.ValuesRecalculated, cancellationToken))
+                return 0;
+
+            var bodies = await db.Bodies.AsNoTracking()
+                .Select(x => new
+                {
+                    x.Id, x.PlanetClass, x.IsTerraformable, x.MassEm, x.WasDiscovered, x.WasMapped, x.IsMapped,
+                    x.IsEfficientMapping, x.Value
+                })
+                .ToListAsync(cancellationToken);
+
+            var changed = new List<(int Id, long Value)>();
+            foreach (var x in bodies)
+            {
+                var value = BodyValueCatalog.Calculate(x.PlanetClass, x.IsTerraformable, x.MassEm, x.WasDiscovered,
+                    x.WasMapped, x.IsMapped, x.IsEfficientMapping);
+                if (value != x.Value)
+                    changed.Add((x.Id, value));
+            }
+
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            foreach (var chunk in changed.Chunk(BackfillChunk))
+            {
+                // Stubs: only Value is marked modified, so each UPDATE sets one column
+                foreach (var (id, value) in chunk)
+                {
+                    var stub = new ExplorerBody { Id = id };
+                    db.Bodies.Attach(stub);
+                    stub.Value = value;
+                }
+
+                await db.SaveChangesAsync(cancellationToken);
+                db.ChangeTracker.Clear();
+            }
+
+            db.Meta.Add(new ExplorerMeta { Key = ExplorerMeta.ValuesRecalculated, Value = DateTime.UtcNow.ToString("O") });
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return changed.Count;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            db.ChangeTracker.Clear();
+            Trace.WriteLine($"Explorer values recalculation failed: {ex}");
             return 0;
         }
     }
