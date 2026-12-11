@@ -59,7 +59,7 @@ public partial class ExobiologyRouteView : UserControl
             if (container is not null)
                 await SwipeOut(container, direction);
 
-            // The row lands at the head of the other group: its new container slides in when built
+            // The row lands at the head of the other group: its new container (or its system's) slides in when built
             _landing = row;
             _landingDirection = direction;
             vm.ToggleVisitedCommand.Execute(row);
@@ -84,8 +84,12 @@ public partial class ExobiologyRouteView : UserControl
         _ = SlideIn(list, e.Container, _landingDirection);
     }
 
-    private static bool Holds(Control container, BioPlanetRow row) =>
-        ReferenceEquals(container.DataContext, row) || container is ContentPresenter { Content: var content } && ReferenceEquals(content, row);
+    /// <summary>Whether <paramref name="container"/> shows <paramref name="row"/>, alone or in its system.</summary>
+    private static bool Holds(Control container, BioPlanetRow row)
+    {
+        var item = container is ContentPresenter { Content: { } content } ? content : container.DataContext;
+        return ReferenceEquals(item, row) || item is BioSystemRow system && system.Planets.Contains(row);
+    }
 
     /// <summary>Slides the row out and fades it, then closes its gap.</summary>
     private static async Task SwipeOut(Control container, double direction)

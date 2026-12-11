@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Globalization;
 using Avalonia;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -14,8 +13,10 @@ namespace ED.Assistant.Plugins.ExobiologyRoute.ViewModels;
 /// planets: system, planet, biological signals. They are split in two groups, like the Expedition
 /// page: "Not visited" (Spansh's order, open by default) and "Visited" (the last visited first).
 /// Any planet can be marked; landing on one marks it. "Exclude collected" (on by default) hides the
-/// planets Spansh lists genuses for in both groups. Rows are built once per import: a mark only
-/// moves one row between the groups, the filter only picks among the rows.
+/// planets Spansh lists genuses for in both groups. Within a group, a system with two or more planets
+/// is one <see cref="BioSystemRow"/> that opens to its planets; a system with one planet stays a plain row.
+/// Rows are built once per import: a mark only moves one row between the groups, the filter only picks
+/// among the rows.
 /// </summary>
 public sealed partial class ExobiologyRouteViewModel : ObservableObject, IPluginPageViewModel, IDisposable
 {
@@ -27,26 +28,42 @@ public sealed partial class ExobiologyRouteViewModel : ObservableObject, IPlugin
     // Every planet of the route in Spansh's order: built once per import, reused by every mark and filter
     private BioPlanetRow[] _rows = [];
 
-    /// <summary>Planets still to visit, in Spansh's order.</summary>
-    public RowCollection<BioPlanetRow> NotVisited { get; } = new();
+    // Systems with several planets, per group and per route: reused by every mark and filter, so they stay open or closed
+    private readonly Dictionary<string, BioSystemRow> _notVisitedSystems = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, BioSystemRow> _visitedSystems = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Planets already visited, the last visited first.</summary>
-    public RowCollection<BioPlanetRow> Visited { get; } = new();
+    /// <summary>Systems still to visit, in Spansh's order: a <see cref="BioPlanetRow"/> or, for several planets, a <see cref="BioSystemRow"/>.</summary>
+    public RowCollection<object> NotVisited { get; } = new();
 
+    /// <summary>Systems already visited, the last visited first: a <see cref="BioPlanetRow"/> or a <see cref="BioSystemRow"/>.</summary>
+    public RowCollection<object> Visited { get; } = new();
+
+    /// <summary>Planets in "Not visited".</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasNotVisited), nameof(NotVisitedSummary), nameof(HasPlanets), nameof(IsFilteredEmpty))]
+    [NotifyPropertyChangedFor(nameof(HasNotVisited), nameof(HasPlanets), nameof(IsFilteredEmpty))]
     public partial int NotVisitedCount { get; private set; }
 
+    /// <summary>Planets in "Visited".</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasVisited), nameof(VisitedSummary), nameof(HasPlanets), nameof(IsFilteredEmpty))]
+    [NotifyPropertyChangedFor(nameof(HasVisited), nameof(HasPlanets), nameof(IsFilteredEmpty))]
     public partial int VisitedCount { get; private set; }
+
+    /// <summary>Systems in "Not visited".</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NotVisitedSummary))]
+    public partial int NotVisitedSystemCount { get; private set; }
+
+    /// <summary>Systems in "Visited".</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VisitedSummary))]
+    public partial int VisitedSystemCount { get; private set; }
 
     public bool HasNotVisited => NotVisitedCount > 0;
     public bool HasVisited => VisitedCount > 0;
 
-    /// <summary>"67 planets", shown on the group's header.</summary>
-    public string NotVisitedSummary => PlanetCount(NotVisitedCount);
-    public string VisitedSummary => PlanetCount(VisitedCount);
+    /// <summary>"67 systems", shown on the group's header: a group lists systems.</summary>
+    public string NotVisitedSummary => BioTexts.Systems(NotVisitedSystemCount);
+    public string VisitedSummary => BioTexts.Systems(VisitedSystemCount);
 
     /// <summary>"Not visited" is open by default, "Visited" closed.</summary>
     [ObservableProperty]
@@ -145,6 +162,7 @@ public sealed partial class ExobiologyRouteViewModel : ObservableObject, IPlugin
         {
             _shownPlanets = null;
             _rows = [];
+            ForgetSystems();
             Regroup(reset: true);
             return;
         }
@@ -158,6 +176,7 @@ public sealed partial class ExobiologyRouteViewModel : ObservableObject, IPlugin
             for (var i = 0; i < rows.Length; i++)
                 rows[i] = new BioPlanetRow(route.Planets[i]);
             _rows = rows;
+            ForgetSystems();
         }
 
         foreach (var row in _rows)
@@ -168,10 +187,16 @@ public sealed partial class ExobiologyRouteViewModel : ObservableObject, IPlugin
 
     partial void OnExcludeCollectedChanged(bool value) => Regroup(reset: true);
 
+    private void ForgetSystems()
+    {
+        _notVisitedSystems.Clear();
+        _visitedSystems.Clear();
+    }
+
     /// <summary>
     /// Splits the rows the filter lets through into the two groups: "Not visited" in Spansh's order,
-    /// "Visited" last visited first. A mark changes one row: the groups follow it with one move each;
-    /// a new route or filter replaces them whole.
+    /// "Visited" last visited first, each grouped by system. A mark changes one row: the groups follow it
+    /// with one change each; a new route or filter replaces them whole.
     /// </summary>
     private void Regroup(bool reset)
     {
@@ -197,22 +222,70 @@ public sealed partial class ExobiologyRouteViewModel : ObservableObject, IPlugin
             done = doneList.OrderByDescending(r => rank.GetValueOrDefault(r.Body, -1)).ToArray();
         }
 
+        var openItems = GroupBySystem(open, _notVisitedSystems, visited: false, reset);
+        var doneItems = GroupBySystem(done, _visitedSystems, visited: true, reset);
         if (reset)
         {
-            NotVisited.ResetTo(open);
-            Visited.ResetTo(done);
+            NotVisited.ResetTo(openItems);
+            Visited.ResetTo(doneItems);
         }
         else
         {
-            NotVisited.SyncTo(open);
-            Visited.SyncTo(done);
+            NotVisited.SyncTo(openItems);
+            Visited.SyncTo(doneItems);
         }
 
         NotVisitedCount = open.Length;
         VisitedCount = done.Length;
+        NotVisitedSystemCount = openItems.Length;
+        VisitedSystemCount = doneItems.Length;
         Summary = _route is not { } shown ? string.Empty
-            : excluding ? $"{Count(open.Length + done.Length)} of {PlanetCount(shown.Planets.Count)} · {Count(shown.CollectedCount)} sampled hidden"
-            : $"{PlanetCount(shown.Planets.Count)} in {SystemCount(shown.SystemCount)}";
+            : excluding ? $"{BioTexts.Count(open.Length + done.Length)} of {BioTexts.Planets(shown.Planets.Count)} · {BioTexts.Count(shown.CollectedCount)} sampled hidden"
+            : $"{BioTexts.Planets(shown.Planets.Count)} in {BioTexts.Systems(shown.SystemCount)}";
+    }
+
+    /// <summary>
+    /// One item per system, where its first planet stands in <paramref name="rows"/>: the planet itself when it is the
+    /// system's only one, otherwise the system's <see cref="BioSystemRow"/> (reused from <paramref name="systems"/>)
+    /// with its planets in the same order. One pass, no sorting.
+    /// </summary>
+    private static object[] GroupBySystem(BioPlanetRow[] rows, Dictionary<string, BioSystemRow> systems, bool visited, bool reset)
+    {
+        if (rows.Length == 0)
+            return [];
+
+        // Index of each system's item, and the planets of the systems seen more than once
+        var slots = new Dictionary<string, int>(rows.Length, StringComparer.OrdinalIgnoreCase);
+        var items = new List<object>(rows.Length);
+        Dictionary<int, List<BioPlanetRow>>? several = null;
+        foreach (var row in rows)
+        {
+            if (!slots.TryGetValue(row.System, out var slot))
+            {
+                slots.Add(row.System, items.Count);
+                items.Add(row);
+                continue;
+            }
+
+            several ??= [];
+            if (!several.TryGetValue(slot, out var planets))
+                several.Add(slot, planets = [(BioPlanetRow)items[slot]]);
+            planets.Add(row);
+        }
+
+        if (several is not null)
+        {
+            foreach (var (slot, planets) in several)
+            {
+                var name = planets[0].System;
+                if (!systems.TryGetValue(name, out var system))
+                    systems.Add(name, system = new BioSystemRow(name, visited));
+                system.SetPlanets(planets, reset);
+                items[slot] = system;
+            }
+        }
+
+        return items.ToArray();
     }
 
     [RelayCommand]
@@ -325,12 +398,6 @@ public sealed partial class ExobiologyRouteViewModel : ObservableObject, IPlugin
         Message = message;
         IsError = isError;
     }
-
-    private static string Count(int count) => count.ToString("#,0", CultureInfo.InvariantCulture);
-
-    private static string PlanetCount(int count) => count == 1 ? "1 planet" : Count(count) + " planets";
-
-    private static string SystemCount(int count) => count == 1 ? "1 system" : Count(count) + " systems";
 
     private static void Post(Action action)
     {

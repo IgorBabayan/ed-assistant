@@ -7,7 +7,10 @@ using ED.Assistant.Tests.MarketConnector;
 
 namespace ED.Assistant.Tests.ExobiologyRoute;
 
-/// <summary>The Exobiology route page: its columns, the "Not visited"/"Visited" groups and the "Exclude collected" filter.</summary>
+/// <summary>
+/// The Exobiology route page: its columns, the "Not visited"/"Visited" groups, the systems with several planets
+/// inside them and the "Exclude collected" filter.
+/// </summary>
 public sealed class ExobiologyRouteViewModelTests
 {
     private static readonly BioPlanet[] Planets =
@@ -93,7 +96,16 @@ public sealed class ExobiologyRouteViewModelTests
         Assert.Equal(0, saves);
     }
 
-    private static string[] Bodies(IEnumerable<BioPlanetRow> rows) => rows.Select(r => r.Body).ToArray();
+    /// <summary>The planets of a group in their order, the planets of a system in place of its header.</summary>
+    private static BioPlanetRow[] Flat(IEnumerable<object> items) =>
+        items.SelectMany(item => item switch
+        {
+            BioSystemRow system => system.Planets.ToArray(),
+            BioPlanetRow row => [row],
+            _ => throw new InvalidOperationException($"Unexpected item {item}")
+        }).ToArray();
+
+    private static string[] Bodies(IEnumerable<object> items) => Flat(items).Select(r => r.Body).ToArray();
 
     [Fact]
     public void ExcludeCollected_IsOnByDefault_AndHidesSampledPlanets()
@@ -121,9 +133,9 @@ public sealed class ExobiologyRouteViewModelTests
             ("Wregoe DD-T b58-6", "Wregoe DD-T b58-6 A 1", "2", false),
             ("Wregoe DD-T b58-6", "Wregoe DD-T b58-6 A 2", "—", false),
             ("Col 285 Sector II-F b26-5", "Col 285 Sector II-F b26-5 B 6", "4", true)
-        }, vm.NotVisited.Select(r => (r.System, r.Body, r.Signals, r.IsCollected)));
-        Assert.NotNull(vm.NotVisited[0].CollectedTip);
-        Assert.Null(vm.NotVisited[1].CollectedTip);
+        }, Flat(vm.NotVisited).Select(r => (r.System, r.Body, r.Signals, r.IsCollected)));
+        Assert.NotNull(Flat(vm.NotVisited)[0].CollectedTip);
+        Assert.Null(Flat(vm.NotVisited)[1].CollectedTip);
         Assert.Equal("4 planets in 3 systems", vm.Summary);
     }
 
@@ -148,10 +160,10 @@ public sealed class ExobiologyRouteViewModelTests
 
         Assert.Equal(new[] { "Wregoe FY-S b58-4 C 1", "Col 285 Sector II-F b26-5 B 6" }, Bodies(vm.NotVisited));
         Assert.Equal(new[] { "Wregoe DD-T b58-6 A 2", "Wregoe DD-T b58-6 A 1" }, Bodies(vm.Visited));
-        Assert.Equal(("2 planets", "2 planets"), (vm.NotVisitedSummary, vm.VisitedSummary));
-        Assert.All(vm.Visited, r => Assert.True(r.IsVisited));
-        Assert.Equal("Mark as not visited", vm.Visited[0].ToggleTip);
-        Assert.Equal("Mark as visited", vm.NotVisited[0].ToggleTip);
+        Assert.Equal(("2 systems", "1 system"), (vm.NotVisitedSummary, vm.VisitedSummary));
+        Assert.All(Flat(vm.Visited), r => Assert.True(r.IsVisited));
+        Assert.Equal("Mark as not visited", Flat(vm.Visited)[0].ToggleTip);
+        Assert.Equal("Mark as visited", Flat(vm.NotVisited)[0].ToggleTip);
     }
 
     [Fact]
@@ -160,7 +172,7 @@ public sealed class ExobiologyRouteViewModelTests
         _service.Current = Route();
         using var vm = Create();
         vm.ExcludeCollected = false;
-        var rows = vm.NotVisited.ToArray();
+        var rows = Flat(vm.NotVisited);
         vm.ToggleVisitedCommand.Execute(rows[1]);
 
         var open = new List<NotifyCollectionChangedAction>();
@@ -173,7 +185,7 @@ public sealed class ExobiologyRouteViewModelTests
 
         Assert.Equal(new[] { NotifyCollectionChangedAction.Remove }, open);
         Assert.Equal(new[] { NotifyCollectionChangedAction.Add }, done);
-        Assert.Equal(new[] { rows[3], rows[1] }, vm.Visited);
+        Assert.Equal(new object[] { rows[3], rows[1] }, vm.Visited);
         Assert.True(rows[3].IsVisited);
 
         // Back to its place in Spansh's order, as the same row object
@@ -183,8 +195,8 @@ public sealed class ExobiologyRouteViewModelTests
 
         Assert.Equal(new[] { NotifyCollectionChangedAction.Add }, open);
         Assert.Equal(new[] { NotifyCollectionChangedAction.Remove }, done);
-        Assert.Equal(new[] { rows[0], rows[2], rows[3] }, vm.NotVisited);
-        Assert.Equal(new[] { rows[1] }, vm.Visited);
+        Assert.Equal(new object[] { rows[0], rows[2], rows[3] }, vm.NotVisited);
+        Assert.Equal(new object[] { rows[1] }, vm.Visited);
         Assert.False(rows[3].IsVisited);
     }
 
@@ -209,11 +221,13 @@ public sealed class ExobiologyRouteViewModelTests
         _service.Current = Route();
         using var vm = Create();
         var shown = vm.NotVisited.ToArray();
+        var planets = Flat(shown);
 
         vm.ExcludeCollected = false;
         vm.ExcludeCollected = true;
 
         Assert.Equal(shown, vm.NotVisited);
+        Assert.Equal(planets, Flat(vm.NotVisited));
     }
 
     [Fact]
@@ -241,7 +255,7 @@ public sealed class ExobiologyRouteViewModelTests
         Assert.True(vm.ExcludeCollected);
         Assert.False(vm.CanExcludeCollected);
         Assert.True(vm.HasNoCollectedInfo);
-        Assert.Equal(4, vm.NotVisited.Count);
+        Assert.Equal(4, Flat(vm.NotVisited).Length);
     }
 
     [Fact]
@@ -258,7 +272,7 @@ public sealed class ExobiologyRouteViewModelTests
         Assert.Empty(vm.LinkText);
         Assert.Equal((false, "Imported 4 planets in 3 systems. 2 not sampled yet."), (vm.IsError, vm.Message));
         Assert.True(vm.HasRoute);
-        Assert.Equal(2, vm.NotVisited.Count);
+        Assert.Equal(2, Flat(vm.NotVisited).Length);
         Assert.Equal("Body search · 4 planets", vm.Title);
     }
 
@@ -287,6 +301,133 @@ public sealed class ExobiologyRouteViewModelTests
         await vm.ImportFileCommand.ExecuteAsync(null);
         Assert.Equal("/tmp/bio.csv", _service.File);
         Assert.True(vm.HasNoCollectedInfo);
+    }
+
+    [Fact]
+    public void SystemWithSeveralPlanets_IsOneClosedItem_ThatOpens()
+    {
+        _service.Current = Route();
+        using var vm = Create();
+        vm.ExcludeCollected = false;
+
+        Assert.Equal(3, vm.NotVisited.Count);
+        Assert.IsType<BioPlanetRow>(vm.NotVisited[0]);
+        var system = Assert.IsType<BioSystemRow>(vm.NotVisited[1]);
+        Assert.IsType<BioPlanetRow>(vm.NotVisited[2]);
+
+        Assert.Equal("Wregoe DD-T b58-6", system.System);
+        Assert.Equal(new[] { "Wregoe DD-T b58-6 A 1", "Wregoe DD-T b58-6 A 2" }, system.Planets.Select(r => r.Body));
+        Assert.Equal(("2 planets", "2"), (system.PlanetsText, system.Signals));
+        Assert.False(system.IsCollected);
+        Assert.False(system.IsVisited);
+
+        Assert.False(system.IsExpanded);
+        Assert.Equal("Show the system's planets", system.ToggleTip);
+        system.ToggleCommand.Execute(null);
+        Assert.True(system.IsExpanded);
+        Assert.Equal("Hide the system's planets", system.ToggleTip);
+        system.ToggleCommand.Execute(null);
+        Assert.False(system.IsExpanded);
+    }
+
+    [Fact]
+    public void GroupHeaders_CountSystems_NotPlanets()
+    {
+        // Two planets visited in two systems, two in one system and one alone still to visit
+        _service.Current = Route(true, "Wregoe FY-S b58-4 C 1", "Col 285 Sector II-F b26-5 B 6");
+        using var vm = Create();
+        vm.ExcludeCollected = false;
+
+        Assert.Equal(("2 systems", 2), (vm.VisitedSummary, vm.VisitedCount));
+        Assert.Equal(("1 system", 2), (vm.NotVisitedSummary, vm.NotVisitedCount));
+
+        vm.ToggleVisitedCommand.Execute(Flat(vm.NotVisited)[0]);
+        Assert.Equal(("3 systems", "1 system"), (vm.VisitedSummary, vm.NotVisitedSummary));
+    }
+
+    [Fact]
+    public void MarkingAPlanet_OfAnOpenSystem_TouchesOnlyThatSystem_AndKeepsItOpen()
+    {
+        BioPlanet[] planets =
+        [
+            new("Schee Flyuae ZK-E d12-7690", "Schee Flyuae ZK-E d12-7690 A 1", 1, false),
+            new("Schee Flyuae ZK-E d12-7690", "Schee Flyuae ZK-E d12-7690 A 2", 2, false),
+            new("Schee Flyuae ZK-E d12-7690", "Schee Flyuae ZK-E d12-7690 A 3", 0, false),
+            new("Schee Flyuae BQ-P e5-2937", "Schee Flyuae BQ-P e5-2937 D 3", 3, false)
+        ];
+        _service.Current = new BioRoute("r", "link", DateTime.UtcNow, planets, knowsCollected: true);
+        using var vm = Create();
+
+        var system = Assert.IsType<BioSystemRow>(vm.NotVisited[0]);
+        Assert.Equal(("3 planets", "3"), (system.PlanetsText, system.Signals));
+        system.IsExpanded = true;
+        var rows = system.Planets.ToArray();
+
+        var outer = new List<NotifyCollectionChangedAction>();
+        var inner = new List<NotifyCollectionChangedAction>();
+        vm.NotVisited.CollectionChanged += (_, e) => outer.Add(e.Action);
+        system.Planets.CollectionChanged += (_, e) => inner.Add(e.Action);
+
+        vm.ToggleVisitedCommand.Execute(rows[1]);
+
+        // The system stays, one planet leaves it; the planet goes alone into "Visited"
+        Assert.Empty(outer);
+        Assert.Equal(new[] { NotifyCollectionChangedAction.Remove }, inner);
+        Assert.Equal(new[] { rows[0], rows[2] }, system.Planets);
+        Assert.Equal(("2 planets", "1"), (system.PlanetsText, system.Signals));
+        Assert.Equal(new object[] { rows[1] }, vm.Visited);
+
+        // Down to one planet the system is a plain row; back to two, the same system comes back, still open
+        vm.ToggleVisitedCommand.Execute(rows[0]);
+        Assert.Same(rows[2], vm.NotVisited[0]);
+        var visited = Assert.IsType<BioSystemRow>(vm.Visited[0]);
+        Assert.True(visited.IsVisited);
+        Assert.Equal(new[] { rows[0], rows[1] }, visited.Planets);
+
+        vm.ToggleVisitedCommand.Execute(rows[0]);
+        Assert.Same(system, vm.NotVisited[0]);
+        Assert.True(system.IsExpanded);
+        Assert.Equal(new[] { rows[0], rows[2] }, system.Planets);
+    }
+
+    [Fact]
+    public void SystemOfSampledPlanets_IsMarkedCollected_AndFollowsTheFilter()
+    {
+        BioPlanet[] planets =
+        [
+            new("Wregoe AA-A a1-1", "Wregoe AA-A a1-1 1", 2, true),
+            new("Wregoe AA-A a1-1", "Wregoe AA-A a1-1 2", 1, true),
+            new("Wregoe AA-A a1-1", "Wregoe AA-A a1-1 3", 4, false)
+        ];
+        _service.Current = new BioRoute("r", "link", DateTime.UtcNow, planets, knowsCollected: true);
+        using var vm = Create();
+
+        // Filtered down to one planet: no system header
+        Assert.IsType<BioPlanetRow>(Assert.Single(vm.NotVisited));
+
+        vm.ExcludeCollected = false;
+        var system = Assert.IsType<BioSystemRow>(Assert.Single(vm.NotVisited));
+        Assert.Equal(("3 planets", "7", false), (system.PlanetsText, system.Signals, system.IsCollected));
+
+        vm.ToggleVisitedCommand.Execute(system.Planets[2]);
+        Assert.True(system.IsCollected);
+        Assert.Equal("2 planets", system.PlanetsText);
+    }
+
+    [Fact]
+    public void NewRoute_StartsWithItsSystemsClosed()
+    {
+        _service.Current = Route();
+        using var vm = Create();
+        var system = Assert.IsType<BioSystemRow>(Assert.Single(vm.NotVisited));
+        system.IsExpanded = true;
+
+        // A new import brings new planets, even of the same search
+        _service.Set(new BioRoute("Body search · 4 planets", "link", DateTime.UtcNow, Planets.ToArray(), knowsCollected: true));
+
+        var again = Assert.IsType<BioSystemRow>(Assert.Single(vm.NotVisited));
+        Assert.NotSame(system, again);
+        Assert.False(again.IsExpanded);
     }
 
     [Fact]
