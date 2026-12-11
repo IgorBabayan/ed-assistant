@@ -39,6 +39,29 @@ public sealed class PluginVersionHooksTests : IDisposable
         Assert.Contains(".githooks/* text eol=lf", attributes);
     }
 
+    // Git on Linux and macOS skips a hook without the executable bit, silently; a commit made on
+    // Windows (core.fileMode false) can drop it
+    [Fact]
+    public void Hooks_AreExecutableInGit()
+    {
+        if (!CanRun)
+            return;
+
+        var (exit, output) = Run("git", Root, "ls-files", "-s", "--", ".githooks");
+        if (exit != 0)
+            return;   // not a git checkout
+
+        var entries = output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Contains(entries, e => e.EndsWith(".githooks/pre-commit", StringComparison.Ordinal));
+        Assert.Contains(entries, e => e.EndsWith(".githooks/pre-push", StringComparison.Ordinal));
+        foreach (var entry in entries)
+        {
+            var path = entry[(entry.IndexOf('\t') + 1)..];
+            Assert.True(entry.StartsWith("100755", StringComparison.Ordinal),
+                $"{path} is not executable in git: run git update-index --chmod=+x {path}");
+        }
+    }
+
     [Fact]
     public void Build_EnablesTheHooksOncePerClone_ButNotInCi()
     {
