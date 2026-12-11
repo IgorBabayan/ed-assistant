@@ -447,4 +447,29 @@ public sealed class ExobiologyPageTests
         public string GetPathToLogs() => "logs";
         public string GetConfigPath() => "config.json";
     }
+
+    [Theory]
+    [InlineData(-1, "0/3", false, false, false)]
+    [InlineData(0, "0/3", false, false, false)]
+    [InlineData(1, "1/3", true, false, false)]
+    [InlineData(2, "2/3", true, true, false)]
+    [InlineData(3, "3/3", true, true, true)]
+    [InlineData(5, "3/3", true, true, true)]
+    public void Row_SampleProgress_FillsOneSegmentPerSample(int collected, string text, bool first, bool second, bool third)
+    {
+        var row = new OrganicSignalViewModel { CollectedCount = collected };
+
+        Assert.Equal(text, row.SampleProgressText);
+        Assert.Equal(first, row.HasFirstSample);
+        Assert.Equal(second, row.HasSecondSample);
+        Assert.Equal(third, row.HasThirdSample);
+        Assert.InRange(row.SamplesTaken, 0, OrganicSignalViewModel.SamplesPerSpecies);
+    }
+
+    [Fact]
+    public void Row_SamplesText_IsClampedToTheSampleCount()
+    {
+        Assert.Equal("3 / 3", new OrganicSignalViewModel { CollectedCount = 4 }.SamplesText);
+        Assert.Equal("0 / 3", new OrganicSignalViewModel { CollectedCount = -2 }.SamplesText);
+    }
 }

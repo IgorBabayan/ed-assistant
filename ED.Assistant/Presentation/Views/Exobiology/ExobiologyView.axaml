@@ -29,15 +29,15 @@
                                 </Border>
                             </StackPanel>
 
-                            <!-- Sample progress: red, orange, green as in the game -->
-                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center"
+                            <!-- Sample progress: one segment per sample, then "2/3" -->
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center"
+                                        Classes="bio-samples"
+                                        Classes.started="{Binding HasFirstSample}"
                                         ToolTip.Tip="{Binding SamplesText, StringFormat='Samples: {0}'}">
-                                <Ellipse Width="10" Height="10"
-                                         Fill="{Binding CollectedCount, Converter={StaticResource OrganicSampleBrushConverter}, ConverterParameter=1}"/>
-                                <Ellipse Width="10" Height="10"
-                                         Fill="{Binding CollectedCount, Converter={StaticResource OrganicSampleBrushConverter}, ConverterParameter=2}"/>
-                                <Ellipse Width="10" Height="10"
-                                         Fill="{Binding CollectedCount, Converter={StaticResource OrganicSampleBrushConverter}, ConverterParameter=3}"/>
+                                <Border Classes="bio-seg" Classes.filled="{Binding HasFirstSample}"/>
+                                <Border Classes="bio-seg" Classes.filled="{Binding HasSecondSample}"/>
+                                <Border Classes="bio-seg" Classes.filled="{Binding HasThirdSample}"/>
+                                <TextBlock Classes="bio-seg-text" Text="{Binding SampleProgressText}"/>
                             </StackPanel>
 
                             <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
@@ -186,6 +186,29 @@
         </Style>
         <Style Selector="Grid.excluded TextBlock.bio-name">
             <Setter Property="TextDecorations" Value="Strikethrough"/>
+        </Style>
+
+        <!-- Sample progress segments -->
+        <Style Selector="Border.bio-seg">
+            <Setter Property="Width" Value="20"/>
+            <Setter Property="Height" Value="6"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Background" Value="{StaticResource MeterTrackBrush}"/>
+        </Style>
+        <Style Selector="Border.bio-seg.filled">
+            <Setter Property="Background" Value="{StaticResource PrimaryAccentBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.bio-seg-text">
+            <Setter Property="Margin" Value="4,0,0,0"/>
+            <Setter Property="MinWidth" Value="24"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
+        </Style>
+        <Style Selector="StackPanel.bio-samples.started TextBlock.bio-seg-text">
+            <Setter Property="Foreground" Value="{StaticResource PrimaryAccentBrush}"/>
         </Style>
 
         <!-- Status pills -->

@@ -68,7 +68,18 @@ public sealed partial class OrganicSignalViewModel : ObservableObject
 
 	public string DisplayName => Name == "—" ? $"{Type} (species unknown)" : Name;
 
-	public string SamplesText => $"{Math.Min(CollectedCount, SamplesPerSpecies)} / {SamplesPerSpecies}";
+	/// <summary>Samples taken, clamped to 0 – <see cref="SamplesPerSpecies"/>.</summary>
+	public int SamplesTaken => Math.Clamp(CollectedCount, 0, SamplesPerSpecies);
+
+	public string SamplesText => $"{SamplesTaken} / {SamplesPerSpecies}";
+
+	/// <summary>Compact counter next to the progress segments: "2/3".</summary>
+	public string SampleProgressText => $"{SamplesTaken}/{SamplesPerSpecies}";
+
+	/// <summary>Progress segments: filled once that sample has been taken.</summary>
+	public bool HasFirstSample => SamplesTaken >= 1;
+	public bool HasSecondSample => SamplesTaken >= 2;
+	public bool HasThirdSample => SamplesTaken >= 3;
 
 	public string StatusText => IsComplete ? "Collected"
 		: CollectedCount > 0 ? $"In progress {CollectedCount}/{SamplesPerSpecies}"
