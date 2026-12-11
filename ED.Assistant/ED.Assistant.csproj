@@ -122,4 +122,19 @@
                           ReferenceOutputAssembly="false"
                           Private="false" />
     </ItemGroup>
+
+    <!-- Enables the repository's git hooks (.githooks: a changed plugin gets a higher <Version> before
+         commit and push, so CI's plugin version check passes) once per clone; skipped in CI -->
+    <PropertyGroup>
+        <EdRepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</EdRepoRoot>
+        <EdGitHooksStamp>$(BaseIntermediateOutputPath)githooks.stamp</EdGitHooksStamp>
+    </PropertyGroup>
+
+    <Target Name="EdEnableGitHooks" BeforeTargets="BeforeBuild"
+            Condition="'$(CI)' != 'true' and Exists('$(EdRepoRoot)/.git') and Exists('$(EdRepoRoot)/.githooks')"
+            Inputs="$(MSBuildThisFileFullPath)" Outputs="$(EdGitHooksStamp)">
+        <Exec Command="git config core.hooksPath .githooks" WorkingDirectory="$(EdRepoRoot)"
+              ContinueOnError="true" StandardOutputImportance="low" />
+        <Touch Files="$(EdGitHooksStamp)" AlwaysCreate="true" ContinueOnError="true" />
+    </Target>
 </Project>
