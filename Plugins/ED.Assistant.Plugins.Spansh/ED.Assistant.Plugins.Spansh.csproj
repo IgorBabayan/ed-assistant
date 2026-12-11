@@ -9,7 +9,7 @@
         <!-- Shown in Settings > Addons (read without loading the assembly) -->
         <AssemblyTitle>Spansh</AssemblyTitle>
         <Description>Follows a Spansh Road to Riches, Exomastery or neutron route and ticks off systems as you visit them.</Description>
-        <Version>1.2.0</Version>
+        <Version>1.3.0</Version>
     </PropertyGroup>
 
     <ItemGroup>

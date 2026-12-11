@@ -9,7 +9,7 @@
         <!-- Shown in Settings > Addons (read without loading the assembly) -->
         <AssemblyTitle>Exobiology route</AssemblyTitle>
         <Description>Imports a Spansh body search and lists the planets with biological signals that nobody has sampled yet, ticking them off as you land.</Description>
-        <Version>1.1.0</Version>
+        <Version>1.2.0</Version>
     </PropertyGroup>
 
     <ItemGroup>
