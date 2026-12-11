@@ -39,29 +39,6 @@ public sealed class PluginVersionHooksTests : IDisposable
         Assert.Contains(".githooks/* text eol=lf", attributes);
     }
 
-    // Git on Linux and macOS skips a hook without the executable bit, silently; a commit made on
-    // Windows (core.fileMode false) can drop it
-    [Fact]
-    public void Hooks_AreExecutableInGit()
-    {
-        if (!CanRun)
-            return;
-
-        var (exit, output) = Run("git", Root, "ls-files", "-s", "--", ".githooks");
-        if (exit != 0)
-            return;   // not a git checkout
-
-        var entries = output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        Assert.Contains(entries, e => e.EndsWith(".githooks/pre-commit", StringComparison.Ordinal));
-        Assert.Contains(entries, e => e.EndsWith(".githooks/pre-push", StringComparison.Ordinal));
-        foreach (var entry in entries)
-        {
-            var path = entry[(entry.IndexOf('\t') + 1)..];
-            Assert.True(entry.StartsWith("100755", StringComparison.Ordinal),
-                $"{path} is not executable in git: run git update-index --chmod=+x {path}");
-        }
-    }
-
     [Fact]
     public void Build_EnablesTheHooksOncePerClone_ButNotInCi()
     {
@@ -71,8 +48,14 @@ public sealed class PluginVersionHooksTests : IDisposable
         Assert.Equal("BeforeBuild", (string?)target.Attribute("BeforeTargets"));
         Assert.Contains("'$(CI)' != 'true'", (string?)target.Attribute("Condition"));
         Assert.Equal("$(EdGitHooksStamp)", (string?)target.Attribute("Outputs"));
-        Assert.Equal("git config core.hooksPath .githooks",
-            (string?)target.Element("Exec")?.Attribute("Command"));
+        Assert.Contains("@(EdGitHook)", (string?)target.Attribute("Inputs"));   // again when a hook changes
+
+        var commands = target.Elements("Exec").ToDictionary(e => (string)e.Attribute("Command")!,
+            e => (string?)e.Attribute("Condition"));
+        Assert.True(commands.ContainsKey("git config core.hooksPath .githooks"));
+
+        // Git on Linux and macOS skips a hook without the executable bit, which a Windows commit can drop
+        Assert.Equal("!$([MSBuild]::IsOSPlatform('Windows'))", commands["chmod +x .githooks/*"]);
     }
 
     [Fact]
@@ -197,7 +180,23 @@ public sealed class PluginVersionHooksTests : IDisposable
         Git("add", "-A");
         Git("commit", "-q", "-m", "release");
         Git("tag", "v1.0.0");
-        Git("config", "core.hooksPath", Path.Combine(Root, ".githooks").Replace('\\', '/'));
+        Git("config", "core.hooksPath", Hooks().Replace('\\', '/'));
+    }
+
+    // The repository's hooks, executable as the build makes them: git may have them without the bit
+    private string Hooks()
+    {
+        var hooks = Directory.CreateDirectory(Path.Combine(_folder.FullName, "hooks")).FullName;
+        foreach (var hook in Directory.GetFiles(Path.Combine(Root, ".githooks")))
+        {
+            var copy = Path.Combine(hooks, Path.GetFileName(hook));
+            File.Copy(hook, copy);
+            if (!OperatingSystem.IsWindows())
+                File.SetUnixFileMode(copy, File.GetUnixFileMode(copy) | UnixFileMode.UserExecute |
+                    UnixFileMode.GroupExecute | UnixFileMode.OtherExecute);
+        }
+
+        return hooks;
     }
 
     private void Change(string file) => File.AppendAllText(Path.Combine(Repo, "Plugins", "P", file), "changed\n");
