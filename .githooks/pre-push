@@ -1,0 +1,23 @@
+#!/bin/sh
+# Before a push of the current branch: a plugin changed since the last release without a version
+# raise (commits made by git am, rebase or merge skip pre-commit) gets the raise committed, and the
+# push stops so the commit goes with it: push again. Enabled by the build (core.hooksPath = .githooks).
+head=$(git rev-parse HEAD)
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ "$local_sha" = "$head" ] || continue
+  bash installer/check-plugin-versions.sh >/dev/null 2>&1 </dev/null && continue
+
+  if ! git diff --quiet HEAD -- 'Plugins/*/*.csproj' </dev/null; then
+    echo "error: a changed plugin needs a higher <Version>, but a plugin .csproj has uncommitted changes: commit them and push again" >&2
+    exit 1
+  fi
+
+  bash installer/check-plugin-versions.sh --fix </dev/null
+  if git commit -q --no-verify -m "chore(plugins): raise the versions of plugins changed since the last release" -- 'Plugins/*/*.csproj' </dev/null; then
+    echo "Committed the plugin version raise: push again." >&2
+  else
+    echo "error: could not commit the plugin version raise: raise <Version> by hand and push again" >&2
+  fi
+  exit 1
+done
+exit 0

@@ -168,4 +168,81 @@ public sealed class ValuablePlanetTests : IDisposable
         Assert.Equal(0, await ExplorerSyncService.BackfillValuableAsync(db, CancellationToken.None));
         Assert.True(await db.Meta.AnyAsync(m => m.Key == ExplorerMeta.ValuableBackfilled));
     }
+
+    [Fact]
+    public async Task Start_RevaluesBodiesStoredWithTheOldTable_Once()
+    {
+        await using (var db = _factory.Create())
+        {
+            await db.Database.MigrateAsync();
+            var mapped = Stored(1, "Earthlike body");
+            mapped.WasDiscovered = true;
+            mapped.WasMapped = true;
+            mapped.MassEm = 0.498039;
+            mapped.IsMapped = true;
+            mapped.IsEfficientMapping = true;
+            mapped.Value = 1_126_206;   // the wiki's Beyond 3.3 FSS+DSS
+            var unmapped = Stored(2, "Icy body");
+            unmapped.WasDiscovered = true;
+            unmapped.WasMapped = true;
+            unmapped.MassEm = 0.01854;
+            unmapped.Value = 500;     // unchanged by Odyssey
+            db.Bodies.AddRange(mapped, unmapped);
+            await db.SaveChangesAsync();
+        }
+
+        var journals = Directory.CreateDirectory(Path.Combine(_folder.FullName, "journals")).FullName;
+        using (var sync = new ExplorerSyncService(_factory, new IdleHost(journals)))
+        {
+            await sync.StartAsync(CancellationToken.None);
+            Assert.True(sync.Ready.IsCompletedSuccessfully);
+        }
+
+        Assert.Equal(new Dictionary<int, long> { [1] = 1_464_068, [2] = 500 }, Values());
+
+        // Done once: the next start leaves the rows alone
+        await using (var db = _factory.Create())
+        {
+            await db.Bodies.ExecuteUpdateAsync(s => s.SetProperty(b => b.Value, 1));
+            Assert.Equal(0, await ExplorerSyncService.RecalculateValuesAsync(db, CancellationToken.None));
+            Assert.True(await db.Meta.AnyAsync(m => m.Key == ExplorerMeta.ValuesRecalculated));
+        }
+
+        Assert.All(Values().Values, value => Assert.Equal(1, value));
+    }
+
+    [Fact]
+    public async Task Recalculate_WritesOnlyChangedValues_AndOfAnEmptyDatabaseIsOnlyNoted()
+    {
+        await using (var db = _factory.Create())
+        {
+            await db.Database.MigrateAsync();
+            Assert.Equal(0, await ExplorerSyncService.RecalculateValuesAsync(db, CancellationToken.None));
+            Assert.True(await db.Meta.AnyAsync(m => m.Key == ExplorerMeta.ValuesRecalculated));
+            db.Meta.RemoveRange(db.Meta);
+            await db.SaveChangesAsync();
+
+            var current = Stored(1, "Rocky body");
+            current.Value = BodyValueCatalog.Calculate(current);
+            db.Bodies.AddRange(current, Stored(2, "Water world"));
+            await db.SaveChangesAsync();
+        }
+
+        await using (var db = _factory.Create())
+            Assert.Equal(1, await ExplorerSyncService.RecalculateValuesAsync(db, CancellationToken.None));
+
+        await using (var db = _factory.Create())
+        {
+            var bodies = db.Bodies.AsNoTracking().ToList();
+            Assert.All(bodies, b => Assert.Equal(BodyValueCatalog.Calculate(b), b.Value));
+            // Only Value was written
+            Assert.All(bodies, b => Assert.Equal("Sol", b.StarSystem));
+        }
+    }
+
+    private Dictionary<int, long> Values()
+    {
+        using var db = _factory.Create();
+        return db.Bodies.AsNoTracking().ToDictionary(b => b.BodyId, b => b.Value);
+    }
 }

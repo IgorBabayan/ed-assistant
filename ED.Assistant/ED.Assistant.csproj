@@ -122,4 +122,27 @@
                           ReferenceOutputAssembly="false"
                           Private="false" />
     </ItemGroup>
+
+    <!-- Enables the repository's git hooks (.githooks: a changed plugin gets a higher <Version> before
+         commit and push, so CI's plugin version check passes) once per clone, and again when they
+         change; skipped in CI. Git on Linux and macOS skips a hook without the executable bit, which a
+         commit made on Windows can drop: the build sets it. -->
+    <PropertyGroup>
+        <EdRepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</EdRepoRoot>
+        <EdGitHooksStamp>$(BaseIntermediateOutputPath)githooks.stamp</EdGitHooksStamp>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <EdGitHook Include="$(EdRepoRoot)/.githooks/*" />
+    </ItemGroup>
+
+    <Target Name="EdEnableGitHooks" BeforeTargets="BeforeBuild"
+            Condition="'$(CI)' != 'true' and Exists('$(EdRepoRoot)/.git') and Exists('$(EdRepoRoot)/.githooks')"
+            Inputs="$(MSBuildThisFileFullPath);@(EdGitHook)" Outputs="$(EdGitHooksStamp)">
+        <Exec Command="git config core.hooksPath .githooks" WorkingDirectory="$(EdRepoRoot)"
+              ContinueOnError="true" StandardOutputImportance="low" />
+        <Exec Condition="!$([MSBuild]::IsOSPlatform('Windows'))" Command="chmod +x .githooks/*"
+              WorkingDirectory="$(EdRepoRoot)" ContinueOnError="true" StandardOutputImportance="low" />
+        <Touch Files="$(EdGitHooksStamp)" AlwaysCreate="true" ContinueOnError="true" />
+    </Target>
 </Project>

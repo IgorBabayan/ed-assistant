@@ -55,8 +55,8 @@ public sealed class ExplorerItemViewModel
             Type = BodyValueCatalog.DisplayName(body),
             Scan = ScanText(kind) + (inefficient ? "*" : string.Empty),
             ScanTip = inefficient
-                ? BodyValueCatalog.Describe(kind) + " (mapped without the efficiency bonus)"
-                : BodyValueCatalog.Describe(kind),
+                ? BodyValueCatalog.Describe(body) + " (mapped without the efficiency bonus)"
+                : BodyValueCatalog.Describe(body),
             Value = Formatting.Credits(body.Value),
             IsFirstDiscovery = !body.WasDiscovered,
             IsHighValue = IsHigh(body.Value),

@@ -53,6 +53,9 @@ public sealed class ExplorerMeta
     /// <summary>Bodies stored before ExplorerBody.IsValuable existed have been flagged.</summary>
     public const string ValuableBackfilled = "ValuableBackfilled";
 
+    /// <summary>Bodies valued with the Beyond 3.3 table have been valued again with the Odyssey formula.</summary>
+    public const string ValuesRecalculated = "ValuesRecalculated";
+
     public string Key { get; set; } = string.Empty;
     public string Value { get; set; } = string.Empty;
 }

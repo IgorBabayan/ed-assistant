@@ -218,4 +218,16 @@ public sealed class ExplorerPageTests : IDisposable
         Assert.False(row.IsHighValue);
         Assert.False(row.IsVeryHighValue);
     }
+
+    [Fact]
+    public void Row_FirstMappedOnly_TipSaysFirstMapped()
+    {
+        var body = Body(1, "B", "Earthlike body", 3_555_753, mapped: true, firstDiscovery: false);
+        body.WasMapped = false;
+
+        var row = ExplorerItemViewModel.From(body, 1, false);
+
+        Assert.Equal("FSS + DSS", row.Scan);
+        Assert.Equal("Scanned and mapped, first mapped (not first discovered)", row.ScanTip);
+    }
 }
