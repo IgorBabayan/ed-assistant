@@ -529,29 +529,34 @@ public sealed partial class DesignLayoutTests
     }
 
     [Fact]
-    public void Explorer_ValuesAboveAMillion_AreYellow_UnlessGreen()
+    public void Explorer_ValueColor_IsYellowFromAMillion_GreenAboveOneAndAHalf()
     {
         var path = Path.Combine(Path.GetDirectoryName(ProjectFolder)!, "Plugins", "ED.Assistant.Plugins.Explorer", "Views", "ExplorerView.axaml");
         var view = XDocument.Load(path).Root!;
 
         var value = Assert.Single(view.Descendants(Avalonia + "TextBlock"), e => (string?)e.Attribute("Text") == "{Binding Value}");
         Assert.Equal("{Binding IsHighValue}", (string?)value.Attribute("Classes.high"));
-        // Yellow means "over a million" only: no class-based yellow left
+        Assert.Equal("{Binding IsVeryHighValue}", (string?)value.Attribute("Classes.very-high"));
+        // The colour depends on the value only: the crowned row and Earth-like worlds are not recoloured
+        Assert.Null(value.Attribute("Classes.top"));
+        Assert.Null(value.Attribute("Classes.earthlike"));
         Assert.Null(value.Attribute("Classes.waterworld"));
         Assert.Null(value.Attribute("Classes.ammonia"));
         Assert.Null(value.Attribute("Classes.valuable"));
 
-        var styles = view.Descendants(Avalonia + "Style").Select(e => (string?)e.Attribute("Selector")).ToList();
-        var valuable = styles.IndexOf("TextBlock.value.high");
-        var green = styles.IndexOf("TextBlock.value.top, TextBlock.value.earthlike");
-        Assert.True(valuable >= 0 && green >= 0);
-        // Same priority, the later style wins: the top body and Earth-like worlds stay green
-        Assert.True(valuable < green, "the yellow style must come before the green one");
-        Assert.DoesNotContain(styles, s => s is not null && (s.Contains(".waterworld") || s.Contains(".ammonia")));
+        var styles = view.Descendants(Avalonia + "Style").ToList();
+        var selectors = styles.Select(e => (string?)e.Attribute("Selector")).ToList();
+        Assert.DoesNotContain(selectors, s => s is not null && (s.Contains(".top") || s.Contains(".earthlike") || s.Contains(".waterworld") || s.Contains(".ammonia")));
 
-        var setter = Assert.Single(view.Descendants(Avalonia + "Style").ElementAt(valuable).Elements(Avalonia + "Setter"));
-        Assert.Equal("Foreground", (string?)setter.Attribute("Property"));
-        Assert.Equal("#FFD54F", (string?)setter.Attribute("Value"));
+        AssertForeground(styles[selectors.IndexOf("TextBlock.value.high")], "#FFD54F");
+        AssertForeground(styles[selectors.IndexOf("TextBlock.value.very-high")], "#6BE3A0");
+
+        static void AssertForeground(XElement style, string color)
+        {
+            var setter = Assert.Single(style.Elements(Avalonia + "Setter"));
+            Assert.Equal("Foreground", (string?)setter.Attribute("Property"));
+            Assert.Equal(color, (string?)setter.Attribute("Value"));
+        }
     }
 
     public static TheoryData<string> Tables() => new()

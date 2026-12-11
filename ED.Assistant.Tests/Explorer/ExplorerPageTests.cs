@@ -186,26 +186,36 @@ public sealed class ExplorerPageTests : IDisposable
     }
 
     [Theory]
-    [InlineData("Earthlike body", true)]
-    [InlineData("earthlike BODY", true)]
-    [InlineData("Water world", false)]
-    [InlineData("Ammonia world", false)]
-    [InlineData("High metal content body", false)]
-    public void Row_HighlightsEarthlikeWorlds(string planetClass, bool earthlike)
-        => Assert.Equal(earthlike, ExplorerItemViewModel.From(Body(1, "B", planetClass, 1_000), 1, false).IsEarthlike);
-
-    [Theory]
-    [InlineData(1_971_272, true)]     // terraformable HMC, mapped
-    [InlineData(1_199_337, true)]     // water world, mapped
-    [InlineData(1_000_001, true)]
-    [InlineData(1_000_000, false)]    // more than a million only
-    [InlineData(426_264, false)]      // terraformable HMC, not mapped: valuable but under a million
-    [InlineData(259_343, false)]      // water world, not mapped
-    public void Row_IsYellow_OnlyAboveAMillion(long value, bool high)
+    [InlineData(1_971_272, false, true)]  // terraformable HMC, mapped
+    [InlineData(1_557_130, false, true)]
+    [InlineData(1_500_001, false, true)]  // more than 1.5 million: green
+    [InlineData(1_500_000, true, false)]  // 1.5 million itself: yellow
+    [InlineData(1_199_337, true, false)]  // water world, mapped
+    [InlineData(1_000_000, true, false)]  // a million itself: yellow
+    [InlineData(999_999, false, false)]
+    [InlineData(426_264, false, false)]   // terraformable HMC, not mapped: white
+    [InlineData(259_343, false, false)]   // water world, not mapped
+    [InlineData(0, false, false)]
+    public void Row_ValueColor_DependsOnValueOnly(long value, bool yellow, bool green)
     {
         var body = Body(1, "B", "High metal content body", value, terraformable: true);
+        var row = ExplorerItemViewModel.From(body, 2, false);
 
-        Assert.Equal(high, ExplorerItemViewModel.From(body, 2, false).IsHighValue);
+        Assert.Equal(yellow, row.IsHighValue);
+        Assert.Equal(green, row.IsVeryHighValue);
         Assert.Equal(1_000_000, ExplorerItemViewModel.HighValue);
+        Assert.Equal(1_500_000, ExplorerItemViewModel.VeryHighValue);
+    }
+
+    [Theory]
+    [InlineData("Earthlike body", 259_343)]
+    [InlineData("Water world", 426_264)]
+    public void Row_TopOrEarthlike_UnderAMillion_StaysWhite(string planetClass, long value)
+    {
+        var row = ExplorerItemViewModel.From(Body(1, "B", planetClass, value), 1, true);
+
+        Assert.True(row.IsTop);
+        Assert.False(row.IsHighValue);
+        Assert.False(row.IsVeryHighValue);
     }
 }
