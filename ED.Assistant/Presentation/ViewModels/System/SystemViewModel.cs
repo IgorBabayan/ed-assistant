@@ -1,4 +1,7 @@
-﻿using ED.Assistant.Domain.Exploration;
+﻿using System.ComponentModel;
+using System.Globalization;
+using ED.Assistant.Application.Navigation;
+using ED.Assistant.Domain.Exploration;
 using ED.Assistant.Domain.System;
 using ED.Assistant.Extensions;
 using ED.Assistant.Presentation.Collections;
@@ -8,6 +11,13 @@ namespace ED.Assistant.Presentation.ViewModels.System;
 public partial class SystemViewModel : LoadableViewModel
 {
     private readonly ISystemStructureBuilder _structureBuilder;
+    private readonly IExpansionStateStore _expansion;
+
+    // The tree is rebuilt on every change: the bodies closed by the commander are kept here, and in the
+    // expansion store (one system at a time) so they outlive the page and the run
+    private readonly HashSet<int> _collapsedBodies = [];
+    private long? _expansionSystem;
+    private bool _expansionRestored;
 
     private long? _lastAddress;
     private ScanEvent[] _lastScans = [];
@@ -41,8 +51,12 @@ public partial class SystemViewModel : LoadableViewModel
     public BulkObservableCollection<SystemBodyNodeViewModel> Bodies { get; } = [];
 
     public SystemViewModel(IJournalLoaderService journalLoader, IJournalStateStore stateStore,
-        ISystemStructureBuilder structureBuilder, IMemoryCache memoryCache)
-        : base(journalLoader, stateStore, memoryCache) => _structureBuilder = structureBuilder;
+        ISystemStructureBuilder structureBuilder, IMemoryCache memoryCache, IExpansionStateStore expansion)
+        : base(journalLoader, stateStore, memoryCache)
+    {
+        _structureBuilder = structureBuilder;
+        _expansion = expansion;
+    }
 
     protected override void UpdateFromState(JournalState state)
     {
@@ -62,12 +76,18 @@ public partial class SystemViewModel : LoadableViewModel
         _lastScans = scans;
         _lastSignals = signals;
 
-        RunOnUIThread(() => ApplyStructure(roots, sameSystem));
+        RunOnUIThread(() => ApplyStructure(roots, sameSystem, address));
     }
 
-    /// <summary>Shows a new structure, keeping the selected body when it is the same system. UI thread only.</summary>
-    internal void ApplyStructure(IReadOnlyList<SystemBodyNode> roots, bool keepSelection)
+    /// <summary>
+    /// Shows a new structure of <paramref name="system"/>, keeping the selected body when it is the same system.
+    /// UI thread only.
+    /// </summary>
+    internal void ApplyStructure(IReadOnlyList<SystemBodyNode> roots, bool keepSelection, long? system = null)
     {
+        if (!_expansionRestored || system != _expansionSystem)
+            RestoreExpansion(system);
+
         _roots = roots;
         SystemValue = ValueOf(roots);
         RebuildTree(keepSelection ? SelectedBody?.BodyId : null);
@@ -112,9 +132,68 @@ public partial class SystemViewModel : LoadableViewModel
     {
         // A few dozen bodies at most: rebuilding the view models is cheaper than diffing them
         var bodies = SystemBodyNodeViewModel.BuildTree(_roots, SearchText, OnlyWithSignals, SortByDistance);
+        foreach (var body in Walk(bodies))
+            body.IsExpanded = !_collapsedBodies.Contains(body.BodyId);
+
+        foreach (var old in Walk(Bodies))
+            old.PropertyChanged -= OnBodyChanged;
 
         Bodies.ReplaceAll(bodies);
+
+        foreach (var body in Walk(bodies))
+            body.PropertyChanged += OnBodyChanged;
+
         SelectedBody = SystemBodyNodeViewModel.Find(bodies, selectedId) ?? bodies.FirstOrDefault();
         HasNoBodies = bodies.Count == 0;
+    }
+
+    private void OnBodyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (sender is not SystemBodyNodeViewModel body || e.PropertyName != nameof(SystemBodyNodeViewModel.IsExpanded))
+            return;
+
+        var changed = body.IsExpanded ? _collapsedBodies.Remove(body.BodyId) : _collapsedBodies.Add(body.BodyId);
+        if (changed && _expansionSystem is { } system)
+            _expansion.SetExpanded(ExpansionKey(system, body.BodyId), body.IsExpanded, defaultValue: true);
+    }
+
+    private const string ExpansionPrefix = "system/";
+
+    private static string SystemPrefix(long system) => $"{ExpansionPrefix}{system.ToString(CultureInfo.InvariantCulture)}/body/";
+
+    /// <summary>"system/&lt;system&gt;/body/3": the expand / collapse arrow of one body, kept in the expansion store.</summary>
+    internal static string ExpansionKey(long system, int bodyId) =>
+        SystemPrefix(system) + bodyId.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>Loads the bodies closed in <paramref name="system"/> and forgets the other systems'. UI thread only.</summary>
+    private void RestoreExpansion(long? system)
+    {
+        _collapsedBodies.Clear();
+        _expansionSystem = system;
+        _expansionRestored = true;
+
+        if (system is not { } address)
+            return;
+
+        var prefix = SystemPrefix(address);
+        _expansion.Forget(ExpansionPrefix, keepPrefix: prefix);
+
+        foreach (var (key, isExpanded) in _expansion.GetAll(prefix))
+        {
+            if (!isExpanded && int.TryParse(key.AsSpan(prefix.Length), NumberStyles.Integer, CultureInfo.InvariantCulture, out var bodyId))
+                _collapsedBodies.Add(bodyId);
+        }
+    }
+
+    private static IEnumerable<SystemBodyNodeViewModel> Walk(IEnumerable<SystemBodyNodeViewModel> nodes)
+    {
+        var stack = new Stack<SystemBodyNodeViewModel>(nodes);
+        while (stack.Count > 0)
+        {
+            var node = stack.Pop();
+            yield return node;
+            foreach (var child in node.Children)
+                stack.Push(child);
+        }
     }
 }

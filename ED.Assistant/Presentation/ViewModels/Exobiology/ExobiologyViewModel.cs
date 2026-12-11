@@ -1,7 +1,9 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using Avalonia.Threading;
 using ED.Assistant.Application.Catalog;
+using ED.Assistant.Application.Navigation;
 using ED.Assistant.Application.Path;
 using ED.Assistant.Application.Settings;
 using ED.Assistant.Domain.Config;
@@ -16,6 +18,7 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 	private readonly ISettingsStorage _settingsStorage;
 	private readonly IGenusCatalog _genusCatalog;
 	private readonly IPathFinder _pathFinder;
+	private readonly IExpansionStateStore _expansion;
 
 	private long? _previousSystemAddress;
 
@@ -24,7 +27,9 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 
 	private IReadOnlyList<OrganicPlanetViewModel> _previousPlanets = [];
 
-	// Rows and cards are rebuilt on every journal line: their open / closed state is kept here
+	// Rows and cards are rebuilt on every journal line: their open / closed state is kept here, and in
+	// the expansion store (one system at a time) so it outlives the page and the run
+	private long? _expansionSystem;
 	private readonly HashSet<string> _expandedSignals = new(StringComparer.OrdinalIgnoreCase);
 	private readonly HashSet<int> _collapsedPlanets = [];
 	private readonly HashSet<int> _collapsedCollected = [];
@@ -88,12 +93,14 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 	public string CompletionCaption => $"{CompletedCount} of {SignalCount} species";
 
 	public ExobiologyViewModel(IJournalLoaderService journalLoader, IJournalStateStore stateStore,
-		IMemoryCache memoryCache, IGenusCatalog genusCatalog, ISettingsStorage settingsStorage, IPathFinder pathFinder)
+		IMemoryCache memoryCache, IGenusCatalog genusCatalog, ISettingsStorage settingsStorage, IPathFinder pathFinder,
+		IExpansionStateStore expansion)
 		: base(journalLoader, stateStore, memoryCache)
 	{
 		_genusCatalog = genusCatalog;
 		_settingsStorage = settingsStorage;
 		_pathFinder = pathFinder;
+		_expansion = expansion;
 
 		_settingsStorage.SettingsSaved += OnSettingsSaved;
 		_ = LoadSettingsAsync();
@@ -143,23 +150,21 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 
 		cancellationToken.ThrowIfCancellationRequested();
 
-		var newSystem = _previousSystemAddress != snapshot.CurrentSystemAddress;
-
 		await Dispatcher.UIThread.InvokeAsync(() =>
 		{
 			cancellationToken.ThrowIfCancellationRequested();
-
-			if (newSystem)
-			{
-				_expandedSignals.Clear();
-				_collapsedPlanets.Clear();
-				_collapsedCollected.Clear();
-				_collapsedNotCollected.Clear();
-			}
-
-			Apply(planets);
-			_previousSystemAddress = snapshot.CurrentSystemAddress;
+			Show(snapshot.CurrentSystemAddress, planets);
 		});
+	}
+
+	/// <summary>Shows the planets of <paramref name="system"/>; a new system brings its own open / closed buttons. UI thread only.</summary>
+	internal void Show(long? system, IReadOnlyList<OrganicPlanetViewModel> planets)
+	{
+		if (system != _previousSystemAddress)
+			RestoreExpansion(system);
+
+		Apply(planets);
+		_previousSystemAddress = system;
 	}
 
 	/// <summary>Shows a new build of the system's planets. UI thread only.</summary>
@@ -261,23 +266,22 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 		switch (e.PropertyName)
 		{
 			case nameof(ExobiologyPlanetCardViewModel.IsExpanded):
-				Remember(_collapsedPlanets, card.BodyId, card.IsExpanded);
+				Remember(_collapsedPlanets, PlanetPart, card.BodyId, card.IsExpanded);
 				break;
 			case nameof(ExobiologyPlanetCardViewModel.IsCollectedExpanded):
-				Remember(_collapsedCollected, card.BodyId, card.IsCollectedExpanded);
+				Remember(_collapsedCollected, CollectedPart, card.BodyId, card.IsCollectedExpanded);
 				break;
 			case nameof(ExobiologyPlanetCardViewModel.IsNotCollectedExpanded):
-				Remember(_collapsedNotCollected, card.BodyId, card.IsNotCollectedExpanded);
+				Remember(_collapsedNotCollected, NotCollectedPart, card.BodyId, card.IsNotCollectedExpanded);
 				break;
 		}
 	}
 
-	private static void Remember(HashSet<int> collapsed, int bodyId, bool isExpanded)
+	private void Remember(HashSet<int> collapsed, string part, int bodyId, bool isExpanded)
 	{
-		if (isExpanded)
-			collapsed.Remove(bodyId);
-		else
-			collapsed.Add(bodyId);
+		var changed = isExpanded ? collapsed.Remove(bodyId) : collapsed.Add(bodyId);
+		if (changed && _expansionSystem is { } system)
+			_expansion.SetExpanded(ExpansionKey(system, part, bodyId.ToString(CultureInfo.InvariantCulture)), isExpanded, defaultValue: true);
 	}
 
 	private void OnRowChanged(object? sender, PropertyChangedEventArgs e)
@@ -290,13 +294,71 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 			return;
 
 		var key = SignalKey(card.BodyId, row);
-		if (row.IsExpanded)
-			_expandedSignals.Add(key);
-		else
-			_expandedSignals.Remove(key);
+		var changed = row.IsExpanded ? _expandedSignals.Add(key) : _expandedSignals.Remove(key);
+		if (changed && _expansionSystem is { } system)
+			_expansion.SetExpanded(ExpansionKey(system, SignalPart, key), row.IsExpanded, defaultValue: false);
 	}
 
 	private static string SignalKey(int bodyId, OrganicSignalViewModel row) => $"{bodyId}:{row.Key}";
+
+	// Planet cards and their groups start open, species rows closed
+	internal const string PlanetPart = "planet";
+	internal const string CollectedPart = "collected";
+	internal const string NotCollectedPart = "not-collected";
+	internal const string SignalPart = "signal";
+
+	private const string ExpansionPrefix = "exobiology/";
+
+	private static string SystemPrefix(long system) => $"{ExpansionPrefix}{system.ToString(CultureInfo.InvariantCulture)}/";
+
+	/// <summary>"exobiology/&lt;system&gt;/planet/3": one button of one card, kept in the expansion store.</summary>
+	internal static string ExpansionKey(long system, string part, string id) => $"{SystemPrefix(system)}{part}/{id}";
+
+	/// <summary>
+	/// Loads the open / closed buttons of <paramref name="system"/> (the commander arrived there, or the app started
+	/// in it) and forgets the other systems': a new system starts with everything at its default. UI thread only.
+	/// </summary>
+	private void RestoreExpansion(long? system)
+	{
+		_expandedSignals.Clear();
+		_collapsedPlanets.Clear();
+		_collapsedCollected.Clear();
+		_collapsedNotCollected.Clear();
+		_expansionSystem = system;
+
+		if (system is not { } address)
+			return;
+
+		var prefix = SystemPrefix(address);
+		_expansion.Forget(ExpansionPrefix, keepPrefix: prefix);
+
+		foreach (var (key, isExpanded) in _expansion.GetAll(prefix))
+		{
+			var rest = key.AsSpan(prefix.Length);
+			var slash = rest.IndexOf('/');
+			if (slash <= 0)
+				continue;
+
+			var part = rest[..slash];
+			var id = rest[(slash + 1)..];
+			if (part.SequenceEqual(SignalPart))
+			{
+				if (isExpanded)
+					_expandedSignals.Add(id.ToString());
+				continue;
+			}
+
+			if (isExpanded || !int.TryParse(id, NumberStyles.Integer, CultureInfo.InvariantCulture, out var bodyId))
+				continue;
+
+			if (part.SequenceEqual(PlanetPart))
+				_collapsedPlanets.Add(bodyId);
+			else if (part.SequenceEqual(CollectedPart))
+				_collapsedCollected.Add(bodyId);
+			else if (part.SequenceEqual(NotCollectedPart))
+				_collapsedNotCollected.Add(bodyId);
+		}
+	}
 
 	private void OnSettingsSaved(AppSettings settings)
 		=> Dispatcher.UIThread.Post(() => ApplySettings(settings));

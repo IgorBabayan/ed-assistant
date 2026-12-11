@@ -49,8 +49,9 @@ public sealed class SystemViewModelTests
     private static IEnumerable<string> Flatten(IEnumerable<SystemBodyNodeViewModel> bodies) =>
         bodies.SelectMany(b => new[] { b.Name }.Concat(Flatten(b.Children)));
 
-    private static SystemViewModel CreateViewModel() =>
-        new(new NoopLoader(), PageServices.StateStore(), new SystemStructureBuilder(), PageServices.Cache());
+    private static SystemViewModel CreateViewModel(MemoryExpansionStore? expansion = null) =>
+        new(new NoopLoader(), PageServices.StateStore(), new SystemStructureBuilder(), PageServices.Cache(),
+            expansion ?? new MemoryExpansionStore());
 
     [Fact]
     public void BuildTree_KeepsTheJournalOrder_AndStartsExpanded()
@@ -161,5 +162,45 @@ public sealed class SystemViewModelTests
 
         // Planet 1 has no signals: the first visible body is selected instead
         Assert.Equal(0, vm.SelectedBody?.BodyId);
+    }
+
+    [Fact]
+    public void ClosedBodies_SurviveRebuilds_TheNextVisitAndRun()
+    {
+        var expansion = new MemoryExpansionStore();
+        using (var vm = CreateViewModel(expansion))
+        {
+            vm.ApplyStructure(Structure(), keepSelection: false, system: 7);
+            SystemBodyNodeViewModel.Find(vm.Bodies, 2)!.IsExpanded = false;
+
+            // Every scan rebuilds the tree, and so does a filter
+            vm.ApplyStructure(Structure(), keepSelection: true, system: 7);
+            vm.SortByDistance = true;
+            Assert.False(SystemBodyNodeViewModel.Find(vm.Bodies, 2)!.IsExpanded);
+            Assert.True(vm.Bodies[0].IsExpanded);
+        }
+
+        Assert.Equal(new[] { SystemViewModel.ExpansionKey(7, 2) }, expansion.Keys.Keys);
+
+        using var again = CreateViewModel(expansion);
+        again.ApplyStructure(Structure(), keepSelection: false, system: 7);
+        Assert.False(SystemBodyNodeViewModel.Find(again.Bodies, 2)!.IsExpanded);
+
+        SystemBodyNodeViewModel.Find(again.Bodies, 2)!.IsExpanded = true;
+        Assert.Empty(expansion.Keys);
+    }
+
+    [Fact]
+    public void NewSystem_OpensEveryBody_AndForgetsTheOldOne()
+    {
+        var expansion = new MemoryExpansionStore();
+        using var vm = CreateViewModel(expansion);
+        vm.ApplyStructure(Structure(), keepSelection: false, system: 7);
+        vm.Bodies[0].IsExpanded = false;
+
+        vm.ApplyStructure(Structure(), keepSelection: false, system: 8);
+
+        Assert.True(vm.Bodies[0].IsExpanded);
+        Assert.Empty(expansion.Keys);
     }
 }

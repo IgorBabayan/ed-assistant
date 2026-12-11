@@ -1,4 +1,5 @@
 ﻿using Avalonia.Threading;
+using ED.Assistant.Application.Navigation;
 using ED.Assistant.Presentation.Collections;
 using ED.Assistant.Presentation.Helpers.Journal;
 using Material.Icons;
@@ -46,9 +47,16 @@ public sealed partial class JournalViewModel : LoadableViewModel
 	private JournalLog? _currentLog;
 	private long _lastSequence;
 
+	/// <summary>Key of the JSON block's expand / collapse button in the expansion store.</summary>
+	internal const string JsonExpansionKey = "journal/json";
+
+	private readonly IExpansionStateStore _expansion;
+
 	public JournalViewModel(IJournalLoaderService journalLoader, IJournalStateStore stateStore,
-		IMemoryCache memoryCache) : base(journalLoader, stateStore, memoryCache)
+		IMemoryCache memoryCache, IExpansionStateStore expansion) : base(journalLoader, stateStore, memoryCache)
 	{
+		_expansion = expansion;
+		IsJsonExpanded = expansion.IsExpanded(JsonExpansionKey, defaultValue: true);
 		Categories = [.. JournalCategories.Keys.Select(k => new JournalCategoryViewModel(k, JournalCategories.CategoryIcon(k)))];
 		UpdateCategorySelection();
 	}
@@ -262,6 +270,8 @@ public sealed partial class JournalViewModel : LoadableViewModel
 
 	[RelayCommand]
 	private void ToggleJson() => IsJsonExpanded = !IsJsonExpanded;
+
+	partial void OnIsJsonExpandedChanged(bool value) => _expansion.SetExpanded(JsonExpansionKey, value, defaultValue: true);
 
 	private void Step(int delta)
 	{

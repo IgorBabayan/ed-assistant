@@ -1,4 +1,5 @@
 using ED.Assistant.Application.Catalog;
+using ED.Assistant.Application.Navigation;
 using ED.Assistant.Application.Path;
 using ED.Assistant.Application.Settings;
 using ED.Assistant.Domain.Config;
@@ -7,6 +8,7 @@ using ED.Assistant.Presentation.Helpers.Exobiology;
 using ED.Assistant.Presentation.ViewModels.Exobiology;
 using ED.Assistant.Presentation.ViewModels.System;
 using ED.Assistant.Tests.Inventory;
+using ED.Assistant.Tests.Presentation;
 using Genus = ED.Assistant.Data.Biology.Genus;
 
 namespace ED.Assistant.Tests.Exobiology;
@@ -422,8 +424,69 @@ public sealed class ExobiologyPageTests
         Assert.True(vm.HasNoResults);
     }
 
-    private static ExobiologyViewModel CreateViewModel(AppSettings? settings = null) => new(new NoopLoader(),
-        PageServices.StateStore(), PageServices.Cache(), new EmptyCatalog(), new Settings(settings ?? new AppSettings()), new Paths());
+    [Fact]
+    public void Page_KeepsItsButtons_ForTheNextVisitAndRun()
+    {
+        var expansion = new MemoryExpansionStore();
+        using (var vm = CreateViewModel(expansion: expansion))
+        {
+            vm.Show(42, Planets());
+            vm.Planets[0].IsExpanded = false;
+            vm.Planets[1].IsNotCollectedExpanded = false;
+            vm.Planets[1].NotCollected[0].IsExpanded = true;
+        }
+
+        // A page built again (another run) in the same system opens and closes the same buttons
+        using var again = CreateViewModel(expansion: expansion);
+        again.Show(42, Planets());
+
+        Assert.False(again.Planets[0].IsExpanded);
+        Assert.True(again.Planets[0].IsCollectedExpanded);
+        Assert.True(again.Planets[1].IsExpanded);
+        Assert.True(again.Planets[1].IsCollectedExpanded);
+        Assert.False(again.Planets[1].IsNotCollectedExpanded);
+        Assert.True(again.Planets[1].NotCollected[0].IsExpanded);
+        Assert.False(again.Planets[0].Collected[0].IsExpanded);
+    }
+
+    [Fact]
+    public void Page_StoresOnlyTheButtonsMovedFromTheirDefault()
+    {
+        var expansion = new MemoryExpansionStore();
+        using var vm = CreateViewModel(expansion: expansion);
+        vm.Show(42, Planets());
+
+        vm.Planets[0].IsCollectedExpanded = false;
+        vm.Planets[1].NotCollected[0].IsExpanded = true;
+        Assert.Equal(2, expansion.Keys.Count);
+        Assert.False(expansion.Keys[ExobiologyViewModel.ExpansionKey(42, ExobiologyViewModel.CollectedPart, "2")]);
+
+        vm.Planets[0].IsCollectedExpanded = true;
+        vm.Planets[1].NotCollected[0].IsExpanded = false;
+        Assert.Empty(expansion.Keys);
+    }
+
+    [Fact]
+    public void Page_NewSystem_StartsAtTheDefaults_AndForgetsTheOldOne()
+    {
+        var expansion = new MemoryExpansionStore();
+        using var vm = CreateViewModel(expansion: expansion);
+        vm.Show(42, Planets());
+        vm.Planets[0].IsExpanded = false;
+
+        vm.Show(43, Planets());
+
+        Assert.All(vm.Planets, card => Assert.True(card.IsExpanded));
+        Assert.Empty(expansion.Keys);
+
+        // Closed in the new system: stored for it
+        vm.Planets[1].IsExpanded = false;
+        Assert.Equal(new[] { ExobiologyViewModel.ExpansionKey(43, ExobiologyViewModel.PlanetPart, "3") }, expansion.Keys.Keys);
+    }
+
+    private static ExobiologyViewModel CreateViewModel(AppSettings? settings = null, IExpansionStateStore? expansion = null) =>
+        new(new NoopLoader(), PageServices.StateStore(), PageServices.Cache(), new EmptyCatalog(),
+            new Settings(settings ?? new AppSettings()), new Paths(), expansion ?? new MemoryExpansionStore());
 
     private sealed class EmptyCatalog : IGenusCatalog
     {

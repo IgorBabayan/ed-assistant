@@ -4,6 +4,7 @@ using ED.Assistant.Plugins.GalaxyPlotter.Routes;
 using ED.Assistant.Plugins.GalaxyPlotter.Services;
 using ED.Assistant.Plugins.GalaxyPlotter.ViewModels;
 using Material.Icons;
+using ED.Assistant.Tests.MarketConnector;
 
 namespace ED.Assistant.Tests.GalaxyPlotter;
 
@@ -43,7 +44,39 @@ public sealed class GalaxyPlotterViewModelTests
 
     private readonly FakeService _service = new();
 
-    private GalaxyPlotterViewModel Create() => new(_service) { OnUIThread = action => action() };
+    private readonly MemorySettings<GalaxyPlotterViewState> _viewState = new(new GalaxyPlotterViewState());
+
+    private GalaxyPlotterViewModel Create() => new(_service, _viewState) { OnUIThread = action => action() };
+
+    [Fact]
+    public async Task Groups_StayAsLeft_ForTheNextVisitAndRun()
+    {
+        using (var vm = Create())
+        {
+            vm.ToggleNotVisitedGroupCommand.Execute(null);
+            vm.ToggleVisitedGroupCommand.Execute(null);
+            await vm.SavingViewState;
+        }
+
+        Assert.Equal(new GalaxyPlotterViewState { IsNotVisitedExpanded = false, IsVisitedExpanded = true }, _viewState.Current);
+
+        // The page built again (plugin reloaded, next run) opens the groups as they were left
+        using var again = Create();
+        Assert.False(again.IsNotVisitedExpanded);
+        Assert.True(again.IsVisitedExpanded);
+    }
+
+    [Fact]
+    public void RestoringTheGroups_SavesNothing()
+    {
+        var saves = 0;
+        _viewState.Changed += (_, _) => saves++;
+
+        using var vm = Create();
+
+        Assert.True(vm.SavingViewState.IsCompleted);
+        Assert.Equal(0, saves);
+    }
 
     private static string[] Names(IEnumerable<GalaxyJumpRow> rows) => rows.Select(r => r.System).ToArray();
 

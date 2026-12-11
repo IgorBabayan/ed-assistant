@@ -27,6 +27,8 @@ public sealed class GalaxyPlotterPlugin : IPlugin
         services.AddSingleton<IGalaxyPlotterService>(sp => sp.GetRequiredService<GalaxyPlotterService>());
         services.AddSingleton<IPluginBackgroundService>(sp => sp.GetRequiredService<GalaxyPlotterService>());
 
+        // Which groups of the page are open, kept between page visits, plugin reloads and runs
+        services.AddSingleton(context.GetSettings<GalaxyPlotterViewState>());
         services.AddSingleton<GalaxyPlotterViewModel>();
     }
 

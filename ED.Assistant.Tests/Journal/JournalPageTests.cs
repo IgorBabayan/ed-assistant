@@ -2,6 +2,7 @@ using ED.Assistant.Domain.Events;
 using ED.Assistant.Presentation.Helpers.Journal;
 using ED.Assistant.Presentation.ViewModels.Journal;
 using ED.Assistant.Tests.Inventory;
+using ED.Assistant.Tests.Presentation;
 using Material.Icons;
 
 namespace ED.Assistant.Tests.Journal;
@@ -25,7 +26,26 @@ public sealed class JournalPageTests
     private static JournalEntryViewModel Shutdown(string time) =>
         Line($$"""{"timestamp":"2026-12-01T12:{{time}}Z","event":"Shutdown"}""");
 
-    private static JournalViewModel CreateViewModel() => new(new NoopLoader(), PageServices.StateStore(), PageServices.Cache());
+    private static JournalViewModel CreateViewModel(MemoryExpansionStore? expansion = null) =>
+        new(new NoopLoader(), PageServices.StateStore(), PageServices.Cache(), expansion ?? new MemoryExpansionStore());
+
+    [Fact]
+    public void JsonBlock_StaysAsLeft_ForTheNextVisitAndRun()
+    {
+        var expansion = new MemoryExpansionStore();
+        using (var vm = CreateViewModel(expansion))
+        {
+            Assert.True(vm.IsJsonExpanded);
+            vm.ToggleJsonCommand.Execute(null);
+        }
+
+        Assert.False(expansion.Keys[JournalViewModel.JsonExpansionKey]);
+        using var again = CreateViewModel(expansion);
+        Assert.False(again.IsJsonExpanded);
+
+        again.ToggleJsonCommand.Execute(null);
+        Assert.Empty(expansion.Keys);
+    }
 
     [Fact]
     public void Line_IsReadOnce_WithItsSummaryGroupAndTime()
