@@ -650,7 +650,18 @@
 											              IsChecked="{Binding AutoUpdate, Mode=TwoWay}"/>
 											<TextBlock Classes="ed-label" Text="Automatically install updates on startup"/>
 										</StackPanel>
-										<TextBlock Classes="ed-hint" Margin="2,0,0,0" Text="{Binding VersionInfo}"/>
+										<TextBlock Classes="ed-hint" Margin="2,0,0,0" Text="{Binding Update.StatusText}"/>
+										<Button Classes="ed-button"
+										        Margin="0,8,0,0"
+										        HorizontalAlignment="Left"
+										        IsVisible="{Binding IsUpdateSupported}"
+										        ToolTip.Tip="Look for a newer ED Assistant release on GitHub"
+										        Command="{Binding Update.UpdateCommand}">
+											<StackPanel Orientation="Horizontal" Spacing="10">
+												<materialIcons:MaterialIcon Kind="{Binding Update.ButtonIcon}" Width="20" Height="20"/>
+												<TextBlock Text="{Binding Update.ButtonText}" VerticalAlignment="Center"/>
+											</StackPanel>
+										</Button>
 									</StackPanel>
 								</StackPanel>
 							</Border>

@@ -1,3 +1,4 @@
+using ED.Assistant.Application.Updates;
 using ED.Assistant.Application.Speech;
 using ED.Assistant.Domain.Config;
 using ED.Assistant.Plugins;
@@ -79,8 +80,18 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Equal(0, _shop.CatalogRequests);
     }
 
-    // Path, picker, storage and update services are not used by the page commands
-    private SettingsViewModel CreateViewModel()
+    [Fact]
+    public void GeneralPage_OffersCheckForUpdates()
+    {
+        var vm = CreateViewModel(new AppUpdateViewModelTests.FakeUpdates());
+
+        Assert.Equal(AppUpdateViewModel.CheckText, vm.Update.ButtonText);
+        Assert.True(vm.IsUpdateSupported);
+        Assert.True(vm.Update.UpdateCommand.CanExecute(null));
+    }
+
+    // Path, picker and storage services are not used by the page commands
+    private SettingsViewModel CreateViewModel(IUpdateService? updates = null)
     {
         var catalog = PluginCatalog.Create(Path.Combine(_folder.FullName, "plugins"));
         var plugins = new PluginsSettingsViewModel(catalog, new PluginInstaller(catalog),
@@ -88,6 +99,6 @@ public sealed class SettingsViewModelTests : IDisposable
             new PluginsSettingsViewModelTests.FakeDialogs(), new PluginsSettingsViewModelTests.FakePicker(null));
         var voice = new VoiceSettingsViewModel(new SpeechService([], () => new VoiceSettings()));
 
-        return new SettingsViewModel(null!, null!, null!, null!, plugins, voice);
+        return new SettingsViewModel(null!, null!, null!, updates!, plugins, voice);
     }
 }

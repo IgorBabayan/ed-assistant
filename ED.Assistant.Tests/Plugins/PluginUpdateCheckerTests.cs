@@ -195,6 +195,9 @@ public sealed class PluginUpdateCheckerTests : IDisposable
             => Task.FromResult<UpdateRelease?>(null);
 
         public Task CheckAndInstallAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task<bool> InstallAsync(UpdateRelease release, CancellationToken cancellationToken = default)
+            => Task.FromResult(false);
     }
 
     /// <summary>The release catalog; downloading from it fails the test.</summary>

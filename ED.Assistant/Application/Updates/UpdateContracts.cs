@@ -16,6 +16,13 @@ public interface IUpdateService
 
     /// <summary>Checks, downloads and installs the update, then restarts the app. Never throws.</summary>
     Task CheckAndInstallAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Downloads, verifies and installs <paramref name="release"/> (from <see cref="FindNewerReleaseAsync"/>),
+    /// then restarts the app. Never throws: problems are reported as toasts.
+    /// </summary>
+    /// <returns>True when the installer was started and the app is shutting down.</returns>
+    Task<bool> InstallAsync(UpdateRelease release, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Platform-specific part of the update: which asset to take and how to install it.</summary>

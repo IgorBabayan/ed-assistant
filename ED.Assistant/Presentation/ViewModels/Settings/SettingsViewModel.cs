@@ -64,9 +64,8 @@ public partial class SettingsViewModel : BaseViewModel
 
 	public bool IsUpdateSupported => _updateService.IsSupported;
 
-	public string VersionInfo => _updateService.IsSupported
-		? $"Current version: v{_updateService.CurrentVersion}"
-		: "Auto-update is only available in release builds";
+	/// <summary>The "Check for updates" / "Download and install" button.</summary>
+	public AppUpdateViewModel Update { get; }
 
 	public PluginsSettingsViewModel Plugins { get; }
 
@@ -94,6 +93,7 @@ public partial class SettingsViewModel : BaseViewModel
 		_folderPickerService = folderPickerService;
 		_settingsStorage = settingsStorage;
 		_updateService = updateService;
+		Update = new AppUpdateViewModel(updateService);
 		Plugins = plugins;
 		Voice = voice;
 		Hotkeys = hotkeys ?? new HotkeysSettingsViewModel();
