@@ -61,12 +61,31 @@ internal sealed class UpdateService(IUpdateInstaller installer, AlertService ale
 
 	public async Task CheckAndInstallAsync(CancellationToken cancellationToken = default)
 	{
+		UpdateRelease? release;
 		try
 		{
-			var release = await FindNewerReleaseAsync(cancellationToken);
-			if (release is null)
-				return;
+			release = await FindNewerReleaseAsync(cancellationToken);
+		}
+		catch (OperationCanceledException)
+		{
+			return;
+		}
+		catch (Exception ex)
+		{
+			// Updating is best effort: a failure must never break the app
+			Trace.WriteLine($"Auto-update check failed: {ex}");
+			alerts.Notify("Update failed", ex.Message, MaterialIconKind.AlertCircleOutline);
+			return;
+		}
 
+		if (release is not null)
+			await InstallAsync(release, cancellationToken);
+	}
+
+	public async Task<bool> InstallAsync(UpdateRelease release, CancellationToken cancellationToken = default)
+	{
+		try
+		{
 			var asset = installer.SelectAsset(release);
 			var verifier = _verifier.Value;
 			if (asset is null || verifier is null)
@@ -76,7 +95,7 @@ internal sealed class UpdateService(IUpdateInstaller installer, AlertService ale
 				alerts.Notify("Update available",
 					$"ED Assistant v{release.Version} is available on the GitHub Releases page.",
 					MaterialIconKind.Update);
-				return;
+				return false;
 			}
 
 			// Fetch the small signature first: an unsigned release fails before the big download
@@ -99,22 +118,26 @@ internal sealed class UpdateService(IUpdateInstaller installer, AlertService ale
 			alerts.Notify("Installing update", $"ED Assistant will restart as v{release.Version}.",
 				MaterialIconKind.Update);
 
-			// Let the toast show for a moment; the installer/script waits for this process to exit
-			await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
+			// Let the toast show for a moment; the installer/script waits for this process to exit.
+			// Not cancellable from here on: the installer is already waiting for us to exit.
+			await Task.Delay(TimeSpan.FromSeconds(2), CancellationToken.None);
 			await Dispatcher.UIThread.InvokeAsync(() =>
 			{
 				if (Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
 					desktop.Shutdown();
 			});
+			return true;
 		}
 		catch (OperationCanceledException)
 		{
+			return false;
 		}
 		catch (Exception ex)
 		{
 			// Updating is best effort: a failure must never break the app
-			Trace.WriteLine($"Auto-update failed: {ex}");
+			Trace.WriteLine($"Update failed: {ex}");
 			alerts.Notify("Update failed", ex.Message, MaterialIconKind.AlertCircleOutline);
+			return false;
 		}
 	}
 
