@@ -3,6 +3,7 @@ using Avalonia;
 using ED.Assistant.Plugins.ExobiologyRoute.Routes;
 using ED.Assistant.Plugins.ExobiologyRoute.Services;
 using ED.Assistant.Plugins.ExobiologyRoute.ViewModels;
+using ED.Assistant.Tests.MarketConnector;
 
 namespace ED.Assistant.Tests.ExobiologyRoute;
 
@@ -57,8 +58,40 @@ public sealed class ExobiologyRouteViewModelTests
 
     private readonly FakeService _service = new();
 
+    private readonly MemorySettings<ExobiologyRouteViewState> _viewState = new(new ExobiologyRouteViewState());
+
     private ExobiologyRouteViewModel Create(string? file = null) =>
-        new(_service, new FakePicker(file)) { OnUIThread = action => action() };
+        new(_service, new FakePicker(file), _viewState) { OnUIThread = action => action() };
+
+    [Fact]
+    public async Task Groups_StayAsLeft_ForTheNextVisitAndRun()
+    {
+        using (var vm = Create())
+        {
+            vm.ToggleNotVisitedGroupCommand.Execute(null);
+            vm.ToggleVisitedGroupCommand.Execute(null);
+            await vm.SavingViewState;
+        }
+
+        Assert.Equal(new ExobiologyRouteViewState { IsNotVisitedExpanded = false, IsVisitedExpanded = true }, _viewState.Current);
+
+        // The page built again (plugin reloaded, next run) opens the groups as they were left
+        using var again = Create();
+        Assert.False(again.IsNotVisitedExpanded);
+        Assert.True(again.IsVisitedExpanded);
+    }
+
+    [Fact]
+    public void RestoringTheGroups_SavesNothing()
+    {
+        var saves = 0;
+        _viewState.Changed += (_, _) => saves++;
+
+        using var vm = Create();
+
+        Assert.True(vm.SavingViewState.IsCompleted);
+        Assert.Equal(0, saves);
+    }
 
     private static string[] Bodies(IEnumerable<BioPlanetRow> rows) => rows.Select(r => r.Body).ToArray();
 

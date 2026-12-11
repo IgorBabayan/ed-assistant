@@ -28,6 +28,8 @@ public sealed class ExobiologyRoutePlugin : IPlugin
         services.AddSingleton<IBioRouteService>(sp => sp.GetRequiredService<BioRouteService>());
         services.AddSingleton<IPluginBackgroundService>(sp => sp.GetRequiredService<BioRouteService>());
 
+        // Which groups of the page are open, kept between page visits, plugin reloads and runs
+        services.AddSingleton(context.GetSettings<ExobiologyRouteViewState>());
         services.AddSingleton<ExobiologyRouteViewModel>();
     }
 

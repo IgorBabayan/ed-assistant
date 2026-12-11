@@ -5,6 +5,7 @@ using ED.Assistant.Plugins.Spansh.Routes;
 using ED.Assistant.Plugins.Spansh.Services;
 using ED.Assistant.Plugins.Spansh.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
+using ED.Assistant.Tests.MarketConnector;
 
 namespace ED.Assistant.Tests.Spansh;
 
@@ -69,7 +70,7 @@ public sealed class ExpeditionServiceTests : IDisposable
         public string PluginDirectory => folder;
         public string DataDirectory => folder;
         public string DatabasePath => Path.Combine(folder, "app.db");
-        public IPluginSettings<T> GetSettings<T>() where T : class, new() => throw new NotSupportedException();
+        public IPluginSettings<T> GetSettings<T>() where T : class, new() => new MemorySettings<T>(new T());
     }
 
     private (ExpeditionService Service, MemoryStore Store) Create(Expedition? saved = null, string reply = Riches)
@@ -263,6 +264,8 @@ public sealed class ExpeditionServiceTests : IDisposable
         Assert.Same(service, Assert.Single(provider.GetServices<IPluginBackgroundService>()));
         Assert.IsType<ExpeditionOverlaySection>(Assert.Single(provider.GetServices<IPluginOverlaySection>()));
         Assert.NotNull(provider.GetRequiredService<ExpeditionViewModel>());
+        // The groups' state is kept in the plugin's own settings
+        Assert.NotNull(provider.GetRequiredService<IPluginSettings<ExpeditionViewState>>());
 
         var page = Assert.Single(plugin.GetPages());
         Assert.Equal(("Expedition", typeof(ExpeditionViewModel)), (page.Title, page.ViewModelType));

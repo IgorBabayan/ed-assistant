@@ -7,6 +7,7 @@ using ED.Assistant.Plugins.GalaxyPlotter.Services;
 using ED.Assistant.Plugins.GalaxyPlotter.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using static ED.Assistant.Tests.GalaxyPlotter.GalaxySamples;
+using ED.Assistant.Tests.MarketConnector;
 
 namespace ED.Assistant.Tests.GalaxyPlotter;
 
@@ -75,7 +76,7 @@ public sealed class GalaxyPlotterServiceTests : IDisposable
         public string PluginDirectory => folder;
         public string DataDirectory => folder;
         public string DatabasePath => Path.Combine(folder, "app.db");
-        public IPluginSettings<T> GetSettings<T>() where T : class, new() => throw new NotSupportedException();
+        public IPluginSettings<T> GetSettings<T>() where T : class, new() => new MemorySettings<T>(new T());
     }
 
     private (GalaxyPlotterService Service, MemoryStore Store, FakeSpansh Spansh) Create(GalaxyRoute? saved = null, string reply = Reply)
@@ -302,6 +303,8 @@ public sealed class GalaxyPlotterServiceTests : IDisposable
         Assert.IsType<GalaxyRouteStore>(provider.GetRequiredService<IGalaxyRouteStore>());
         Assert.IsType<GalaxyPlotterClient>(provider.GetRequiredService<IGalaxyPlotterClient>());
         Assert.NotNull(provider.GetRequiredService<GalaxyPlotterViewModel>());
+        // The groups' state is kept in the plugin's own settings
+        Assert.NotNull(provider.GetRequiredService<IPluginSettings<GalaxyPlotterViewState>>());
 
         var page = Assert.Single(plugin.GetPages());
         Assert.Equal(("Galaxy plotter", typeof(GalaxyPlotterViewModel), PluginPageGroups.Exploration), (page.Title, page.ViewModelType, page.Group));

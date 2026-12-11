@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Threading;
@@ -99,9 +100,11 @@ public sealed partial class ExobiologyRouteViewModel : ObservableObject, IPlugin
 
     public bool HasMessage => Message.Length > 0;
 
-    public ExobiologyRouteViewModel(IBioRouteService service, IBioRouteFilePicker picker)
+    public ExobiologyRouteViewModel(IBioRouteService service, IBioRouteFilePicker picker,
+        IPluginSettings<ExobiologyRouteViewState> viewState)
     {
         _service = service;
+        RestoreViewState(viewState);
         _picker = picker;
         _service.Changed += OnRouteChanged;
         Show(_service.Current);
@@ -217,6 +220,49 @@ public sealed partial class ExobiologyRouteViewModel : ObservableObject, IPlugin
 
     [RelayCommand]
     private void ToggleVisitedGroup() => IsVisitedExpanded = !IsVisitedExpanded;
+
+    private IPluginSettings<ExobiologyRouteViewState>? _viewState;
+    private Task _savingViewState = Task.CompletedTask;
+
+    /// <summary>The pending saves of the groups' state; completes when the last one is written.</summary>
+    internal Task SavingViewState => _savingViewState;
+
+    /// <summary>Opens the groups as the commander left them. Constructor only: before the saves are wired.</summary>
+    private void RestoreViewState(IPluginSettings<ExobiologyRouteViewState> viewState)
+    {
+        var state = viewState.Current;
+        IsNotVisitedExpanded = state.IsNotVisitedExpanded;
+        IsVisitedExpanded = state.IsVisitedExpanded;
+        _viewState = viewState;
+    }
+
+    partial void OnIsNotVisitedExpandedChanged(bool value) => SaveViewState();
+
+    partial void OnIsVisitedExpandedChanged(bool value) => SaveViewState();
+
+    /// <summary>Saves the groups' state in the background, one save after another, so a click never waits for the disk.</summary>
+    private void SaveViewState()
+    {
+        if (_viewState is not { } settings)
+            return;
+
+        var state = new ExobiologyRouteViewState { IsNotVisitedExpanded = IsNotVisitedExpanded, IsVisitedExpanded = IsVisitedExpanded };
+        if (state == settings.Current)
+            return;
+
+        _savingViewState = _savingViewState.ContinueWith(async _ =>
+        {
+            try
+            {
+                await settings.SaveAsync(state);
+            }
+            catch (Exception ex)
+            {
+                // Only the groups' state is lost: the page keeps working
+                Trace.WriteLine($"Exobiology route: cannot save the groups' state: {ex.Message}");
+            }
+        }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default).Unwrap();
+    }
 
     /// <summary>Moves a planet to the other group: to "Visited" (at its head), or back to "Not visited" (in Spansh's order).</summary>
     [RelayCommand]

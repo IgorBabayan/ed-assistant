@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -100,9 +101,10 @@ public sealed partial class GalaxyPlotterViewModel : ObservableObject, IPluginPa
 
     public bool HasMessage => Message.Length > 0;
 
-    public GalaxyPlotterViewModel(IGalaxyPlotterService service)
+    public GalaxyPlotterViewModel(IGalaxyPlotterService service, IPluginSettings<GalaxyPlotterViewState> viewState)
     {
         _service = service;
+        RestoreViewState(viewState);
         _service.Changed += OnRouteChanged;
         Show(_service.Current);
     }
@@ -231,6 +233,49 @@ public sealed partial class GalaxyPlotterViewModel : ObservableObject, IPluginPa
 
     [RelayCommand]
     private void ToggleVisitedGroup() => IsVisitedExpanded = !IsVisitedExpanded;
+
+    private IPluginSettings<GalaxyPlotterViewState>? _viewState;
+    private Task _savingViewState = Task.CompletedTask;
+
+    /// <summary>The pending saves of the groups' state; completes when the last one is written.</summary>
+    internal Task SavingViewState => _savingViewState;
+
+    /// <summary>Opens the groups as the commander left them. Constructor only: before the saves are wired.</summary>
+    private void RestoreViewState(IPluginSettings<GalaxyPlotterViewState> viewState)
+    {
+        var state = viewState.Current;
+        IsNotVisitedExpanded = state.IsNotVisitedExpanded;
+        IsVisitedExpanded = state.IsVisitedExpanded;
+        _viewState = viewState;
+    }
+
+    partial void OnIsNotVisitedExpandedChanged(bool value) => SaveViewState();
+
+    partial void OnIsVisitedExpandedChanged(bool value) => SaveViewState();
+
+    /// <summary>Saves the groups' state in the background, one save after another, so a click never waits for the disk.</summary>
+    private void SaveViewState()
+    {
+        if (_viewState is not { } settings)
+            return;
+
+        var state = new GalaxyPlotterViewState { IsNotVisitedExpanded = IsNotVisitedExpanded, IsVisitedExpanded = IsVisitedExpanded };
+        if (state == settings.Current)
+            return;
+
+        _savingViewState = _savingViewState.ContinueWith(async _ =>
+        {
+            try
+            {
+                await settings.SaveAsync(state);
+            }
+            catch (Exception ex)
+            {
+                // Only the groups' state is lost: the page keeps working
+                Trace.WriteLine($"Galaxy plotter: cannot save the groups' state: {ex.Message}");
+            }
+        }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default).Unwrap();
+    }
 
     /// <summary>Moves the head of a group to the other one: the next system to "Visited", the last visited back.</summary>
     [RelayCommand]

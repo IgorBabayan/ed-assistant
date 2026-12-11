@@ -29,6 +29,8 @@ public sealed class SpanshPlugin : IPlugin
         services.AddSingleton<IPluginBackgroundService>(sp => sp.GetRequiredService<ExpeditionService>());
 
         services.AddSingleton<IPluginOverlaySection, ExpeditionOverlaySection>();
+        // Which groups of the page are open, kept between page visits, plugin reloads and runs
+        services.AddSingleton(context.GetSettings<ExpeditionViewState>());
         services.AddSingleton<ExpeditionViewModel>();
     }
 

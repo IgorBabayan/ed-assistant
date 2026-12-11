@@ -7,6 +7,7 @@ using ED.Assistant.Plugins.ExobiologyRoute.Services;
 using ED.Assistant.Plugins.ExobiologyRoute.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using static ED.Assistant.Tests.ExobiologyRoute.BioSamples;
+using ED.Assistant.Tests.MarketConnector;
 
 namespace ED.Assistant.Tests.ExobiologyRoute;
 
@@ -85,7 +86,7 @@ public sealed class BioRouteServiceTests : IDisposable
         public string PluginDirectory => folder;
         public string DataDirectory => folder;
         public string DatabasePath => Path.Combine(folder, "app.db");
-        public IPluginSettings<T> GetSettings<T>() where T : class, new() => throw new NotSupportedException();
+        public IPluginSettings<T> GetSettings<T>() where T : class, new() => new MemorySettings<T>(new T());
     }
 
     private static string Bodies(int from, int count, Func<int, bool>? collected = null) =>
@@ -419,6 +420,8 @@ public sealed class BioRouteServiceTests : IDisposable
         var service = Assert.IsType<BioRouteService>(provider.GetRequiredService<IBioRouteService>());
         Assert.Same(service, Assert.Single(provider.GetServices<IPluginBackgroundService>()));
         Assert.NotNull(provider.GetRequiredService<ExobiologyRouteViewModel>());
+        // The groups' state is kept in the plugin's own settings
+        Assert.NotNull(provider.GetRequiredService<IPluginSettings<ExobiologyRouteViewState>>());
         Assert.Equal(1, _host.LineListeners);
 
         var page = Assert.Single(plugin.GetPages());
