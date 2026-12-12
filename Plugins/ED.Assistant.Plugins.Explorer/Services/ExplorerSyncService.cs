@@ -11,10 +11,12 @@ namespace ED.Assistant.Plugins.Explorer.Services;
 public sealed record ExplorerSyncProgress(int FilesRead, int FilesTotal);
 
 public sealed record ExplorerSyncResult(bool IsInitialImport, string? Folder, int FilesRead,
-    int BodiesAdded, int BodiesChanged, string? Error, int DiscoveriesAdded = 0)
+    int BodiesAdded, int BodiesChanged, string? Error, int DiscoveriesAdded = 0, bool SessionStarted = false)
 {
     public bool IsSuccess => Error is null;
-    public bool HasChanges => BodiesChanged > 0 || DiscoveriesAdded > 0;
+
+    /// <summary>A new session (LoadGame) counts: it takes the "NEW" marks off the last session's planets.</summary>
+    public bool HasChanges => BodiesChanged > 0 || DiscoveriesAdded > 0 || SessionStarted;
 
     public static ExplorerSyncResult Failed(string error, string? folder = null) =>
         new(false, folder, 0, 0, 0, error);
@@ -51,6 +53,9 @@ public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
 
     // In-memory state, reloaded from the DB after any failure
     private ExplorerJournalProcessor? _processor;
+
+    // A LoadGame was saved by this run: the page re-reads which planets are new
+    private bool _sessionStartSaved;
     private DiscoveryRecorder? _discoveries;
     private ExplorerJournalCursor? _cursor;
     private bool _backfillChecked;
@@ -196,6 +201,13 @@ public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
             if (result.IsSuccess && !_backfillChecked)
                 result = await BackfillDiscoveriesAsync(result, cancellationToken);
 
+            if (_sessionStartSaved)
+            {
+                _sessionStartSaved = false;
+                if (result.IsSuccess)
+                    result = result with { SessionStarted = true };
+            }
+
             if (result.IsInitialImport || !result.IsSuccess || result.HasChanges)
                 Synced?.Invoke(this, result);
         }
@@ -281,7 +293,14 @@ public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
             _cursor = await db.Cursors.AsNoTracking()
                 .SingleOrDefaultAsync(c => c.Id == ExplorerJournalCursor.SingletonId, cancellationToken);
             var existing = await db.Bodies.AsNoTracking().ToListAsync(cancellationToken);
-            _processor = new ExplorerJournalProcessor(existing);
+            var sessionStart = ExplorerMeta.ParseDate(await db.Meta.AsNoTracking()
+                .Where(m => m.Key == ExplorerMeta.SessionStart)
+                .Select(m => m.Value)
+                .FirstOrDefaultAsync(cancellationToken));
+            _processor = new ExplorerJournalProcessor(existing, sessionStart);
+            // Stored with the next save
+            if (sessionStart is null && await FindSessionStartAsync(folder, _cursor, cancellationToken) is { } lastLoad)
+                _processor.StartSession(lastLoad);
             _discoveries = new DiscoveryRecorder(await db.Discoveries.Select(d => d.Key).ToListAsync(cancellationToken));
         }
 
@@ -355,6 +374,16 @@ public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
         db.Bodies.UpdateRange(updatedRows);
         db.Discoveries.AddRange(discoveries);
 
+        if (processor.IsSessionStartChanged && processor.SessionStart is { } sessionStart)
+        {
+            var meta = await db.Meta.FindAsync(new object[] { ExplorerMeta.SessionStart }, cancellationToken);
+            if (meta is null)
+                db.Meta.Add(new ExplorerMeta { Key = ExplorerMeta.SessionStart, Value = ExplorerMeta.Format(sessionStart) });
+            else
+                meta.Value = ExplorerMeta.Format(sessionStart);
+            _sessionStartSaved = true;
+        }
+
         var cursor = await db.Cursors.FindAsync(new object[] { ExplorerJournalCursor.SingletonId }, cancellationToken);
         if (cursor is null)
         {
@@ -378,6 +407,31 @@ public sealed class ExplorerSyncService : IPluginBackgroundService, IDisposable
         };
 
         return (newRows.Count, updatedRows.Count, discoveries.Count);
+    }
+
+    /// <summary>
+    /// A database that was read before LoadGame was tracked has no session start: the cursor's journal
+    /// (the one the game is writing) holds the latest LoadGame. One file, read once.
+    /// </summary>
+    private static async Task<DateTime?> FindSessionStartAsync(string folder, ExplorerJournalCursor? cursor,
+        CancellationToken cancellationToken)
+    {
+        if (cursor is null || cursor.Position <= 0)
+            return null;
+
+        try
+        {
+            var path = Path.Combine(folder, cursor.FileName);
+            if (!File.Exists(path))
+                return null;
+
+            var (lines, _) = await JournalFiles.ReadCompleteLinesAsync(path, 0, cancellationToken);
+            return ExplorerJournalProcessor.FindSessionStart(lines);
+        }
+        catch (IOException)
+        {
+            return null;
+        }
     }
 
     // UPDATE in chunks: well under SQLite's limit on bound parameters

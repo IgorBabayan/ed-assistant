@@ -37,14 +37,16 @@ public sealed class ExplorerItemViewModel
     public bool IsTop { get; init; }
 
     /// <summary>
-    /// A valuable planet found by the commander (ExplorerBody.IsValuable): marked "NEW" next to its name,
-    /// whether or not someone discovered or mapped it before.
+    /// A valuable planet (ExplorerBody.IsValuable) found this session and not mapped with the DSS yet:
+    /// marked "NEW" next to its name, whether or not someone discovered or mapped it before. Mapping it,
+    /// or loading the game again, hides the mark. See <see cref="IsNewValuable"/>.
     /// </summary>
-    public bool IsValuable { get; init; }
+    public bool IsNew { get; init; }
 
     public static ExplorerItemViewModel From(ExplorerBody body) => From(body, 0, false);
 
-    public static ExplorerItemViewModel From(ExplorerBody body, int number, bool isTop)
+    /// <param name="sessionStart">The latest LoadGame (UTC); null: no planet is new.</param>
+    public static ExplorerItemViewModel From(ExplorerBody body, int number, bool isTop, DateTime? sessionStart = null)
     {
         var kind = BodyValueCatalog.GetScanKind(body);
         var inefficient = body.IsMapped && !body.IsEfficientMapping;
@@ -70,9 +72,16 @@ public sealed class ExplorerItemViewModel
             Kind = bodyKind,
             KindIcon = BodyKinds.Glyph(bodyKind),
             IsTop = isTop,
-            IsValuable = body.IsValuable
+            IsNew = IsNewValuable(body, sessionStart)
         };
     }
+
+    /// <summary>
+    /// Valuable, not mapped by the commander yet (ExplorerBody.IsMapped: SAAScanComplete) and scanned since
+    /// <paramref name="sessionStart"/>, the latest LoadGame.
+    /// </summary>
+    public static bool IsNewValuable(ExplorerBody body, DateTime? sessionStart) =>
+        body.IsValuable && !body.IsMapped && sessionStart is { } start && body.DateScanned >= start;
 
     /// <summary>Yellow: from <see cref="HighValue"/> up to <see cref="VeryHighValue"/>, both included.</summary>
     public static bool IsHigh(long value) => value is >= HighValue and <= VeryHighValue;

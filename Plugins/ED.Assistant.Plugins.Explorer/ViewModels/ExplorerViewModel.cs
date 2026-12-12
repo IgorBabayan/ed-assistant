@@ -302,12 +302,18 @@ public sealed partial class ExplorerViewModel : ObservableObject, IPluginPageVie
                     .Take(PageSize)
                     .ToListAsync(cancellationToken);
 
-                return (groups, top, count, pages, current, rows);
+                // One primary-key lookup: which rows are this session's finds
+                var sessionStart = ExplorerMeta.ParseDate(await db.Meta.AsNoTracking()
+                    .Where(m => m.Key == ExplorerMeta.SessionStart)
+                    .Select(m => m.Value)
+                    .FirstOrDefaultAsync(cancellationToken));
+
+                return (groups, top, count, pages, current, rows, sessionStart);
             }, cancellationToken);
 
             var offset = (result.current - 1) * PageSize;
             var items = result.rows
-                .Select((row, i) => ExplorerItemViewModel.From(row, offset + i + 1, result.top is { } top && row.Id == top.Id))
+                .Select((row, i) => ExplorerItemViewModel.From(row, offset + i + 1, result.top is { } top && row.Id == top.Id, result.sessionStart))
                 .ToArray();
 
             await Dispatcher.UIThread.InvokeAsync(() =>

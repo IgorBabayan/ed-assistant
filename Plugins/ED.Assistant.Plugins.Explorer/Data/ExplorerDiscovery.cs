@@ -56,6 +56,18 @@ public sealed class ExplorerMeta
     /// <summary>Bodies valued with the Beyond 3.3 table have been valued again with the Odyssey formula.</summary>
     public const string ValuesRecalculated = "ValuesRecalculated";
 
+    /// <summary>The latest LoadGame (UTC, round-trip "O"): planets scanned since then are marked "NEW".</summary>
+    public const string SessionStart = "SessionStart";
+
+    public static string Format(DateTime utc) =>
+        DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+
+    public static DateTime? ParseDate(string? value) =>
+        DateTime.TryParse(value, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.RoundtripKind, out var date)
+            ? date.ToUniversalTime()
+            : null;
+
     public string Key { get; set; } = string.Empty;
     public string Value { get; set; } = string.Empty;
 }

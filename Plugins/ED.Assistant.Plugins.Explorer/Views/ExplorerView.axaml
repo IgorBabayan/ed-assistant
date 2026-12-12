@@ -42,7 +42,8 @@
             <Setter Property="BorderBrush" Value="{DynamicResource PrimaryAccentBrush}"/>
         </Style>
 
-        <!-- "NEW": a valuable planet the commander found (discovered or mapped before or not) -->
+        <!-- "NEW": a valuable planet found this session (discovered or mapped before or not) and not
+             mapped with the DSS yet -->
         <Style Selector="Border.new-badge">
             <Setter Property="Height" Value="20"/>
             <Setter Property="Padding" Value="6,0"/>
@@ -253,8 +254,8 @@
                                                  a long name still trims before the badge -->
                                             <DockPanel Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center">
                                                 <Border DockPanel.Dock="Right" Classes="new-badge" Margin="10,0,0,0"
-                                                        ToolTip.Tip="Valuable planet"
-                                                        IsVisible="{Binding IsValuable}">
+                                                        ToolTip.Tip="Valuable planet found this session, not mapped yet"
+                                                        IsVisible="{Binding IsNew}">
                                                     <TextBlock Text="NEW"/>
                                                 </Border>
                                                 <TextBlock Classes="ed-text s15 bold" VerticalAlignment="Center"
