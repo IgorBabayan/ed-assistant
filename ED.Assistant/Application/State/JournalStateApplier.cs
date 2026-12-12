@@ -185,6 +185,7 @@ internal class JournalStateApplier : IJournalStateApplier
 			}
 			else if (e.ScanType == ScanType.Log)
 			{
+				DropAbandonedSamples(state, e);
 				state.PendingAnnouncements.Add(Sample(state, e, 1));
 			}
 
@@ -763,6 +764,34 @@ internal class JournalStateApplier : IJournalStateApplier
 			o.SystemAddress == e.SystemAddress &&
 			o.BodyId == e.BodyId &&
 			string.Equals(o.SpeciesId, e.SpeciesId, StringComparison.OrdinalIgnoreCase));
+
+	/// <summary>
+	/// The genetic sampler holds one species: logging another one before the third sample discards
+	/// the samples taken so far (the game writes no event for it). Their scans are removed, so the
+	/// species goes back to "Not collected" with no progress. Only the latest scan can belong to an
+	/// unfinished species; its scans since its last Analyse are at the end of the list.
+	/// </summary>
+	internal static void DropAbandonedSamples(JournalState state, ScanOrganicEvent e)
+	{
+		var organics = state.Organics;
+		if (organics.Count == 0)
+			return;
+
+		var last = organics[^1];
+		if (last.ScanType == ScanType.Analyse || SameSpecies(last, e))
+			return;
+
+		var i = organics.Count - 1;
+		while (i >= 0 && SameSpecies(organics[i], last) && organics[i].ScanType != ScanType.Analyse)
+			i--;
+
+		organics.RemoveRange(i + 1, organics.Count - 1 - i);
+	}
+
+	private static bool SameSpecies(ScanOrganicEvent a, ScanOrganicEvent b) =>
+		a.SystemAddress == b.SystemAddress &&
+		a.BodyId == b.BodyId &&
+		string.Equals(a.SpeciesId, b.SpeciesId, StringComparison.OrdinalIgnoreCase);
 
 	private static SampleAlert Sample(JournalState state, ScanOrganicEvent e, int samples) => new(
 		e.SystemAddress,

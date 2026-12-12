@@ -125,6 +125,64 @@ public class JournalStateApplierTests
         Assert.Equal(5, incomplete.BodyId);
     }
 
+    private const string Tussock = "$Codex_Ent_Tussocks_08_Name;";
+    private const string Clypeus = "$Codex_Ent_Clypeus_01_Name;";
+
+    [Fact]
+    public async Task LoggingAnotherSpecies_DiscardsTheUnfinishedOne()
+    {
+        // The sampler holds one species: the Tussock samples are thrown away by the Clypeus log
+        var state = await ApplyAsync(
+            Jump(1),
+            OrganicAt("01:00", 1, 5, "Log", Tussock),
+            OrganicAt("02:00", 1, 5, "Sample", Tussock),
+            OrganicAt("03:00", 1, 5, "Log", Clypeus));
+
+        var left = Assert.Single(state.Organics);
+        Assert.Equal(Clypeus, left.SpeciesId);
+        Assert.True(left.ScanType == ScanType.Log);
+    }
+
+    [Fact]
+    public async Task LoggingAnotherSpecies_KeepsCollectedOnes()
+    {
+        var state = await ApplyAsync(
+            Jump(1),
+            OrganicAt("01:00", 1, 5, "Log", Clypeus),
+            OrganicAt("02:00", 1, 5, "Sample", Clypeus),
+            OrganicAt("03:00", 1, 5, "Sample", Clypeus),
+            OrganicAt("03:00", 1, 5, "Analyse", Clypeus),
+            OrganicAt("04:00", 1, 5, "Log", Tussock),
+            OrganicAt("05:00", 1, 6, "Log"));
+
+        Assert.Equal(5, state.Organics.Count);
+        Assert.All(state.Organics, o => Assert.NotEqual(Tussock, o.SpeciesId));
+        Assert.Equal("$Codex_Ent_Bacterial_01_Name;", state.Organics[^1].SpeciesId);
+    }
+
+    [Fact]
+    public async Task SameSpeciesOnAnotherBody_IsAnotherSpecies()
+    {
+        var state = await ApplyAsync(
+            Jump(1),
+            OrganicAt("01:00", 1, 5, "Log"),
+            OrganicAt("02:00", 1, 6, "Log"));
+
+        Assert.Equal(6, Assert.Single(state.Organics).BodyId);
+    }
+
+    [Fact]
+    public async Task LoggingTheSameSpeciesAgain_KeepsItsSamples()
+    {
+        var state = await ApplyAsync(
+            Jump(1),
+            OrganicAt("01:00", 1, 5, "Log"),
+            OrganicAt("02:00", 1, 5, "Sample"),
+            OrganicAt("03:00", 1, 5, "Log"));
+
+        Assert.Equal(3, state.Organics.Count);
+    }
+
     [Fact]
     public async Task Analyse_OnFootfalledBody_HasNoFirstFootStep()
     {

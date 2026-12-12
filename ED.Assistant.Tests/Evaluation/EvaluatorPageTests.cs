@@ -58,6 +58,19 @@ public sealed class EvaluatorPageTests
     }
 
     [Fact]
+    public async Task DiscardedSpecies_IsNoLongerInProgress()
+    {
+        // Logging Bacterium Aurasus throws the two Tectonicas samples away
+        var state = await StateAsync(Line("50:00", "Log"), Line("52:00", "Sample"),
+            Line("53:00", "Log", BacteriumAurasus.CodexName));
+
+        var row = Assert.Single(EvaluatorRows.InProgress(state, [StratumTectonicas, BacteriumAurasus]));
+
+        Assert.Equal("Bacterium Aurasus", row.Name);
+        Assert.Equal(1, row.Samples);
+    }
+
+    [Fact]
     public async Task CompletedSpecies_IsNotInProgress()
     {
         var state = await StateAsync(Line("50:00", "Log"), Line("52:00", "Sample"), Line("54:00", "Sample"), Line("54:00", "Analyse"));
