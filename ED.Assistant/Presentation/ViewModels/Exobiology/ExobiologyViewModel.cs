@@ -236,7 +236,8 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 		foreach (var card in cards)
 		{
 			card.IsExpanded = !_collapsedPlanets.Contains(card.BodyId);
-			card.IsCollectedExpanded = !_collapsedCollected.Contains(card.BodyId);
+			// Nothing collected: the group stays closed, and that is not remembered, so it opens with the first sample
+			card.IsCollectedExpanded = card.HasCollected && !_collapsedCollected.Contains(card.BodyId);
 			card.IsNotCollectedExpanded = !_collapsedNotCollected.Contains(card.BodyId);
 			card.PropertyChanged += OnCardChanged;
 

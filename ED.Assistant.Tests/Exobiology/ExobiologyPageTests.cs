@@ -375,6 +375,60 @@ public sealed class ExobiologyPageTests
     }
 
     [Fact]
+    public void Card_NothingCollected_StartsWithTheCollectedGroupClosed()
+    {
+        var card = ExobiologyFilter.Apply(Planets(), null, null, null, null, false)[1]; // Byeia 3
+
+        Assert.False(card.HasCollected);
+        Assert.False(card.IsCollectedExpanded);
+        Assert.True(card.IsNotCollectedExpanded);
+    }
+
+    [Fact]
+    public void Page_NothingCollected_KeepsTheCollectedGroupClosed_UntilTheFirstSample()
+    {
+        var expansion = new MemoryExpansionStore();
+        using var vm = CreateViewModel(expansion: expansion);
+        var planets = Planets();
+        vm.Show(42, planets);
+
+        Assert.True(vm.Planets[0].IsCollectedExpanded);
+        Assert.False(vm.Planets[1].IsCollectedExpanded);
+        Assert.True(vm.Planets[1].IsNotCollectedExpanded);
+
+        // Closed because it is empty, not by the commander: nothing is stored
+        Assert.Empty(expansion.Keys);
+
+        // Every journal line rebuilds the cards: still empty, still closed
+        vm.Apply(planets);
+        Assert.False(vm.Planets[1].IsCollectedExpanded);
+
+        // The first sample on Byeia 3 opens the group
+        var three = planets[1];
+        three.Signals.Add(new OrganicSignalViewModel
+        {
+            SpeciesId = "fonticulua", Name = "Fonticulua Segmentatus", BiologyType = "Fonticulua", CollectedCount = 1, Value = 19_010_800
+        });
+        vm.Apply(planets);
+
+        Assert.True(vm.Planets[1].HasCollected);
+        Assert.True(vm.Planets[1].IsCollectedExpanded);
+    }
+
+    [Fact]
+    public void Page_StatusFilterNotCollected_ClosesTheEmptyCollectedGroup_AndAllOpensItAgain()
+    {
+        using var vm = CreateViewModel();
+        vm.Apply(Planets());
+
+        vm.SelectedStatus = ExobiologyFilter.StatusNotCollected;
+        Assert.All(vm.Planets, card => Assert.False(card.IsCollectedExpanded));
+
+        vm.SelectedStatus = ExobiologyFilter.All;
+        Assert.True(vm.Planets[0].IsCollectedExpanded);
+    }
+
+    [Fact]
     public void Card_GroupPills_CountTheSpeciesOfEachGroup()
     {
         var cards = ExobiologyFilter.Apply(Planets(), null, null, null, null, false);
@@ -399,7 +453,7 @@ public sealed class ExobiologyPageTests
 
         Assert.False(vm.Planets[0].IsCollectedExpanded);
         Assert.True(vm.Planets[0].IsNotCollectedExpanded);
-        Assert.True(vm.Planets[1].IsCollectedExpanded);
+        Assert.False(vm.Planets[1].IsCollectedExpanded); // nothing collected on Byeia 3
         Assert.False(vm.Planets[1].IsNotCollectedExpanded);
 
         // Opening a group again is remembered too
@@ -454,7 +508,7 @@ public sealed class ExobiologyPageTests
         Assert.False(again.Planets[0].IsExpanded);
         Assert.True(again.Planets[0].IsCollectedExpanded);
         Assert.True(again.Planets[1].IsExpanded);
-        Assert.True(again.Planets[1].IsCollectedExpanded);
+        Assert.False(again.Planets[1].IsCollectedExpanded); // nothing collected on Byeia 3
         Assert.False(again.Planets[1].IsNotCollectedExpanded);
         Assert.True(again.Planets[1].NotCollected[0].IsExpanded);
         Assert.False(again.Planets[0].Collected[0].IsExpanded);
