@@ -93,7 +93,7 @@ public sealed class SidebarViewModelTests
         => Assert.Equal(expected, NavigationGroups.ForPluginPage(title, requested));
 
     [Fact]
-    public void ActivePage_IsMarked_AndOpensItsGroup()
+    public void ActivePage_IsMarked_ButDoesNotOpenItsGroup()
     {
         var store = new MemorySidebarStore();
         var sidebar = Create(store);
@@ -105,35 +105,55 @@ public sealed class SidebarViewModelTests
         Assert.True(Item(sidebar, "Exobiology").IsActive);
         Assert.False(Item(sidebar, "System").IsActive);
         Assert.True(exploration.IsActive);
-        Assert.True(exploration.IsExpanded);
+        Assert.False(exploration.IsExpanded);
         Assert.False(Group(sidebar, NavigationGroups.Activities).IsActive);
-        Assert.Equal(new string[] { NavigationGroups.Exploration }, store.State.ExpandedGroups);
+        Assert.All(sidebar.Groups, g => Assert.False(g.IsExpanded));
+        Assert.Equal(0, store.Saves);
 
         sidebar.UpdateActive(new DashboardPage());
 
         Assert.True(Item(sidebar, "Dashboard").IsActive);
         Assert.False(Item(sidebar, "Exobiology").IsActive);
         Assert.False(exploration.IsActive);
-        Assert.True(exploration.IsExpanded);
+        Assert.False(exploration.IsExpanded);
     }
 
     [Fact]
-    public void GroupClosedByHand_StaysClosedWhileBrowsingInsideIt()
+    public void OpeningAFavorite_LeavesItsGroupClosed()
+    {
+        var store = new MemorySidebarStore(new SidebarState(Favorites: ["Exobiology", "Missions"]));
+        var sidebar = Create(store);
+        Assert.Equal(new string[] { "Exobiology", "Missions" }, sidebar.Favorites.Select(i => i.Title));
+
+        sidebar.UpdateActive(new ExobiologyPage());
+        sidebar.UpdateActive(new MissionsPage());
+
+        Assert.True(Item(sidebar, "Missions").IsActive);
+        Assert.True(Group(sidebar, NavigationGroups.Activities).IsActive);
+        Assert.All(sidebar.Groups, g => Assert.False(g.IsExpanded));
+        Assert.Equal(0, store.Saves);
+    }
+
+    [Fact]
+    public void Navigating_KeepsGroupsAsTheCommanderLeftThem()
     {
         var sidebar = Create(new MemorySidebarStore());
         var exploration = Group(sidebar, NavigationGroups.Exploration);
+        var ship = Group(sidebar, NavigationGroups.ShipAndEquipment);
 
+        // Opened by hand: stays open while browsing elsewhere
+        ship.ToggleCommand.Execute(null);
         sidebar.UpdateActive(new SystemPage());
-        exploration.ToggleCommand.Execute(null);
+        Assert.True(ship.IsExpanded);
         Assert.False(exploration.IsExpanded);
 
+        // Closed by hand: stays closed, even coming back to it from another group
+        exploration.ToggleCommand.Execute(null);
+        exploration.ToggleCommand.Execute(null);
+        sidebar.UpdateActive(new ShipPage());
         sidebar.UpdateActive(new ExobiologyPage());
         Assert.False(exploration.IsExpanded);
-
-        // Coming back from another group opens it again
-        sidebar.UpdateActive(new ShipPage());
-        sidebar.UpdateActive(new SystemPage());
-        Assert.True(exploration.IsExpanded);
+        Assert.True(ship.IsExpanded);
     }
 
     [Fact]
@@ -185,9 +205,9 @@ public sealed class SidebarViewModelTests
         Group(sidebar, NavigationGroups.Utilities).ToggleCommand.Execute(null);
         Assert.Equal(new bool[] { false, false, false, true }, sidebar.Groups.Select(g => g.IsExpanded));
 
-        // Navigating opens the page's group and closes the others
+        // Navigating leaves the groups alone
         sidebar.UpdateActive(new SystemPage());
-        Assert.Equal(new bool[] { true, false, false, false }, sidebar.Groups.Select(g => g.IsExpanded));
+        Assert.Equal(new bool[] { false, false, false, true }, sidebar.Groups.Select(g => g.IsExpanded));
 
         sidebar.ToggleAccordionModeCommand.Execute(null);
         Assert.False(sidebar.IsAccordionMode);

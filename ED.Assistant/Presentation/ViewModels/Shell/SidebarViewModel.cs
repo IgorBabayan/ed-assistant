@@ -238,8 +238,8 @@ public sealed partial class SidebarViewModel : BaseViewModel
     }
 
     /// <summary>
-    /// Marks the page on screen; its group opens when the commander arrives in it from another group
-    /// (a group closed by hand stays closed while browsing inside it).
+    /// Marks the page on screen. Groups are left as they are: opening a page (from a group, the favorites or
+    /// the quick search) never opens or closes a group, only the commander does.
     /// </summary>
     public void UpdateActive(object? current)
     {
@@ -260,9 +260,6 @@ public sealed partial class SidebarViewModel : BaseViewModel
 
         foreach (var item in TopItems)
             item.IsActive = item.Matches(current);
-
-        if (activeGroup is not null && !ReferenceEquals(activeGroup, _activeGroup))
-            SetGroupExpanded(activeGroup, true);
 
         _activeGroup = activeGroup;
     }
