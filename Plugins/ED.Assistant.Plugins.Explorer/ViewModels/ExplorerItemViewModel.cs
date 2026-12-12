@@ -36,6 +36,12 @@ public sealed class ExplorerItemViewModel
     /// <summary>The most valuable unsold body: crowned.</summary>
     public bool IsTop { get; init; }
 
+    /// <summary>
+    /// A valuable planet found by the commander (ExplorerBody.IsValuable): marked "NEW" next to its name,
+    /// whether or not someone discovered or mapped it before.
+    /// </summary>
+    public bool IsValuable { get; init; }
+
     public static ExplorerItemViewModel From(ExplorerBody body) => From(body, 0, false);
 
     public static ExplorerItemViewModel From(ExplorerBody body, int number, bool isTop)
@@ -63,7 +69,8 @@ public sealed class ExplorerItemViewModel
             IsVeryHighValue = IsVeryHigh(body.Value),
             Kind = bodyKind,
             KindIcon = BodyKinds.Glyph(bodyKind),
-            IsTop = isTop
+            IsTop = isTop,
+            IsValuable = body.IsValuable
         };
     }
 

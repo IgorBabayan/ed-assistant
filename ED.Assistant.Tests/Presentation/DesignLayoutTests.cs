@@ -529,6 +529,26 @@ public sealed partial class DesignLayoutTests
     }
 
     [Fact]
+    public void Explorer_ValuablePlanet_HasANewBadgeNextToItsName()
+    {
+        var path = Path.Combine(Path.GetDirectoryName(ProjectFolder)!, "Plugins", "ED.Assistant.Plugins.Explorer", "Views", "ExplorerView.axaml");
+        var view = XDocument.Load(path).Root!;
+
+        var badge = Assert.Single(view.Descendants(Avalonia + "Border"), e => (string?)e.Attribute("Classes") == "new-badge");
+        Assert.Equal("{Binding IsValuable}", (string?)badge.Attribute("IsVisible"));
+        Assert.Equal("NEW", (string?)Assert.Single(badge.Elements(Avalonia + "TextBlock")).Attribute("Text"));
+
+        // Right after the name, not at the far end of the column
+        var row = badge.Parent!;
+        Assert.Equal(Avalonia + "DockPanel", row.Name);
+        Assert.Equal("Left", (string?)row.Attribute("HorizontalAlignment"));
+        Assert.Contains(row.Elements(Avalonia + "TextBlock"), e => (string?)e.Attribute("Text") == "{Binding Body}");
+
+        var selectors = view.Descendants(Avalonia + "Style").Select(e => (string?)e.Attribute("Selector")).ToList();
+        Assert.Contains("Border.new-badge", selectors);
+    }
+
+    [Fact]
     public void Explorer_ValueColor_IsYellowFromAMillion_GreenAboveOneAndAHalf()
     {
         var path = Path.Combine(Path.GetDirectoryName(ProjectFolder)!, "Plugins", "ED.Assistant.Plugins.Explorer", "Views", "ExplorerView.axaml");
