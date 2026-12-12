@@ -11,6 +11,9 @@ public sealed partial class BioPlanetRow(BioPlanet planet) : ObservableObject
     public string System => Planet.System;
     public string Body => Planet.Body;
 
+    /// <summary>"B 2": the body's name without its system's, as listed under the system's header; the full name otherwise.</summary>
+    public string ShortBody { get; } = ShortName(planet.System, planet.Body);
+
     /// <summary>"2"; "—" when the source gave no biological signals.</summary>
     public string Signals { get; } = planet.BiologicalSignals > 0
         ? planet.BiologicalSignals.ToString(CultureInfo.InvariantCulture)
@@ -27,4 +30,22 @@ public sealed partial class BioPlanetRow(BioPlanet planet) : ObservableObject
     public partial bool IsVisited { get; set; }
 
     public string ToggleTip => IsVisited ? "Mark as not visited" : "Mark as visited";
+
+    /// <summary>The last planet under its system's header: the tree line stops at it.</summary>
+    [ObservableProperty]
+    public partial bool IsLastInSystem { get; internal set; }
+
+    internal static string ShortName(string system, string body)
+    {
+        if (body.Length > system.Length + 1
+            && body.StartsWith(system, StringComparison.OrdinalIgnoreCase)
+            && body[system.Length] == ' ')
+        {
+            var rest = body.AsSpan(system.Length + 1).Trim();
+            if (!rest.IsEmpty)
+                return rest.ToString();
+        }
+
+        return body;
+    }
 }

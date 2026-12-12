@@ -26,6 +26,9 @@ public sealed class GalaxyPlotterViewLayoutTests
     private static XElement LoadView() => XDocument.Load(ViewPath()).Root!;
 
     [Fact]
+    public void Groups_AreCards_LikeTheMockup() => GroupCards.AssertLikeTheMockup(LoadView(), "galaxy", "RocketLaunch");
+
+    [Fact]
     public void LinkImportOnly_AndVirtualizedGroups()
     {
         var view = LoadView();
@@ -49,13 +52,14 @@ public sealed class GalaxyPlotterViewLayoutTests
             Assert.Equal($"{{Binding Is{group}Expanded}}", (string?)list.Parent!.Attribute("IsVisible"));
         }
 
-        // Columns: SYSTEM NAME, REFUEL, NEUTRON; groups: NOT VISITED, then VISITED
+        // Columns: SYSTEM NAME, REFUEL, NEUTRON
         var titles = view.Descendants(Avalonia + "TextBlock")
             .Where(e => (string?)e.Attribute("Classes") == "ed-column-title")
             .Select(e => (string?)e.Attribute("Text"))
             .ToArray();
         Assert.Equal(new[] { "SYSTEM NAME", "REFUEL", "NEUTRON" }, titles.Where(t => t is "SYSTEM NAME" or "REFUEL" or "NEUTRON"));
-        Assert.Equal(new[] { "NOT VISITED", "VISITED" }, titles.Where(t => t is "NOT VISITED" or "VISITED"));
+        // The groups are cards with titles of their own, not column titles
+        Assert.DoesNotContain("NOT VISITED", titles);
     }
 
     [Fact]

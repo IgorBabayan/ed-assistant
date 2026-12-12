@@ -22,38 +22,59 @@
         <Style Selector="Border.bio-planet.collected, Border.bio-planet.visited">
             <Setter Property="Opacity" Value="0.55"/>
         </Style>
-        <!-- A system with several planets: one card, its header and (when open) its planets under a thin line each -->
+        <!-- A system with several planets: an outer card holding its header and, when open, its planets as a tree -->
         <Style Selector="Border.bio-system">
-            <Setter Property="Background" Value="{DynamicResource CardBackgroundAltBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource HeaderBackgroundBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="{DynamicResource CardCornerRadius}"/>
-            <Setter Property="ClipToBounds" Value="True"/>
+            <Setter Property="Padding" Value="6"/>
             <Setter Property="Margin" Value="0,0,0,4"/>
         </Style>
-        <Style Selector="Border.bio-system Border.bio-planet">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0,1,0,0"/>
-            <Setter Property="CornerRadius" Value="0"/>
-            <Setter Property="Margin" Value="0"/>
-        </Style>
-        <!-- The header names the system: its planets leave the column empty -->
-        <Style Selector="Border.bio-system Border.bio-planet TextBlock.bio-system-name">
-            <Setter Property="IsVisible" Value="False"/>
-        </Style>
         <Style Selector="Button.bio-system-header">
-            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Background" Value="{DynamicResource SecondaryButtonBackgroundBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="CornerRadius" Value="0"/>
-            <Setter Property="Padding" Value="12,6,6,6"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource CardCornerRadius}"/>
+            <Setter Property="Padding" Value="6,8,0,8"/>
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
         <Style Selector="Button.bio-system-header:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource SecondaryButtonHoverBackgroundBrush}"/>
         </Style>
         <Style Selector="Button.bio-system-header.collected, Button.bio-system-header.visited">
+            <Setter Property="Opacity" Value="0.55"/>
+        </Style>
+        <!-- Round badges: the star of the header, the planet of each row -->
+        <Style Selector="Ellipse.bio-badge">
+            <Setter Property="Fill" Value="{DynamicResource PrimaryAccentBrush}"/>
+            <Setter Property="Opacity" Value="0.15"/>
+        </Style>
+        <Style Selector="materialIcons|MaterialIcon.bio-badge-icon">
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryAccentBrush}"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <!-- "2 planets" -->
+        <Style Selector="Border.bio-pill">
+            <Setter Property="Background" Value="{DynamicResource BadgeBackgroundBrush}"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="12,4"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <!-- The tree: a line down from the star, a branch to each planet, stopping at the last one -->
+        <Style Selector="Rectangle.bio-tree">
+            <Setter Property="Fill" Value="{DynamicResource EventIconBorderBrush}"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+        </Style>
+        <Style Selector="Border.bio-system-planet">
+            <Setter Property="Background" Value="{DynamicResource SecondaryButtonBackgroundBrush}"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource CardCornerRadius}"/>
+            <Setter Property="Padding" Value="10,6,0,6"/>
+            <Setter Property="Margin" Value="0,3"/>
+        </Style>
+        <Style Selector="Border.bio-system-planet.collected, Border.bio-system-planet.visited">
             <Setter Property="Opacity" Value="0.55"/>
         </Style>
         <Style Selector="Button.bio-tick">
@@ -71,17 +92,80 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
         </Style>
-        <!-- Group headers: a full-width row; the chevron turns as the group opens -->
+        <!-- Groups: a card per group; its header holds the chevron (turns down when open), a badge, the title
+             over a subtitle and a pill with the count. The rows open inside the card, under a divider. -->
+        <Style Selector="Border.bio-group-card">
+            <Setter Property="Background" Value="{DynamicResource HeaderBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+        <Style Selector="Border.bio-group-card.expanded">
+            <Setter Property="BorderBrush" Value="{DynamicResource TimelineConnectorBrush}"/>
+            <Setter Property="BoxShadow" Value="0 0 14 0 #3326D4EF"/>
+        </Style>
         <Style Selector="Button.bio-group">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="16,12"/>
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
+        <!-- The theme paints a button's presenter itself: keep the card showing through -->
+        <Style Selector="Button.bio-group /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
         <Style Selector="Button.bio-group:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource CardBackgroundAltBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource SecondaryButtonBackgroundBrush}"/>
+        </Style>
+        <Style Selector="Border.bio-group-badge">
+            <Setter Property="Width" Value="44"/>
+            <Setter Property="Height" Value="44"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Background" Value="{DynamicResource EventIconBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource EventIconBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.bio-group-badge > materialIcons|MaterialIcon">
+            <Setter Property="Width" Value="24"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryAccentBrush}"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Rectangle.bio-group-divider">
+            <Setter Property="Width" Value="1"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Fill" Value="{DynamicResource DividerBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.bio-group-title">
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="LetterSpacing" Value="2"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.bio-group-subtitle">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="LetterSpacing" Value="2"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+        </Style>
+        <Style Selector="Border.bio-group-pill">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="Padding" Value="16,5"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Rectangle.bio-group-separator">
+            <Setter Property="Height" Value="1"/>
+            <Setter Property="Fill" Value="{DynamicResource DividerBrush}"/>
+            <Setter Property="Margin" Value="-12,0,-12,10"/>
         </Style>
         <Style Selector="Button.bio-group materialIcons|MaterialIcon.bio-chevron, Button.bio-system-header materialIcons|MaterialIcon.bio-chevron">
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
@@ -111,7 +195,7 @@
                     Classes.visited="{Binding IsVisited}"
                     ToolTip.Tip="{Binding CollectedTip}">
                 <Grid ColumnDefinitions="*,*,160,44" ColumnSpacing="12">
-                    <views:CopyableText Grid.Column="0" Classes="ed-text s15 bold bio-system-name" VerticalAlignment="Center"
+                    <views:CopyableText Grid.Column="0" Classes="ed-text s15 bold" VerticalAlignment="Center"
                                         TextTrimming="CharacterEllipsis"
                                         ToolTip.Tip="Click to copy, then paste into the galaxy map"
                                         Text="{Binding System}"/>
@@ -134,8 +218,8 @@
             </Border>
         </DataTemplate>
 
-        <!-- A system with several planets in the group: its header opens and closes the list of them.
-             The name still copies on a click; anywhere else on the header toggles. -->
+        <!-- A system with several planets in the group: chevron, star, name, "N planets" and the signals; the header
+             opens and closes its planets, drawn as a tree under the star. The name still copies on a click. -->
         <DataTemplate DataType="bio:BioSystemRow">
             <Border Classes="bio-system">
                 <StackPanel>
@@ -145,25 +229,79 @@
                             Classes.visited="{Binding IsVisited}"
                             ToolTip.Tip="{Binding ToggleTip}"
                             Command="{Binding ToggleCommand}">
-                        <Grid ColumnDefinitions="*,*,160,44" ColumnSpacing="12">
-                            <views:CopyableText Grid.Column="0" Classes="ed-text s15 bold" VerticalAlignment="Center"
-                                                TextTrimming="CharacterEllipsis"
-                                                ToolTip.Tip="Click to copy, then paste into the galaxy map"
-                                                Text="{Binding System}"/>
-                            <TextBlock Grid.Column="1" Classes="ed-text s14 muted" VerticalAlignment="Center"
-                                       Text="{Binding PlanetsText}"/>
-                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                <materialIcons:MaterialIcon Kind="Leaf" Width="16" Height="16"
+                        <Grid ColumnDefinitions="*,160,44" ColumnSpacing="12">
+                            <Grid Grid.Column="0" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="10">
+                                <materialIcons:MaterialIcon Grid.Column="0" Classes="bio-chevron"
+                                                            Kind="ChevronRight" Width="20" Height="20"
+                                                            VerticalAlignment="Center"/>
+                                <Panel Grid.Column="1" Width="32" Height="32" VerticalAlignment="Center">
+                                    <Ellipse Classes="bio-badge"/>
+                                    <materialIcons:MaterialIcon Classes="bio-badge-icon" Kind="StarFourPoints" Width="20" Height="20"/>
+                                </Panel>
+                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
+                                    <views:CopyableText Classes="ed-text s15 bold" HorizontalAlignment="Left"
+                                                        TextTrimming="CharacterEllipsis"
+                                                        ToolTip.Tip="Click to copy, then paste into the galaxy map"
+                                                        Text="{Binding System}"/>
+                                    <TextBlock Classes="ed-text s12 muted" Text="Star system"/>
+                                </StackPanel>
+                                <Border Grid.Column="3" Classes="bio-pill">
+                                    <TextBlock Classes="ed-text s13" Text="{Binding PlanetsText}"/>
+                                </Border>
+                            </Grid>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <materialIcons:MaterialIcon Kind="Leaf" Width="18" Height="18"
                                                             Foreground="{DynamicResource SecondaryTextBrush}"/>
                                 <TextBlock Classes="ed-text s14" VerticalAlignment="Center" Text="{Binding Signals}"/>
                             </StackPanel>
-                            <materialIcons:MaterialIcon Grid.Column="3" Classes="bio-chevron"
-                                                        Kind="ChevronRight" Width="20" Height="20"
-                                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Grid>
                     </Button>
+
                     <!-- A few planets at most: built only while the system is open -->
-                    <ItemsControl ItemsSource="{Binding Planets}" IsVisible="{Binding IsExpanded}"/>
+                    <ItemsControl ItemsSource="{Binding Planets}" IsVisible="{Binding IsExpanded}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="bio:BioPlanetRow">
+                                <!-- Column 0 is the tree: the line runs under the header's star (6 + 20 + 10 + 16 = 52) -->
+                                <Grid ColumnDefinitions="74,*" RowDefinitions="*,*">
+                                    <Rectangle Grid.Column="0" Grid.Row="0" Classes="bio-tree" Width="1.5" Margin="51,0,0,0"/>
+                                    <Rectangle Grid.Column="0" Grid.Row="1" Classes="bio-tree" Width="1.5" Margin="51,0,0,0"
+                                               IsVisible="{Binding !IsLastInSystem}"/>
+                                    <Rectangle Grid.Column="0" Grid.Row="0" Classes="bio-tree" Height="1.5" Width="23"
+                                               Margin="51,0,0,-0.75" VerticalAlignment="Bottom"/>
+
+                                    <Border Grid.Column="1" Grid.Row="0" Grid.RowSpan="2" Classes="bio-system-planet"
+                                            Classes.collected="{Binding IsCollected}"
+                                            Classes.visited="{Binding IsVisited}"
+                                            ToolTip.Tip="{Binding CollectedTip}">
+                                        <Grid ColumnDefinitions="*,160,44" ColumnSpacing="12">
+                                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                <Panel Width="26" Height="26">
+                                                    <Ellipse Classes="bio-badge"/>
+                                                    <materialIcons:MaterialIcon Classes="bio-badge-icon" Kind="Planet" Width="16" Height="16"/>
+                                                </Panel>
+                                                <TextBlock Classes="ed-text s14" VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTip.Tip="{Binding Body}"
+                                                           Text="{Binding ShortBody}"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                <materialIcons:MaterialIcon Kind="Leaf" Width="16" Height="16"
+                                                                            Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                                <TextBlock Classes="ed-text s14" VerticalAlignment="Center" Text="{Binding Signals}"/>
+                                            </StackPanel>
+                                            <!-- The same mark as a plain row: the view swipes it out, then the page moves it -->
+                                            <Button Grid.Column="2" Classes="bio-tick"
+                                                    Classes.visited="{Binding IsVisited}"
+                                                    ToolTip.Tip="{Binding ToggleTip}">
+                                                <materialIcons:MaterialIcon Kind="{Binding IsVisited, Converter={x:Static bio:BioTexts.TickIcon}}"
+                                                                            Width="20" Height="20"/>
+                                            </Button>
+                                        </Grid>
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
             </Border>
         </DataTemplate>
@@ -269,54 +407,82 @@
                                   VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel Spacing="4">
                             <!-- Not visited: Spansh's order (nearest first); open by default -->
-                            <Button Classes="bio-group"
-                                    Classes.expanded="{Binding IsNotVisitedExpanded}"
-                                    Command="{Binding ToggleNotVisitedGroupCommand}">
-                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                                    <materialIcons:MaterialIcon Grid.Column="0" Classes="bio-chevron"
-                                                                Kind="ChevronRight" Width="20" Height="20"/>
-                                    <TextBlock Grid.Column="1" Classes="ed-column-title" VerticalAlignment="Center" Text="NOT VISITED"/>
-                                    <TextBlock Grid.Column="2" Classes="ed-text s13 muted" VerticalAlignment="Center"
-                                               Text="{Binding NotVisitedSummary}"/>
-                                </Grid>
-                            </Button>
-                            <StackPanel IsVisible="{Binding IsNotVisitedExpanded}">
-                                <TextBlock Classes="ed-text s14 muted" Margin="12,4"
-                                           IsVisible="{Binding !HasNotVisited}"
-                                           Text="Every planet shown is visited."/>
-                                <ItemsControl x:Name="NotVisitedList" ItemsSource="{Binding NotVisited}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <VirtualizingStackPanel/>
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                </ItemsControl>
-                            </StackPanel>
+                            <Border Classes="bio-group-card" Classes.expanded="{Binding IsNotVisitedExpanded}">
+                                <StackPanel>
+                                    <Button Classes="bio-group"
+                                            Classes.expanded="{Binding IsNotVisitedExpanded}"
+                                            Command="{Binding ToggleNotVisitedGroupCommand}">
+                                        <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="16">
+                                            <materialIcons:MaterialIcon Grid.Column="0" Classes="bio-chevron"
+                                                                        Kind="ChevronRight" Width="22" Height="22"
+                                                                        VerticalAlignment="Center"/>
+                                            <Border Grid.Column="1" Classes="bio-group-badge">
+                                                <materialIcons:MaterialIcon Kind="AccessPoint"/>
+                                            </Border>
+                                            <Rectangle Grid.Column="2" Classes="bio-group-divider"/>
+                                            <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="2">
+                                                <TextBlock Classes="bio-group-title" Text="NOT VISITED"/>
+                                                <TextBlock Classes="bio-group-subtitle" TextTrimming="CharacterEllipsis" Text="SYSTEMS AWAITING EXPLORATION"/>
+                                            </StackPanel>
+                                            <Border Grid.Column="4" Classes="bio-group-pill">
+                                                <TextBlock Classes="ed-text s14" Text="{Binding NotVisitedSummary}"/>
+                                            </Border>
+                                        </Grid>
+                                    </Button>
+                                    <StackPanel IsVisible="{Binding IsNotVisitedExpanded}" Margin="12,0,12,8">
+                                        <Rectangle Classes="bio-group-separator"/>
+                                        <TextBlock Classes="ed-text s14 muted" Margin="12,4"
+                                                   IsVisible="{Binding !HasNotVisited}"
+                                                   Text="Every planet shown is visited."/>
+                                        <ItemsControl x:Name="NotVisitedList" ItemsSource="{Binding NotVisited}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <VirtualizingStackPanel/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
 
                             <!-- Visited: the last visited first -->
-                            <Button Classes="bio-group"
-                                    Classes.expanded="{Binding IsVisitedExpanded}"
-                                    Command="{Binding ToggleVisitedGroupCommand}">
-                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                                    <materialIcons:MaterialIcon Grid.Column="0" Classes="bio-chevron"
-                                                                Kind="ChevronRight" Width="20" Height="20"/>
-                                    <TextBlock Grid.Column="1" Classes="ed-column-title" VerticalAlignment="Center" Text="VISITED"/>
-                                    <TextBlock Grid.Column="2" Classes="ed-text s13 muted" VerticalAlignment="Center"
-                                               Text="{Binding VisitedSummary}"/>
-                                </Grid>
-                            </Button>
-                            <StackPanel IsVisible="{Binding IsVisitedExpanded}">
-                                <TextBlock Classes="ed-text s14 muted" Margin="12,4"
-                                           IsVisible="{Binding !HasVisited}"
-                                           Text="No planet visited yet. Landing on one marks it."/>
-                                <ItemsControl x:Name="VisitedList" ItemsSource="{Binding Visited}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <VirtualizingStackPanel/>
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                </ItemsControl>
-                            </StackPanel>
+                            <Border Classes="bio-group-card" Classes.expanded="{Binding IsVisitedExpanded}">
+                                <StackPanel>
+                                    <Button Classes="bio-group"
+                                            Classes.expanded="{Binding IsVisitedExpanded}"
+                                            Command="{Binding ToggleVisitedGroupCommand}">
+                                        <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="16">
+                                            <materialIcons:MaterialIcon Grid.Column="0" Classes="bio-chevron"
+                                                                        Kind="ChevronRight" Width="22" Height="22"
+                                                                        VerticalAlignment="Center"/>
+                                            <Border Grid.Column="1" Classes="bio-group-badge">
+                                                <materialIcons:MaterialIcon Kind="Leaf"/>
+                                            </Border>
+                                            <Rectangle Grid.Column="2" Classes="bio-group-divider"/>
+                                            <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="2">
+                                                <TextBlock Classes="bio-group-title" Text="VISITED"/>
+                                                <TextBlock Classes="bio-group-subtitle" TextTrimming="CharacterEllipsis" Text="SYSTEMS YOU HAVE VISITED"/>
+                                            </StackPanel>
+                                            <Border Grid.Column="4" Classes="bio-group-pill">
+                                                <TextBlock Classes="ed-text s14" Text="{Binding VisitedSummary}"/>
+                                            </Border>
+                                        </Grid>
+                                    </Button>
+                                    <StackPanel IsVisible="{Binding IsVisitedExpanded}" Margin="12,0,12,8">
+                                        <Rectangle Classes="bio-group-separator"/>
+                                        <TextBlock Classes="ed-text s14 muted" Margin="12,4"
+                                                   IsVisible="{Binding !HasVisited}"
+                                                   Text="No planet visited yet. Landing on one marks it."/>
+                                        <ItemsControl x:Name="VisitedList" ItemsSource="{Binding Visited}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <VirtualizingStackPanel/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
                     </ScrollViewer>
                 </Panel>

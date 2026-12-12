@@ -27,6 +27,9 @@ public sealed class ExobiologyRouteViewLayoutTests
     private static XElement LoadView() => XDocument.Load(ViewPath()).Root!;
 
     [Fact]
+    public void Groups_AreCards_LikeTheMockup() => GroupCards.AssertLikeTheMockup(LoadView(), "bio", "Leaf");
+
+    [Fact]
     public void ImportControls_LikeTheSpanshPlugin()
     {
         var commands = LoadView().Descendants(Avalonia + "Button").Select(e => (string?)e.Attribute("Command")).ToArray();
@@ -55,7 +58,8 @@ public sealed class ExobiologyRouteViewLayoutTests
             .ToArray();
 
         Assert.Equal(new[] { "SYSTEM NAME", "PLANET", "BIOLOGICAL SIGNALS" }, titles.Where(t => t is "SYSTEM NAME" or "PLANET" or "BIOLOGICAL SIGNALS"));
-        Assert.Equal(new[] { "NOT VISITED", "VISITED" }, titles.Where(t => t is "NOT VISITED" or "VISITED"));
+        // The groups are cards with titles of their own, not column titles
+        Assert.DoesNotContain("NOT VISITED", titles);
     }
 
     [Fact]
@@ -95,24 +99,44 @@ public sealed class ExobiologyRouteViewLayoutTests
     }
 
     [Fact]
-    public void SystemTemplate_HeaderToggles_TheListOfItsPlanets()
+    public void SystemTemplate_HeaderToggles_TheTreeOfItsPlanets()
     {
         var templates = LoadView().Element(Avalonia + "UserControl.DataTemplates")!.Elements(Avalonia + "DataTemplate").ToArray();
         Assert.Equal(new[] { "bio:BioPlanetRow", "bio:BioSystemRow" }, templates.Select(e => (string?)e.Attribute("DataType")));
         var template = templates[1];
 
-        var header = Assert.Single(template.Descendants(Avalonia + "Button"));
-        Assert.Equal("bio-system-header", (string?)header.Attribute("Classes"));
+        // Header: chevron first, then the star badge, the name over "Star system", the "N planets" pill, the signals
+        var header = Assert.Single(template.Descendants(Avalonia + "Button"), e => (string?)e.Attribute("Classes") == "bio-system-header");
         Assert.Equal("{Binding ToggleCommand}", (string?)header.Attribute("Command"));
         Assert.Equal("{Binding IsExpanded}", (string?)header.Attribute("Classes.expanded"));
 
-        var bound = header.Descendants().Select(e => (string?)e.Attribute("Text")).Where(t => t is not null);
-        Assert.Equal(new[] { "{Binding System}", "{Binding PlanetsText}", "{Binding Signals}" }, bound);
+        var icons = header.Descendants().Where(e => e.Name.LocalName == "MaterialIcon").Select(e => (string?)e.Attribute("Kind"));
+        Assert.Equal(new[] { "ChevronRight", "StarFourPoints", "Leaf" }, icons);
 
-        // Its planets use the planet template, built only while the system is open
+        var bound = header.Descendants().Select(e => (string?)e.Attribute("Text")).Where(t => t is not null);
+        Assert.Equal(new[] { "{Binding System}", "Star system", "{Binding PlanetsText}", "{Binding Signals}" }, bound);
+        Assert.Single(header.Descendants(Avalonia + "Border"), e => (string?)e.Attribute("Classes") == "bio-pill");
+
+        // Planets: built only while the system is open, with their own template
         var planets = Assert.Single(template.Descendants(Avalonia + "ItemsControl"));
         Assert.Equal("{Binding Planets}", (string?)planets.Attribute("ItemsSource"));
         Assert.Equal("{Binding IsExpanded}", (string?)planets.Attribute("IsVisible"));
+
+        var planet = Assert.Single(planets.Descendants(Avalonia + "DataTemplate"));
+        Assert.Equal("bio:BioPlanetRow", (string?)planet.Attribute("DataType"));
+        var texts = planet.Descendants().Select(e => (string?)e.Attribute("Text")).Where(t => t is not null);
+        Assert.Equal(new[] { "{Binding ShortBody}", "{Binding Signals}" }, texts);
+
+        // The tree: a line through every planet but past the last, a branch to each
+        var tree = planet.Descendants(Avalonia + "Rectangle").Where(e => (string?)e.Attribute("Classes") == "bio-tree").ToArray();
+        Assert.Equal(3, tree.Length);
+        Assert.Single(tree, e => (string?)e.Attribute("IsVisible") == "{Binding !IsLastInSystem}");
+
+        // The same mark as a plain row: no command, the view animates it
+        var tick = Assert.Single(planet.Descendants(Avalonia + "Button"));
+        Assert.Equal("bio-tick", (string?)tick.Attribute("Classes"));
+        Assert.Null(tick.Attribute("Command"));
+        Assert.Equal("{Binding ToggleTip}", (string?)tick.Attribute("ToolTip.Tip"));
     }
 
     [Fact]

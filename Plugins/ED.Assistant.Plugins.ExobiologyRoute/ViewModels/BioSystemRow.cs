@@ -6,7 +6,7 @@ namespace ED.Assistant.Plugins.ExobiologyRoute.ViewModels;
 
 /// <summary>
 /// A system with two or more planets in one group: one header (system, "3 planets", their signals) that opens
-/// and closes the list of its planets. A system with one planet stays a plain <see cref="BioPlanetRow"/>.
+/// and closes the list of its planets, drawn as a tree under it. A system with one planet stays a plain <see cref="BioPlanetRow"/>.
 /// Kept per group while a route is shown, so marking a planet or switching the filter keeps the system open
 /// or closed and only touches the planets that changed.
 /// </summary>
@@ -55,6 +55,7 @@ public sealed partial class BioSystemRow(string system, bool isVisited) : Observ
         var collected = true;
         for (var i = 0; i < planets.Count; i++)
         {
+            planets[i].IsLastInSystem = i == planets.Count - 1;
             signals += Math.Max(0, planets[i].Planet.BiologicalSignals);
             collected &= planets[i].IsCollected;
         }

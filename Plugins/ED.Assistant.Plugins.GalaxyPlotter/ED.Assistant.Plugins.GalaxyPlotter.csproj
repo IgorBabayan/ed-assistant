@@ -9,7 +9,7 @@
         <!-- Shown in Settings > Addons (read without loading the assembly) -->
         <AssemblyTitle>Galaxy plotter</AssemblyTitle>
         <Description>Imports a Spansh Galaxy Plotter route and lists its systems with refuel stops and neutron stars, ticking them off as you arrive.</Description>
-        <Version>1.1.0</Version>
+        <Version>1.1.1</Version>
     </PropertyGroup>
 
     <ItemGroup>

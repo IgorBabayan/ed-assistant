@@ -23,6 +23,9 @@ public sealed class ExpeditionViewLayoutTests
     private static XElement LoadView() => XDocument.Load(ViewPath()).Root!;
 
     [Fact]
+    public void Groups_AreCards_LikeTheMockup() => GroupCards.AssertLikeTheMockup(LoadView(), "expedition", "MapMarkerPath");
+
+    [Fact]
     public void ImportControls_AndVirtualizedGroups()
     {
         var view = LoadView();
@@ -53,7 +56,8 @@ public sealed class ExpeditionViewLayoutTests
             .ToArray();
         Assert.Equal(new[] { "#", "SYSTEM", "BODY", "JUMPS", "{Binding ValueHeader}" },
             titles.Where(t => t is "#" or "SYSTEM" or "BODY" or "JUMPS" or "{Binding ValueHeader}"));
-        Assert.Equal(new[] { "NOT VISITED", "VISITED" }, titles.Where(t => t is "NOT VISITED" or "VISITED"));
+        // The groups are cards with titles of their own, not column titles
+        Assert.DoesNotContain("NOT VISITED", titles);
         var sort = Assert.Single(view.Descendants(Avalonia + "Button"), e => (string?)e.Attribute("Command") == "{Binding SortByValueCommand}");
         Assert.Equal("{Binding ValueHeader}", (string?)sort.Descendants(Avalonia + "TextBlock").Single().Attribute("Text"));
     }

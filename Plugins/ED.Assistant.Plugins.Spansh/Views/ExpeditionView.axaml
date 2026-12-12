@@ -43,17 +43,80 @@
         <Style Selector="Button.expedition-tick:disabled /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="Transparent"/>
         </Style>
-        <!-- Group headers: a full-width row; the chevron turns as the group opens -->
+        <!-- Groups: a card per group; its header holds the chevron (turns down when open), a badge, the title
+             over a subtitle and a pill with the count. The rows open inside the card, under a divider. -->
+        <Style Selector="Border.expedition-group-card">
+            <Setter Property="Background" Value="{DynamicResource HeaderBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+        <Style Selector="Border.expedition-group-card.expanded">
+            <Setter Property="BorderBrush" Value="{DynamicResource TimelineConnectorBrush}"/>
+            <Setter Property="BoxShadow" Value="0 0 14 0 #3326D4EF"/>
+        </Style>
         <Style Selector="Button.expedition-group">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="16,12"/>
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="Cursor" Value="Hand"/>
         </Style>
+        <!-- The theme paints a button's presenter itself: keep the card showing through -->
+        <Style Selector="Button.expedition-group /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
         <Style Selector="Button.expedition-group:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource CardBackgroundAltBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource SecondaryButtonBackgroundBrush}"/>
+        </Style>
+        <Style Selector="Border.expedition-group-badge">
+            <Setter Property="Width" Value="44"/>
+            <Setter Property="Height" Value="44"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Background" Value="{DynamicResource EventIconBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource EventIconBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.expedition-group-badge > materialIcons|MaterialIcon">
+            <Setter Property="Width" Value="24"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryAccentBrush}"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Rectangle.expedition-group-divider">
+            <Setter Property="Width" Value="1"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Fill" Value="{DynamicResource DividerBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.expedition-group-title">
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="LetterSpacing" Value="2"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.expedition-group-subtitle">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="LetterSpacing" Value="2"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+        </Style>
+        <Style Selector="Border.expedition-group-pill">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="Padding" Value="16,5"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Rectangle.expedition-group-separator">
+            <Setter Property="Height" Value="1"/>
+            <Setter Property="Fill" Value="{DynamicResource DividerBrush}"/>
+            <Setter Property="Margin" Value="-12,0,-12,10"/>
         </Style>
         <Style Selector="Button.expedition-group materialIcons|MaterialIcon.expedition-chevron">
             <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
@@ -255,54 +318,82 @@
                                   VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel Spacing="4">
                             <!-- Not visited: the next stop first; only it can be marked as visited -->
-                            <Button Classes="expedition-group"
-                                    Classes.expanded="{Binding IsNotVisitedExpanded}"
-                                    Command="{Binding ToggleNotVisitedGroupCommand}">
-                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                                    <materialIcons:MaterialIcon Grid.Column="0" Classes="expedition-chevron"
-                                                                Kind="ChevronRight" Width="20" Height="20"/>
-                                    <TextBlock Grid.Column="1" Classes="ed-column-title" VerticalAlignment="Center" Text="NOT VISITED"/>
-                                    <TextBlock Grid.Column="2" Classes="ed-text s13 muted" VerticalAlignment="Center"
-                                               Text="{Binding NotVisitedSummary}"/>
-                                </Grid>
-                            </Button>
-                            <StackPanel IsVisible="{Binding IsNotVisitedExpanded}">
-                                <TextBlock Classes="ed-text s14 muted" Margin="12,4"
-                                           IsVisible="{Binding !HasNotVisited}"
-                                           Text="Every system of the route is visited."/>
-                                <ItemsControl x:Name="NotVisitedList" ItemsSource="{Binding NotVisited}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <VirtualizingStackPanel/>
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                </ItemsControl>
-                            </StackPanel>
+                            <Border Classes="expedition-group-card" Classes.expanded="{Binding IsNotVisitedExpanded}">
+                                <StackPanel>
+                                    <Button Classes="expedition-group"
+                                            Classes.expanded="{Binding IsNotVisitedExpanded}"
+                                            Command="{Binding ToggleNotVisitedGroupCommand}">
+                                        <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="16">
+                                            <materialIcons:MaterialIcon Grid.Column="0" Classes="expedition-chevron"
+                                                                        Kind="ChevronRight" Width="22" Height="22"
+                                                                        VerticalAlignment="Center"/>
+                                            <Border Grid.Column="1" Classes="expedition-group-badge">
+                                                <materialIcons:MaterialIcon Kind="AccessPoint"/>
+                                            </Border>
+                                            <Rectangle Grid.Column="2" Classes="expedition-group-divider"/>
+                                            <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="2">
+                                                <TextBlock Classes="expedition-group-title" Text="NOT VISITED"/>
+                                                <TextBlock Classes="expedition-group-subtitle" TextTrimming="CharacterEllipsis" Text="SYSTEMS AHEAD ON THE ROUTE"/>
+                                            </StackPanel>
+                                            <Border Grid.Column="4" Classes="expedition-group-pill">
+                                                <TextBlock Classes="ed-text s14" Text="{Binding NotVisitedSummary}"/>
+                                            </Border>
+                                        </Grid>
+                                    </Button>
+                                    <StackPanel IsVisible="{Binding IsNotVisitedExpanded}" Margin="12,0,12,8">
+                                        <Rectangle Classes="expedition-group-separator"/>
+                                        <TextBlock Classes="ed-text s14 muted" Margin="12,4"
+                                                   IsVisible="{Binding !HasNotVisited}"
+                                                   Text="Every system of the route is visited."/>
+                                        <ItemsControl x:Name="NotVisitedList" ItemsSource="{Binding NotVisited}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <VirtualizingStackPanel/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
 
                             <!-- Visited: the last visited first; only it can be marked as not visited -->
-                            <Button Classes="expedition-group"
-                                    Classes.expanded="{Binding IsVisitedExpanded}"
-                                    Command="{Binding ToggleVisitedGroupCommand}">
-                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
-                                    <materialIcons:MaterialIcon Grid.Column="0" Classes="expedition-chevron"
-                                                                Kind="ChevronRight" Width="20" Height="20"/>
-                                    <TextBlock Grid.Column="1" Classes="ed-column-title" VerticalAlignment="Center" Text="VISITED"/>
-                                    <TextBlock Grid.Column="2" Classes="ed-text s13 muted" VerticalAlignment="Center"
-                                               Text="{Binding VisitedSummary}"/>
-                                </Grid>
-                            </Button>
-                            <StackPanel IsVisible="{Binding IsVisitedExpanded}">
-                                <TextBlock Classes="ed-text s14 muted" Margin="12,4"
-                                           IsVisible="{Binding !HasVisited}"
-                                           Text="No system visited yet."/>
-                                <ItemsControl x:Name="VisitedList" ItemsSource="{Binding Visited}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <VirtualizingStackPanel/>
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                </ItemsControl>
-                            </StackPanel>
+                            <Border Classes="expedition-group-card" Classes.expanded="{Binding IsVisitedExpanded}">
+                                <StackPanel>
+                                    <Button Classes="expedition-group"
+                                            Classes.expanded="{Binding IsVisitedExpanded}"
+                                            Command="{Binding ToggleVisitedGroupCommand}">
+                                        <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="16">
+                                            <materialIcons:MaterialIcon Grid.Column="0" Classes="expedition-chevron"
+                                                                        Kind="ChevronRight" Width="22" Height="22"
+                                                                        VerticalAlignment="Center"/>
+                                            <Border Grid.Column="1" Classes="expedition-group-badge">
+                                                <materialIcons:MaterialIcon Kind="MapMarkerPath"/>
+                                            </Border>
+                                            <Rectangle Grid.Column="2" Classes="expedition-group-divider"/>
+                                            <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="2">
+                                                <TextBlock Classes="expedition-group-title" Text="VISITED"/>
+                                                <TextBlock Classes="expedition-group-subtitle" TextTrimming="CharacterEllipsis" Text="SYSTEMS YOU HAVE VISITED"/>
+                                            </StackPanel>
+                                            <Border Grid.Column="4" Classes="expedition-group-pill">
+                                                <TextBlock Classes="ed-text s14" Text="{Binding VisitedSummary}"/>
+                                            </Border>
+                                        </Grid>
+                                    </Button>
+                                    <StackPanel IsVisible="{Binding IsVisitedExpanded}" Margin="12,0,12,8">
+                                        <Rectangle Classes="expedition-group-separator"/>
+                                        <TextBlock Classes="ed-text s14 muted" Margin="12,4"
+                                                   IsVisible="{Binding !HasVisited}"
+                                                   Text="No system visited yet."/>
+                                        <ItemsControl x:Name="VisitedList" ItemsSource="{Binding Visited}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <VirtualizingStackPanel/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
                     </ScrollViewer>
                 </Panel>
