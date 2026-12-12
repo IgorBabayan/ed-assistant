@@ -5,7 +5,7 @@ namespace ED.Assistant.Tests.Build;
 
 /// <summary>
 /// Guards the CI fixes for the release workflow: Node 24 actions, a clean AppImage (readable files,
-/// valid AppStream metadata) and a single macOS job.
+/// valid AppStream metadata), a single macOS job, and plugin version raises made by CI on development.
 /// </summary>
 public sealed partial class ReleaseWorkflowTests
 {
@@ -96,6 +96,29 @@ public sealed partial class ReleaseWorkflowTests
         Assert.Contains("RIDS: osx-arm64 osx-x64", job);
         Assert.Contains("for RID in $RIDS; do", job);
         Assert.Contains("ED.Assistant-${{ env.VERSION }}-osx-*.dmg", job);
+    }
+
+    [Fact]
+    public void Tests_RaisePluginVersionsOnDevelopment_BeforeTheCheck()
+    {
+        var raise = TestsWorkflow.IndexOf("- name: Raise plugin versions", StringComparison.Ordinal);
+        var check = TestsWorkflow.IndexOf("- name: Check plugin versions", StringComparison.Ordinal);
+        var tests = TestsWorkflow.IndexOf("- name: Run tests", StringComparison.Ordinal);
+        Assert.True(raise >= 0, "CI does not raise plugin versions");
+        Assert.True(raise < check && check < tests, "the raise must come before the check, the check before the tests");
+
+        var step = TestsWorkflow[raise..check];
+
+        // Only a push to development is changed: pull requests and releases (workflow_call from master) still fail
+        Assert.Contains("if: github.event_name == 'push' && github.ref == 'refs/heads/development'", step);
+        Assert.Contains("bash installer/check-plugin-versions.sh --fix", step);
+        Assert.Contains("-- 'Plugins/*/*.csproj'", step);
+        Assert.Contains("git push -q origin HEAD:refs/heads/development", step);
+        Assert.Contains("contents: write", TestsWorkflow);
+
+        // The checkout has the tags the script compares with, and the check itself is unconditional
+        Assert.Contains("fetch-depth: 0", TestsWorkflow);
+        Assert.DoesNotContain("if:", TestsWorkflow[check..tests]);
     }
 
     [Fact]
