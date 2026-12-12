@@ -99,6 +99,10 @@ public sealed class ExobiologyRouteViewLayoutTests
     }
 
     [Fact]
+    public void SystemHeader_StaysStillWhenPressed_SoTheChevronToggles() =>
+        GroupCards.AssertStillWhenPressed(LoadView(), "Button.bio-system-header");
+
+    [Fact]
     public void SystemTemplate_HeaderToggles_TheTreeOfItsPlanets()
     {
         var templates = LoadView().Element(Avalonia + "UserControl.DataTemplates")!.Elements(Avalonia + "DataTemplate").ToArray();

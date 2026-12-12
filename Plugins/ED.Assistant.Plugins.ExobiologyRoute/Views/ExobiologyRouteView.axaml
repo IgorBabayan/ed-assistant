@@ -31,6 +31,11 @@
             <Setter Property="Padding" Value="6"/>
             <Setter Property="Margin" Value="0,0,0,4"/>
         </Style>
+        <!-- The theme shrinks a pressed button to 98%: on a row this wide that pulls its left edge (and the chevron)
+             out from under the pointer, so the press is dropped. Keep the header still. -->
+        <Style Selector="Button.bio-system-header:pressed, Button.bio-group:pressed">
+            <Setter Property="RenderTransform" Value="{x:Null}"/>
+        </Style>
         <Style Selector="Button.bio-system-header">
             <Setter Property="Background" Value="{DynamicResource SecondaryButtonBackgroundBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>

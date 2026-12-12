@@ -71,6 +71,11 @@
             <Setter Property="BorderBrush" Value="{DynamicResource TimelineConnectorBrush}"/>
             <Setter Property="BoxShadow" Value="0 0 14 0 #3326D4EF"/>
         </Style>
+        <!-- The theme shrinks a pressed button to 98%: on a row this wide that pulls its left edge (and the chevron)
+             out from under the pointer, so the press is dropped. Keep the header still. -->
+        <Style Selector="Button.galaxy-group:pressed">
+            <Setter Property="RenderTransform" Value="{x:Null}"/>
+        </Style>
         <Style Selector="Button.galaxy-group">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>

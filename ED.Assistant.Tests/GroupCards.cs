@@ -66,6 +66,22 @@ internal static class GroupCards
                      "Rectangle.{0}-group-divider", "TextBlock.{0}-group-title", "TextBlock.{0}-group-subtitle", "Border.{0}-group-pill",
                      "Rectangle.{0}-group-separator" })
             Assert.Contains(string.Format(part, prefix), selectors);
+
+        AssertStillWhenPressed(view, $"Button.{prefix}-group");
+    }
+
+    /// <summary>
+    /// The theme shrinks a pressed button to 98%; on a row as wide as the page that pulls the left edge, where the
+    /// chevron sits, out from under the pointer and the click is lost. The page must keep <paramref name="button"/> still.
+    /// </summary>
+    public static void AssertStillWhenPressed(XElement view, string button)
+    {
+        var pressed = view.Element(Avalonia + "UserControl.Styles")!.Elements(Avalonia + "Style")
+            .Where(s => ((string?)s.Attribute("Selector") ?? string.Empty).Split(',').Select(p => p.Trim()).Contains($"{button}:pressed"))
+            .SelectMany(s => s.Elements(Avalonia + "Setter"))
+            .Where(e => (string?)e.Attribute("Property") == "RenderTransform");
+
+        Assert.Equal("{x:Null}", (string?)Assert.Single(pressed).Attribute("Value"));
     }
 
     private static XElement Text(XElement header, string classes) =>
