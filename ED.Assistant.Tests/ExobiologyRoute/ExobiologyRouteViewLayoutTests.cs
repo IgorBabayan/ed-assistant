@@ -27,6 +27,9 @@ public sealed class ExobiologyRouteViewLayoutTests
     private static XElement LoadView() => XDocument.Load(ViewPath()).Root!;
 
     [Fact]
+    public void Groups_AreCards_LikeTheMockup() => GroupCards.AssertLikeTheMockup(LoadView(), "bio", "Leaf");
+
+    [Fact]
     public void ImportControls_LikeTheSpanshPlugin()
     {
         var commands = LoadView().Descendants(Avalonia + "Button").Select(e => (string?)e.Attribute("Command")).ToArray();
@@ -55,7 +58,8 @@ public sealed class ExobiologyRouteViewLayoutTests
             .ToArray();
 
         Assert.Equal(new[] { "SYSTEM NAME", "PLANET", "BIOLOGICAL SIGNALS" }, titles.Where(t => t is "SYSTEM NAME" or "PLANET" or "BIOLOGICAL SIGNALS"));
-        Assert.Equal(new[] { "NOT VISITED", "VISITED" }, titles.Where(t => t is "NOT VISITED" or "VISITED"));
+        // The groups are cards with titles of their own, not column titles
+        Assert.DoesNotContain("NOT VISITED", titles);
     }
 
     [Fact]
