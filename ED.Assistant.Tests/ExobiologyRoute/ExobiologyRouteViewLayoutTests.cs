@@ -81,8 +81,8 @@ public sealed class ExobiologyRouteViewLayoutTests
     [Fact]
     public void BothGroups_ShareOnePlanetTemplate_WithAMark()
     {
-        var template = Assert.Single(LoadView().Element(Avalonia + "UserControl.DataTemplates")!.Elements(Avalonia + "DataTemplate"));
-        Assert.Equal("bio:BioPlanetRow", (string?)template.Attribute("DataType"));
+        var template = Assert.Single(LoadView().Element(Avalonia + "UserControl.DataTemplates")!.Elements(Avalonia + "DataTemplate"),
+            e => (string?)e.Attribute("DataType") == "bio:BioPlanetRow");
 
         var bound = template.Descendants().Select(e => (string?)e.Attribute("Text")).Where(t => t is not null);
         Assert.Equal(new[] { "{Binding System}", "{Binding Body}", "{Binding Signals}" }, bound);
@@ -92,6 +92,27 @@ public sealed class ExobiologyRouteViewLayoutTests
         Assert.Null(tick.Attribute("Command"));
         Assert.Null(tick.Attribute("IsEnabled"));
         Assert.Equal("{Binding ToggleTip}", (string?)tick.Attribute("ToolTip.Tip"));
+    }
+
+    [Fact]
+    public void SystemTemplate_HeaderToggles_TheListOfItsPlanets()
+    {
+        var templates = LoadView().Element(Avalonia + "UserControl.DataTemplates")!.Elements(Avalonia + "DataTemplate").ToArray();
+        Assert.Equal(new[] { "bio:BioPlanetRow", "bio:BioSystemRow" }, templates.Select(e => (string?)e.Attribute("DataType")));
+        var template = templates[1];
+
+        var header = Assert.Single(template.Descendants(Avalonia + "Button"));
+        Assert.Equal("bio-system-header", (string?)header.Attribute("Classes"));
+        Assert.Equal("{Binding ToggleCommand}", (string?)header.Attribute("Command"));
+        Assert.Equal("{Binding IsExpanded}", (string?)header.Attribute("Classes.expanded"));
+
+        var bound = header.Descendants().Select(e => (string?)e.Attribute("Text")).Where(t => t is not null);
+        Assert.Equal(new[] { "{Binding System}", "{Binding PlanetsText}", "{Binding Signals}" }, bound);
+
+        // Its planets use the planet template, built only while the system is open
+        var planets = Assert.Single(template.Descendants(Avalonia + "ItemsControl"));
+        Assert.Equal("{Binding Planets}", (string?)planets.Attribute("ItemsSource"));
+        Assert.Equal("{Binding IsExpanded}", (string?)planets.Attribute("IsVisible"));
     }
 
     [Fact]
