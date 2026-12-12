@@ -18,6 +18,7 @@ public sealed partial class ExobiologyPlanetCardViewModel : ObservableObject
 		Collected = collected;
 		NotCollected = notCollected;
 		HidePartialPredictions = hidePartialPredictions;
+		IsCollectedExpanded = collected.Count > 0;
 	}
 
 	/// <summary>Partial predictions are hidden: they count neither in the species nor in the value.</summary>
@@ -33,9 +34,12 @@ public sealed partial class ExobiologyPlanetCardViewModel : ObservableObject
 	[ObservableProperty]
 	public partial bool IsExpanded { get; set; } = true;
 
-	/// <summary>The "Collected" group is open; the page remembers the ones closed.</summary>
+	/// <summary>
+	/// The "Collected" group is open; the page remembers the ones closed. A planet with nothing collected
+	/// starts with it closed: an empty group has nothing to show.
+	/// </summary>
 	[ObservableProperty]
-	public partial bool IsCollectedExpanded { get; set; } = true;
+	public partial bool IsCollectedExpanded { get; set; }
 
 	/// <summary>The "Not Collected" group is open; the page remembers the ones closed.</summary>
 	[ObservableProperty]
