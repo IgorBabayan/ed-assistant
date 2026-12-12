@@ -330,6 +330,36 @@ public sealed class ExobiologyRouteViewModelTests
         Assert.False(system.IsExpanded);
     }
 
+    [Theory]
+    [InlineData("Schee Flyuae FM-C d13-3748", "Schee Flyuae FM-C d13-3748 B 2", "B 2")]
+    [InlineData("Schee Flyuae FM-C d13-3748", "schee flyuae fm-c d13-3748 AB 1 a", "AB 1 a")]
+    [InlineData("Sol", "Earth", "Earth")]
+    [InlineData("Sol", "Sol", "Sol")]
+    [InlineData("Col 285", "Col 2851 A 1", "Col 2851 A 1")]
+    public void PlanetsUnderTheirSystem_ShowTheNameWithoutTheSystems(string system, string body, string expected)
+        => Assert.Equal(expected, new BioPlanetRow(new BioPlanet(system, body, 1, false)).ShortBody);
+
+    [Fact]
+    public void OnlyTheLastPlanetOfASystem_EndsTheTree_AsPlanetsComeAndGo()
+    {
+        BioPlanet[] planets =
+        [
+            new("Schee Flyuae FM-C d13-3748", "Schee Flyuae FM-C d13-3748 B 2", 0, false),
+            new("Schee Flyuae FM-C d13-3748", "Schee Flyuae FM-C d13-3748 C 3", 0, false),
+            new("Schee Flyuae FM-C d13-3748", "Schee Flyuae FM-C d13-3748 C 4", 0, false)
+        ];
+        _service.Current = new BioRoute("r", "link", DateTime.UtcNow, planets, knowsCollected: true);
+        using var vm = Create();
+
+        var system = Assert.IsType<BioSystemRow>(Assert.Single(vm.NotVisited));
+        var rows = system.Planets.ToArray();
+        Assert.Equal(new[] { false, false, true }, rows.Select(r => r.IsLastInSystem));
+
+        vm.ToggleVisitedCommand.Execute(rows[2]);
+        Assert.Equal(new[] { false, true }, system.Planets.Select(r => r.IsLastInSystem));
+        Assert.Equal(new[] { "B 2", "C 3" }, system.Planets.Select(r => r.ShortBody));
+    }
+
     [Fact]
     public void GroupHeaders_CountSystems_NotPlanets()
     {
