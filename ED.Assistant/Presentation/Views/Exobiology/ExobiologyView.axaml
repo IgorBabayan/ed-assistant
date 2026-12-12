@@ -246,47 +246,102 @@
             <Setter Property="TextElement.Foreground" Value="{StaticResource SecondaryTextBrush}"/>
         </Style>
 
-        <!-- Section bars: "Collected (1)" in green, "Not Collected (2)" neutral -->
-        <Style Selector="Border.bio-section">
-            <Setter Property="Height" Value="38"/>
-            <Setter Property="Padding" Value="0"/>
-            <Setter Property="Margin" Value="0,10,0,0"/>
-            <Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
-            <Setter Property="BorderThickness" Value="1"/>
+        <!-- Groups, like the Exobiology route page: a card per group; its header holds the chevron (turns down when
+             open), a badge, the title over a subtitle and a pill with the count. The rows open inside the card,
+             under a divider. -->
+        <Style Selector="Border.bio-group-card">
+            <Setter Property="Background" Value="{StaticResource HeaderBackgroundBrush}"/>
             <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
-            <Setter Property="Background" Value="{StaticResource BadgeBackgroundBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
         </Style>
-        <Style Selector="Border.bio-section.collected">
-            <Setter Property="Background" Value="#1F45D483"/>
-            <Setter Property="BorderBrush" Value="#3D9B62"/>
+        <Style Selector="Border.bio-group-card.expanded">
+            <Setter Property="BorderBrush" Value="{StaticResource TimelineConnectorBrush}"/>
+            <Setter Property="BoxShadow" Value="0 0 14 0 #3326D4EF"/>
         </Style>
-
-        <!-- Group header: the whole bar opens / closes its group -->
-        <Style Selector="ToggleButton.bio-section-header">
-            <Setter Property="Height" Value="36"/>
-            <Setter Property="Padding" Value="14,0"/>
+        <Style Selector="ToggleButton.bio-group">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="16,12"/>
             <Setter Property="HorizontalAlignment" Value="Stretch"/>
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
             <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
         </Style>
-        <Style Selector="ToggleButton.bio-section-header:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{StaticResource RowHoverBackgroundBrush}"/>
-            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+        <!-- The theme shrinks a pressed button to 98%: on a row this wide that pulls its left edge (and the chevron)
+             out from under the pointer, so the press is dropped. Keep the header still. -->
+        <Style Selector="ToggleButton.bio-group:pressed">
+            <Setter Property="RenderTransform" Value="{x:Null}"/>
         </Style>
-        <Style Selector="ToggleButton.bio-section-header:pressed /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.bio-section-header:checked /template/ ContentPresenter#PART_ContentPresenter">
+        <!-- The theme paints a button's presenter itself (and fills it when checked): keep the card showing through -->
+        <Style Selector="ToggleButton.bio-group /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.bio-group:checked /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.bio-group:pressed /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
         </Style>
-
-        <!-- Divider between the "Collected" and "Not Collected" groups -->
-        <Style Selector="Border.bio-separator">
+        <Style Selector="ToggleButton.bio-group:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource SecondaryButtonBackgroundBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+        </Style>
+        <Style Selector="Border.bio-group-badge">
+            <Setter Property="Width" Value="44"/>
+            <Setter Property="Height" Value="44"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Background" Value="{StaticResource EventIconBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource EventIconBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.bio-group-badge > materialIcons|MaterialIcon">
+            <Setter Property="Width" Value="24"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryAccentBrush}"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Rectangle.bio-group-divider">
+            <Setter Property="Width" Value="1"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Fill" Value="{StaticResource DividerBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.bio-group-title">
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="LetterSpacing" Value="2"/>
+            <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.bio-group-subtitle">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="LetterSpacing" Value="2"/>
+            <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
+        </Style>
+        <Style Selector="Border.bio-group-pill">
+            <Setter Property="Background" Value="{StaticResource CardBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="Padding" Value="16,5"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Rectangle.bio-group-separator">
             <Setter Property="Height" Value="1"/>
-            <Setter Property="Margin" Value="4,14,4,4"/>
-            <Setter Property="Background" Value="{StaticResource DividerBrush}"/>
+            <Setter Property="Fill" Value="{StaticResource DividerBrush}"/>
+            <Setter Property="Margin" Value="-12,0,-12,4"/>
+        </Style>
+        <Style Selector="ToggleButton.bio-group materialIcons|MaterialIcon.bio-chevron">
+            <Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
+            <Setter Property="RenderTransform" Value="rotate(0deg)"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="CubicEaseOut"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="ToggleButton.bio-group:checked materialIcons|MaterialIcon.bio-chevron">
+            <Setter Property="RenderTransform" Value="rotate(90deg)"/>
         </Style>
 
         <Style Selector="Border.bio-note">
@@ -491,55 +546,73 @@
                                     </Grid>
                                 </Panel>
 
-                                <!-- Species: two groups that open and close on their own, split by a divider -->
-                                <StackPanel Margin="16,0,16,16" IsVisible="{Binding IsExpanded}">
-                                    <Border Classes="bio-section collected">
-                                        <ToggleButton Classes="bio-section-header"
-                                                      ToolTip.Tip="Show or hide the collected species"
-                                                      IsChecked="{Binding IsCollectedExpanded}">
-                                            <Grid ColumnDefinitions="Auto,Auto,*,24" ColumnSpacing="10">
-                                                <materialIcons:MaterialIcon Kind="CheckCircleOutline" Width="22" Height="22" Foreground="#6BE3A0"/>
-                                                <TextBlock Grid.Column="1" Classes="ed-text s16 bold" VerticalAlignment="Center"
-                                                           Text="{Binding CollectedCount, StringFormat='Collected ({0})'}"/>
-                                                <TextBlock Grid.Column="2" Classes="ed-text s14 muted"
-                                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                <!-- Species: two group cards, like the Exobiology route page; each opens and closes on its own -->
+                                <StackPanel Margin="16,0,16,8" IsVisible="{Binding IsExpanded}">
+                                    <Border Classes="bio-group-card" Classes.expanded="{Binding IsCollectedExpanded}">
+                                        <StackPanel>
+                                            <ToggleButton Classes="bio-group"
+                                                          ToolTip.Tip="Show or hide the collected species"
+                                                          IsChecked="{Binding IsCollectedExpanded}">
+                                                <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="16">
+                                                    <materialIcons:MaterialIcon Grid.Column="0" Classes="bio-chevron"
+                                                                                Kind="ChevronRight" Width="22" Height="22"
+                                                                                VerticalAlignment="Center"/>
+                                                    <Border Grid.Column="1" Classes="bio-group-badge">
+                                                        <materialIcons:MaterialIcon Kind="FlaskOutline"/>
+                                                    </Border>
+                                                    <Rectangle Grid.Column="2" Classes="bio-group-divider"/>
+                                                    <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="2">
+                                                        <TextBlock Classes="bio-group-title" Text="COLLECTED"/>
+                                                        <TextBlock Classes="bio-group-subtitle" TextTrimming="CharacterEllipsis" Text="SPECIES SAMPLED ON THIS BODY"/>
+                                                    </StackPanel>
+                                                    <Border Grid.Column="4" Classes="bio-group-pill">
+                                                        <TextBlock Classes="ed-text s14" Text="{Binding CollectedSummary}"/>
+                                                    </Border>
+                                                </Grid>
+                                            </ToggleButton>
+                                            <StackPanel IsVisible="{Binding IsCollectedExpanded}" Margin="12,0,12,12">
+                                                <Rectangle Classes="bio-group-separator"/>
+                                                <TextBlock Classes="ed-text s14 muted" Margin="12,8,12,0"
                                                            IsVisible="{Binding !HasCollected}"
                                                            Text="No collected species for this body."/>
-                                                <Panel Grid.Column="3" VerticalAlignment="Center">
-                                                    <materialIcons:MaterialIcon Kind="ChevronUp" Width="22" Height="22" IsVisible="{Binding IsCollectedExpanded}"/>
-                                                    <materialIcons:MaterialIcon Kind="ChevronDown" Width="22" Height="22" IsVisible="{Binding !IsCollectedExpanded}"/>
-                                                </Panel>
-                                            </Grid>
-                                        </ToggleButton>
+                                                <ItemsControl ItemsSource="{Binding Collected}"
+                                                              ItemTemplate="{StaticResource SpeciesRowTemplate}"/>
+                                            </StackPanel>
+                                        </StackPanel>
                                     </Border>
-                                    <ItemsControl ItemsSource="{Binding Collected}"
-                                                  IsVisible="{Binding IsCollectedExpanded}"
-                                                  ItemTemplate="{StaticResource SpeciesRowTemplate}"/>
 
-                                    <Border Classes="bio-separator"/>
-
-                                    <Border Classes="bio-section">
-                                        <ToggleButton Classes="bio-section-header"
-                                                      ToolTip.Tip="Show or hide the species not collected yet"
-                                                      IsChecked="{Binding IsNotCollectedExpanded}">
-                                            <Grid ColumnDefinitions="Auto,Auto,*,24" ColumnSpacing="10">
-                                                <materialIcons:MaterialIcon Kind="CircleOutline" Width="22" Height="22" Foreground="{StaticResource PrimaryTextBrush}"/>
-                                                <TextBlock Grid.Column="1" Classes="ed-text s16 bold" VerticalAlignment="Center"
-                                                           Text="{Binding NotCollectedCount, StringFormat='Not Collected ({0})'}"/>
-                                                <TextBlock Grid.Column="2" Classes="ed-text s14 muted"
-                                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    <Border Classes="bio-group-card" Classes.expanded="{Binding IsNotCollectedExpanded}">
+                                        <StackPanel>
+                                            <ToggleButton Classes="bio-group"
+                                                          ToolTip.Tip="Show or hide the species not collected yet"
+                                                          IsChecked="{Binding IsNotCollectedExpanded}">
+                                                <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="16">
+                                                    <materialIcons:MaterialIcon Grid.Column="0" Classes="bio-chevron"
+                                                                                Kind="ChevronRight" Width="22" Height="22"
+                                                                                VerticalAlignment="Center"/>
+                                                    <Border Grid.Column="1" Classes="bio-group-badge">
+                                                        <materialIcons:MaterialIcon Kind="AccessPoint"/>
+                                                    </Border>
+                                                    <Rectangle Grid.Column="2" Classes="bio-group-divider"/>
+                                                    <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="2">
+                                                        <TextBlock Classes="bio-group-title" Text="NOT COLLECTED"/>
+                                                        <TextBlock Classes="bio-group-subtitle" TextTrimming="CharacterEllipsis" Text="SPECIES STILL TO SAMPLE"/>
+                                                    </StackPanel>
+                                                    <Border Grid.Column="4" Classes="bio-group-pill">
+                                                        <TextBlock Classes="ed-text s14" Text="{Binding NotCollectedSummary}"/>
+                                                    </Border>
+                                                </Grid>
+                                            </ToggleButton>
+                                            <StackPanel IsVisible="{Binding IsNotCollectedExpanded}" Margin="12,0,12,12">
+                                                <Rectangle Classes="bio-group-separator"/>
+                                                <TextBlock Classes="ed-text s14 muted" Margin="12,8,12,0"
                                                            IsVisible="{Binding !HasNotCollected}"
                                                            Text="No remaining species for this body."/>
-                                                <Panel Grid.Column="3" VerticalAlignment="Center">
-                                                    <materialIcons:MaterialIcon Kind="ChevronUp" Width="22" Height="22" IsVisible="{Binding IsNotCollectedExpanded}"/>
-                                                    <materialIcons:MaterialIcon Kind="ChevronDown" Width="22" Height="22" IsVisible="{Binding !IsNotCollectedExpanded}"/>
-                                                </Panel>
-                                            </Grid>
-                                        </ToggleButton>
+                                                <ItemsControl ItemsSource="{Binding NotCollected}"
+                                                              ItemTemplate="{StaticResource SpeciesRowTemplate}"/>
+                                            </StackPanel>
+                                        </StackPanel>
                                     </Border>
-                                    <ItemsControl ItemsSource="{Binding NotCollected}"
-                                                  IsVisible="{Binding IsNotCollectedExpanded}"
-                                                  ItemTemplate="{StaticResource SpeciesRowTemplate}"/>
                                 </StackPanel>
                             </StackPanel>
                         </Border>
