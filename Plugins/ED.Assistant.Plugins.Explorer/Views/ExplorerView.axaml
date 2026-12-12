@@ -42,6 +42,23 @@
             <Setter Property="BorderBrush" Value="{DynamicResource PrimaryAccentBrush}"/>
         </Style>
 
+        <!-- "NEW": a valuable planet the commander found (discovered or mapped before or not) -->
+        <Style Selector="Border.new-badge">
+            <Setter Property="Height" Value="20"/>
+            <Setter Property="Padding" Value="6,0"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource PrimaryAccentBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource BadgeBackgroundBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.new-badge > TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryAccentBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
         <!-- Pager -->
         <Style Selector="Button.page">
             <Setter Property="Width" Value="40"/>
@@ -232,8 +249,17 @@
 
                                         <Grid Grid.Column="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
                                             <Ellipse Classes="ed-planet" Tag="{Binding Kind}" Width="34" Height="34"/>
-                                            <TextBlock Grid.Column="1" Classes="ed-text s15 bold" VerticalAlignment="Center"
-                                                       ToolTip.Tip="{Binding Body}" Text="{Binding Body}"/>
+                                            <!-- Sized to its content (Left), so the badge sits right after the name;
+                                                 a long name still trims before the badge -->
+                                            <DockPanel Grid.Column="1" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                <Border DockPanel.Dock="Right" Classes="new-badge" Margin="10,0,0,0"
+                                                        ToolTip.Tip="Valuable planet"
+                                                        IsVisible="{Binding IsValuable}">
+                                                    <TextBlock Text="NEW"/>
+                                                </Border>
+                                                <TextBlock Classes="ed-text s15 bold" VerticalAlignment="Center"
+                                                           ToolTip.Tip="{Binding Body}" Text="{Binding Body}"/>
+                                            </DockPanel>
                                             <materialIcons:MaterialIcon Grid.Column="2" Kind="Crown" Width="20" Height="20"
                                                                         Foreground="#F5C542"
                                                                         ToolTip.Tip="Most valuable unsold body"

@@ -219,6 +219,30 @@ public sealed class ExplorerPageTests : IDisposable
         Assert.False(row.IsVeryHighValue);
     }
 
+    [Theory]
+    [InlineData(true)]   // first discovered and first mapped
+    [InlineData(false)]  // already discovered and mapped by someone else
+    public void Row_ValuablePlanet_IsMarkedNew_WhetherOrNotDiscoveredBefore(bool firstDiscovery)
+    {
+        var body = Body(1, "Schee Flyuae GC-I c24-443 2", "Water world", 1_199_337, mapped: true, firstDiscovery: firstDiscovery);
+
+        var row = ExplorerItemViewModel.From(body, 1, false);
+
+        Assert.True(body.IsValuable);
+        Assert.True(row.IsValuable);
+    }
+
+    [Fact]
+    public void Row_OrdinaryBody_IsNotMarkedNew()
+    {
+        var body = Body(1, "B", "Icy body", 1_300, firstDiscovery: true);
+
+        var row = ExplorerItemViewModel.From(body, 1, false);
+
+        Assert.False(body.IsValuable);
+        Assert.False(row.IsValuable);
+    }
+
     [Fact]
     public void Row_FirstMappedOnly_TipSaysFirstMapped()
     {
