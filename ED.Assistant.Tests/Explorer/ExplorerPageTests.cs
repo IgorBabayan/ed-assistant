@@ -219,17 +219,42 @@ public sealed class ExplorerPageTests : IDisposable
         Assert.False(row.IsVeryHighValue);
     }
 
+    // Before every Body(...) scan (13:01 and later)
+    private static readonly DateTime SessionStart = new(2026, 12, 1, 13, 0, 0, DateTimeKind.Utc);
+
     [Theory]
     [InlineData(true)]   // first discovered and first mapped
     [InlineData(false)]  // already discovered and mapped by someone else
-    public void Row_ValuablePlanet_IsMarkedNew_WhetherOrNotDiscoveredBefore(bool firstDiscovery)
+    public void Row_ValuablePlanet_FoundThisSession_NotMappedYet_IsMarkedNew(bool firstDiscovery)
+    {
+        var body = Body(1, "Schee Flyuae GC-I c24-443 2", "Water world", 259_343, firstDiscovery: firstDiscovery);
+
+        var row = ExplorerItemViewModel.From(body, 1, false, SessionStart);
+
+        Assert.True(body.IsValuable);
+        Assert.True(row.IsNew);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Row_ValuablePlanet_MappedWithTheDss_IsNotMarkedNew(bool firstDiscovery)
     {
         var body = Body(1, "Schee Flyuae GC-I c24-443 2", "Water world", 1_199_337, mapped: true, firstDiscovery: firstDiscovery);
 
-        var row = ExplorerItemViewModel.From(body, 1, false);
+        var row = ExplorerItemViewModel.From(body, 1, false, SessionStart);
 
         Assert.True(body.IsValuable);
-        Assert.True(row.IsValuable);
+        Assert.False(row.IsNew);
+    }
+
+    [Fact]
+    public void Row_ValuablePlanet_FromAnEarlierSession_IsNotMarkedNew()
+    {
+        var body = Body(1, "Schee Flyuae GC-I c24-443 2", "Water world", 259_343, firstDiscovery: true);
+
+        Assert.False(ExplorerItemViewModel.From(body, 1, false, body.DateScanned.AddSeconds(1)).IsNew);
+        Assert.False(ExplorerItemViewModel.From(body, 1, false).IsNew);   // no LoadGame read yet
     }
 
     [Fact]
@@ -237,10 +262,30 @@ public sealed class ExplorerPageTests : IDisposable
     {
         var body = Body(1, "B", "Icy body", 1_300, firstDiscovery: true);
 
-        var row = ExplorerItemViewModel.From(body, 1, false);
+        var row = ExplorerItemViewModel.From(body, 1, false, SessionStart);
 
         Assert.False(body.IsValuable);
-        Assert.False(row.IsValuable);
+        Assert.False(row.IsNew);
+    }
+
+    [Theory]
+    [InlineData(true, false, 0, true)]     // valuable, not mapped, scanned at the session start
+    [InlineData(true, false, 60, true)]    // ... and after it
+    [InlineData(true, false, -60, false)]  // an earlier session's find
+    [InlineData(true, true, 60, false)]    // mapped with the DSS
+    [InlineData(false, false, 60, false)]  // not valuable
+    public void IsNewValuable_IsValuableNotMappedAndFoundThisSession(bool valuable, bool mapped, int scannedAfter, bool isNew)
+    {
+        var body = new ExplorerBody
+        {
+            IsValuable = valuable,
+            IsMapped = mapped,
+            // As SQLite returns it: Kind=Unspecified
+            DateScanned = DateTime.SpecifyKind(SessionStart.AddSeconds(scannedAfter), DateTimeKind.Unspecified)
+        };
+
+        Assert.Equal(isNew, ExplorerItemViewModel.IsNewValuable(body, SessionStart));
+        Assert.False(ExplorerItemViewModel.IsNewValuable(body, null));
     }
 
     [Fact]

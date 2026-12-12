@@ -14,14 +14,14 @@ internal sealed class ExplorerJournalProcessor
     private static readonly string[] Markers =
     [
         "\"Scan\"", "SAAScanComplete", "ExplorationData", "\"Died\"",
-        "FSDJump", "\"Location\"", "CarrierJump"
+        "FSDJump", "\"Location\"", "CarrierJump", "LoadGame"
     ];
 
     // The events Apply handles: the host names each live line's event, so these skip the scan
     private static readonly HashSet<string> Events = new(StringComparer.Ordinal)
     {
         "Scan", "SAAScanComplete", "SellExplorationData", "MultiSellExplorationData", "Died",
-        "FSDJump", "Location", "CarrierJump"
+        "FSDJump", "Location", "CarrierJump", "LoadGame"
     };
 
     private readonly Dictionary<(long SystemAddress, int BodyId), ExplorerBody> _bodies = new();
@@ -33,8 +33,19 @@ internal sealed class ExplorerJournalProcessor
     private string? _currentSystem;
     private long? _currentSystemAddress;
 
-    public ExplorerJournalProcessor(IEnumerable<ExplorerBody> existing)
+    /// <summary>
+    /// When the game was last loaded (the latest LoadGame, UTC): planets scanned since then are this
+    /// session's finds. Null until a LoadGame is read.
+    /// </summary>
+    public DateTime? SessionStart { get; private set; }
+
+    /// <summary>A later LoadGame was read since the last <see cref="AcceptChanges"/>.</summary>
+    public bool IsSessionStartChanged { get; private set; }
+
+    public ExplorerJournalProcessor(IEnumerable<ExplorerBody> existing, DateTime? sessionStart = null)
     {
+        SessionStart = sessionStart;
+
         foreach (var body in existing.OrderBy(b => b.Id))
         {
             _bodies[(body.SystemAddress, body.BodyId)] = body;
@@ -53,6 +64,18 @@ internal sealed class ExplorerJournalProcessor
     {
         _added.Clear();
         _modified.Clear();
+        IsSessionStartChanged = false;
+    }
+
+    /// <summary>The latest LoadGame in <paramref name="lines"/> (UTC), or null: only those lines are parsed.</summary>
+    public static DateTime? FindSessionStart(IEnumerable<string> lines)
+    {
+        var processor = new ExplorerJournalProcessor([]);
+        foreach (var line in lines)
+            if (line.Contains("\"LoadGame\"", StringComparison.Ordinal))
+                processor.ApplyParsed(line);
+
+        return processor.SessionStart;
     }
 
     /// <summary>A line read from a journal file: a substring check stands in for its event name.</summary>
@@ -109,6 +132,9 @@ internal sealed class ExplorerJournalProcessor
                     break;
                 case "Died":
                     OnDied();
+                    break;
+                case "LoadGame":
+                    StartSession(timestamp.Value);
                     break;
                 case "FSDJump":
                 case "Location":
@@ -176,6 +202,19 @@ internal sealed class ExplorerJournalProcessor
 
         AddUnsold(body);
         MarkModified(body);
+    }
+
+    /// <summary>
+    /// A LoadGame at <paramref name="timestamp"/> (UTC). Journals are read in order; an older one (files
+    /// read again) never moves the session back.
+    /// </summary>
+    public void StartSession(DateTime timestamp)
+    {
+        if (SessionStart is { } start && timestamp <= start)
+            return;
+
+        SessionStart = timestamp;
+        IsSessionStartChanged = true;
     }
 
     private void OnMapped(JsonElement root, DateTime timestamp)

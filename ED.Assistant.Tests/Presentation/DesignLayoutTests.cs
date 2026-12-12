@@ -535,7 +535,7 @@ public sealed partial class DesignLayoutTests
         var view = XDocument.Load(path).Root!;
 
         var badge = Assert.Single(view.Descendants(Avalonia + "Border"), e => (string?)e.Attribute("Classes") == "new-badge");
-        Assert.Equal("{Binding IsValuable}", (string?)badge.Attribute("IsVisible"));
+        Assert.Equal("{Binding IsNew}", (string?)badge.Attribute("IsVisible"));
         Assert.Equal("NEW", (string?)Assert.Single(badge.Elements(Avalonia + "TextBlock")).Attribute("Text"));
 
         // Right after the name, not at the far end of the column
