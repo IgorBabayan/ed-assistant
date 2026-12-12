@@ -495,6 +495,70 @@ public sealed partial class DesignLayoutTests
     }
 
     [Fact]
+    public void Exobiology_Groups_AreCards_LikeTheExobiologyRoute()
+    {
+        XNamespace icons = "clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia";
+        var view = Load("Presentation/Views/Exobiology/ExobiologyView.axaml");
+
+        var cards = view.Descendants(Avalonia + "Border")
+            .Where(e => (string?)e.Attribute("Classes") == "bio-group-card")
+            .ToArray();
+        Assert.Equal(2, cards.Length);
+
+        var groups = new[]
+        {
+            (Group: "Collected", Title: "COLLECTED", Icon: "FlaskOutline", Empty: "No collected species for this body."),
+            (Group: "NotCollected", Title: "NOT COLLECTED", Icon: "AccessPoint", Empty: "No remaining species for this body."),
+        };
+        foreach (var (card, g) in cards.Zip(groups))
+        {
+            var expanded = $"{{Binding Is{g.Group}Expanded}}";
+            Assert.Equal(expanded, (string?)card.Attribute("Classes.expanded"));
+
+            // The header opens and closes the card, and the page remembers it
+            var header = Assert.Single(card.Descendants(Avalonia + "ToggleButton"), e => (string?)e.Attribute("Classes") == "bio-group");
+            Assert.Equal(expanded, (string?)header.Attribute("IsChecked"));
+
+            var headerIcons = header.Descendants(icons + "MaterialIcon").ToArray();
+            Assert.Equal("bio-chevron", (string?)headerIcons[0].Attribute("Classes"));
+            Assert.Equal("ChevronRight", (string?)headerIcons[0].Attribute("Kind"));
+            var badge = Assert.Single(header.Descendants(Avalonia + "Border"), e => (string?)e.Attribute("Classes") == "bio-group-badge");
+            Assert.Equal(g.Icon, (string?)Assert.Single(badge.Elements(icons + "MaterialIcon")).Attribute("Kind"));
+            Assert.Single(header.Descendants(Avalonia + "Rectangle"), e => (string?)e.Attribute("Classes") == "bio-group-divider");
+
+            Assert.Equal(g.Title, (string?)Assert.Single(header.Descendants(Avalonia + "TextBlock"),
+                e => (string?)e.Attribute("Classes") == "bio-group-title").Attribute("Text"));
+            Assert.Single(header.Descendants(Avalonia + "TextBlock"), e => (string?)e.Attribute("Classes") == "bio-group-subtitle");
+            var pill = Assert.Single(header.Descendants(Avalonia + "Border"), e => (string?)e.Attribute("Classes") == "bio-group-pill");
+            Assert.Equal($"{{Binding {g.Group}Summary}}", (string?)pill.Descendants(Avalonia + "TextBlock").Single().Attribute("Text"));
+
+            // The species live in the card, under a divider, shown only while it is open
+            var list = Assert.Single(card.Descendants(Avalonia + "ItemsControl"));
+            Assert.Equal($"{{Binding {g.Group}}}", (string?)list.Attribute("ItemsSource"));
+            var body = list.Parent!;
+            Assert.Equal(expanded, (string?)body.Attribute("IsVisible"));
+            Assert.Equal("bio-group-separator", (string?)body.Elements().First().Attribute("Classes"));
+            Assert.Contains(body.Elements(Avalonia + "TextBlock"), e => (string?)e.Attribute("Text") == g.Empty);
+        }
+
+        // The old bars and the divider between them are gone
+        var classes = view.Descendants().Select(e => (string?)e.Attribute("Classes")).ToArray();
+        Assert.DoesNotContain("bio-separator", classes);
+        Assert.DoesNotContain(classes, c => c?.StartsWith("bio-section", StringComparison.Ordinal) == true);
+
+        // Every part is styled, the chevron turns with the header, and the header stays still when pressed
+        var styles = view.Element(Avalonia + "UserControl.Styles")!.Elements(Avalonia + "Style").ToArray();
+        var selectors = styles.Select(s => (string?)s.Attribute("Selector")).ToArray();
+        foreach (var part in new[] { "Border.bio-group-card", "Border.bio-group-card.expanded", "ToggleButton.bio-group", "Border.bio-group-badge",
+                     "Rectangle.bio-group-divider", "TextBlock.bio-group-title", "TextBlock.bio-group-subtitle", "Border.bio-group-pill",
+                     "Rectangle.bio-group-separator", "ToggleButton.bio-group:checked materialIcons|MaterialIcon.bio-chevron" })
+            Assert.Contains(part, selectors);
+        var pressed = Assert.Single(styles, s => (string?)s.Attribute("Selector") == "ToggleButton.bio-group:pressed");
+        Assert.Equal("{x:Null}", (string?)Assert.Single(pressed.Elements(Avalonia + "Setter"),
+            e => (string?)e.Attribute("Property") == "RenderTransform").Attribute("Value"));
+    }
+
+    [Fact]
     public void Evaluator_HasTheDesignLayout()
     {
         var view = Load("Presentation/Views/Evaluator/EvaluatorView.axaml");

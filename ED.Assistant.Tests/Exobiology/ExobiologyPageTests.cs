@@ -375,6 +375,17 @@ public sealed class ExobiologyPageTests
     }
 
     [Fact]
+    public void Card_GroupPills_CountTheSpeciesOfEachGroup()
+    {
+        var cards = ExobiologyFilter.Apply(Planets(), null, null, null, null, false);
+
+        Assert.Equal("2 species", cards[0].CollectedSummary);
+        Assert.Equal("0 species", cards[0].NotCollectedSummary);
+        Assert.Equal("0 species", cards[1].CollectedSummary);
+        Assert.Equal($"{cards[1].NotCollectedCount} species", cards[1].NotCollectedSummary);
+    }
+
+    [Fact]
     public void Page_KeepsClosedGroupsAcrossJournalUpdates()
     {
         using var vm = CreateViewModel();

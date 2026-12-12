@@ -1,3 +1,4 @@
+using System.Globalization;
 using ED.Assistant.Presentation.Helpers.Exobiology;
 using ED.Assistant.Presentation.ViewModels.System;
 
@@ -66,7 +67,15 @@ public sealed partial class ExobiologyPlanetCardViewModel : ObservableObject
 
 	public int NotCollectedCount => NotCollected.Count;
 
+	/// <summary>The "Collected" card's pill: "2 species".</summary>
+	public string CollectedSummary => SpeciesText(Collected.Count);
+
+	/// <summary>The "Not Collected" card's pill: "3 species".</summary>
+	public string NotCollectedSummary => SpeciesText(NotCollected.Count);
+
 	public bool HasCollected => Collected.Count > 0;
 
 	public bool HasNotCollected => NotCollected.Count > 0;
+
+	private static string SpeciesText(int count) => count.ToString(CultureInfo.InvariantCulture) + " species";
 }
