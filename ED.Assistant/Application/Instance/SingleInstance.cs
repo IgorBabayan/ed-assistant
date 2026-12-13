@@ -62,7 +62,7 @@ internal sealed class SingleInstance : IDisposable
 	/// or shutting down (pipe closed, lock not released yet, e.g. right after an update restarts the app).
 	/// </remarks>
 	public static SingleInstance? Claim(string lockDirectory, string pipeName,
-		int attempts = 10, TimeSpan? retryDelay = null, TimeSpan? connectTimeout = null)
+		int attempts = 30, TimeSpan? retryDelay = null, TimeSpan? connectTimeout = null)
 	{
 		var delay = retryDelay ?? TimeSpan.FromMilliseconds(250);
 		var timeout = connectTimeout ?? TimeSpan.FromMilliseconds(500);
@@ -105,7 +105,7 @@ internal sealed class SingleInstance : IDisposable
 	public void Listen(Action onActivate)
 	{
 		ObjectDisposedException.ThrowIf(_disposed, this);
-		if (_listener is not null)
+		if (_listener is not null || _stop.IsCancellationRequested)
 			throw new InvalidOperationException("Already listening.");
 
 		RemoveStaleSocket();
@@ -233,11 +233,15 @@ internal sealed class SingleInstance : IDisposable
 	[return: MarshalAs(UnmanagedType.Bool)]
 	private static extern bool AllowSetForegroundWindow(int processId);
 
-	public void Dispose()
+	/// <summary>
+	/// Stops answering later starts but keeps the lock. Call it as soon as the app begins shutting down: a start
+	/// that comes in meanwhile (an update relaunching the app) must not be told to quit by a copy that is leaving.
+	/// It finds no answer instead and waits in <see cref="Claim"/> until the lock is free.
+	/// </summary>
+	public void StopListening()
 	{
-		if (_disposed)
+		if (_stop.IsCancellationRequested)
 			return;
-		_disposed = true;
 
 		_stop.Cancel();
 		try
@@ -247,7 +251,15 @@ internal sealed class SingleInstance : IDisposable
 		catch (AggregateException)
 		{
 		}
+	}
 
+	public void Dispose()
+	{
+		if (_disposed)
+			return;
+		_disposed = true;
+
+		StopListening();
 		_stop.Dispose();
 		// Last: a new start may take over as soon as the lock goes
 		_lock.Dispose();
