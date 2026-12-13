@@ -75,6 +75,9 @@ public sealed record OverlayBodyRow
 	public int BioInProgress { get; init; }
 
 	public bool HasBio => BioTotal > 0;
+
+	/// <summary>The species still to collect, by name (Exobiology page builder); empty before the catalogue is read.</summary>
+	public OverlaySpeciesList Species { get; init; } = OverlaySpeciesList.Empty;
 	public bool IsBioComplete => HasBio && BioCollected >= BioTotal;
 
 	/// <summary>"2 / 4"; "–" when the body has no biology.</summary>
@@ -141,7 +144,9 @@ public sealed class OverlayExplorationDisplay : IEquatable<OverlayExplorationDis
 	/// <param name="state">The journal state (a snapshot: read only).</param>
 	/// <param name="showsMapping">The Explorer plugin runs.</param>
 	/// <param name="focus">Where the commander is and what is on screen, from Status.json.</param>
-	public static OverlayExplorationDisplay From(JournalState state, bool showsMapping, OverlayFocus focus)
+	/// <param name="species">The species still to collect per body (<see cref="OverlaySpeciesBuilder"/>); null lists none.</param>
+	public static OverlayExplorationDisplay From(JournalState state, bool showsMapping, OverlayFocus focus,
+		IReadOnlyDictionary<int, OverlaySpeciesList>? species = null)
 	{
 		var system = state.FSDJump?.StarSystem ?? state.Location?.StarSystem;
 		if (string.IsNullOrWhiteSpace(system) || state.CurrentSystemAddress is not { } address)
@@ -226,7 +231,8 @@ public sealed class OverlayExplorationDisplay : IEquatable<OverlayExplorationDis
 				Mapping = mapping,
 				BioTotal = total,
 				BioCollected = collected,
-				BioInProgress = inProgress
+				BioInProgress = inProgress,
+				Species = species is not null && species.TryGetValue(body.BodyId, out var open) ? open : OverlaySpeciesList.Empty
 			}, value));
 
 			if (value > bestValue)

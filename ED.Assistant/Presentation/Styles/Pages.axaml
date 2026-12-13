@@ -496,6 +496,21 @@
 	<Style Selector="TextBlock.ed-text.overlay-bio-count.none">
 		<Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
 	</Style>
+	<!-- Species still to collect, under their planet (past the picture) -->
+	<Style Selector="ItemsControl.overlay-species">
+		<Setter Property="Margin" Value="42,0,0,0"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.overlay-species-more">
+		<Setter Property="Margin" Value="42,0,0,0"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.overlay-species-status">
+		<Setter Property="Foreground" Value="{StaticResource PrimaryAccentBrush}"/>
+		<Setter Property="MinWidth" Value="58"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.overlay-species-status.in-progress">
+		<Setter Property="Foreground" Value="{StaticResource FavoriteBrush}"/>
+	</Style>
 	<Style Selector="WrapPanel.overlay-legend">
 		<Setter Property="Margin" Value="8,0,0,0"/>
 	</Style>

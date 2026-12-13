@@ -879,6 +879,10 @@ public sealed partial class DesignLayoutTests
         Assert.Contains(window.Descendants(), e => (string?)e.Attribute("IsVisible") == "{Binding ShowsMapping}");
         Assert.Contains(window.Descendants(Avalonia + "ItemsControl"), e => (string?)e.Attribute("ItemsSource") == "{Binding Dots}");
 
+        // The species still to collect under each planet, by name
+        var species = Assert.Single(window.Descendants(Avalonia + "ItemsControl"), e => (string?)e.Attribute("ItemsSource") == "{Binding Species.Items}");
+        Assert.Equal("{Binding Species.HasItems}", (string?)species.Attribute("IsVisible"));
+
         // An empty popup says what it is for
         var empty = Assert.Single(window.Descendants(Avalonia + "TextBlock"), e => (string?)e.Attribute("Text") == "{Binding EmptyText}");
         Assert.Equal("{Binding !Exploration.HasRows}", (string?)empty.Attribute("IsVisible"));

@@ -1,8 +1,10 @@
+using ED.Assistant.Application.Catalog;
 using ED.Assistant.Application.Overlay;
 using ED.Assistant.Application.State;
 using ED.Assistant.Application.Status;
 using ED.Assistant.Domain.Events;
 using ED.Assistant.Domain.Status;
+using ED.Assistant.Domain.Types;
 using ED.Assistant.Plugins;
 using ED.Assistant.Presentation.Helpers.Overlay;
 using ED.Assistant.Presentation.ViewModels.Overlay;
@@ -32,6 +34,18 @@ public sealed class ExplorationOverlayViewModelTests
         public Task StartAsync(string journalFolder, CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task StopAsync() => Task.CompletedTask;
         public void Dispose() { }
+    }
+
+    private sealed class FakeCatalog : IGenusCatalog
+    {
+        public int Reads { get; private set; }
+        public Task<IReadOnlyList<Data.Biology.Genus>> GetAllAsync(CancellationToken cancellationToken = default)
+        {
+            Reads++;
+            return Task.FromResult<IReadOnlyList<Data.Biology.Genus>>([]);
+        }
+        public Task<IReadOnlyDictionary<string, Data.Biology.Genus>> GetByCodexNameAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyDictionary<string, Data.Biology.Genus>>(new Dictionary<string, Data.Biology.Genus>());
     }
 
     private readonly JournalStateStore _state = new();
@@ -164,6 +178,35 @@ public sealed class ExplorationOverlayViewModelTests
         {
             folder.Delete(recursive: true);
         }
+    }
+
+    [Fact]
+    public async Task Species_StillToCollectAreNamed_OnceTheCatalogueIsRead()
+    {
+        var state = InSystem("Tir", (5, 1));
+        state.Organics.Add(new ScanOrganicEvent
+        {
+            BodyId = 5, SystemAddress = Address, SpeciesId = "$Codex_Ent_Bacterial_12_Name;", Species = "Bacterium Cerbrus",
+            GenusId = "$Codex_Ent_Bacterial_Genus_Name;", Genus = "Bacterium", ScanType = (string)ScanType.Sample
+        });
+        _state.Update(state);
+        var catalog = new FakeCatalog();
+        using var vm = new ExplorationOverlayViewModel(_state, _store, status: _status, genusCatalog: catalog)
+            { OnUIThread = action => action() };
+
+        vm.Activate();
+        await vm.LoadCatalogAsync(catalog);
+
+        var line = Assert.Single(Assert.Single(vm.Exploration.Rows).Species.Items);
+        Assert.Equal(("Bacterium Cerbrus", "1/3"), (line.Name, line.Status));
+
+        // Read once, kept when the popup opens again
+        vm.Deactivate();
+        vm.Activate();
+        Assert.Equal(2, catalog.Reads);   // the explicit load above, then the first Activate's
+        vm.Deactivate();
+        vm.Activate();
+        Assert.Equal(2, catalog.Reads);
     }
 
     [Fact]
