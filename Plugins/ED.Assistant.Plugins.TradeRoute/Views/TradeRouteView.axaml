@@ -1,0 +1,300 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:materialIcons="using:Material.Icons.Avalonia"
+             xmlns:views="using:ED.Assistant.Plugins.TradeRoute.Views"
+             xmlns:trade="using:ED.Assistant.Plugins.TradeRoute.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="1402" d:DesignHeight="780"
+             x:Class="ED.Assistant.Plugins.TradeRoute.Views.TradeRouteView"
+             x:DataType="trade:TradeRouteViewModel">
+    <!-- Laid out like the host's pages: the ed-* classes and brushes come from the host theme,
+         so they are looked up at run time (DynamicResource). The loop cards are the Exobiology route's group cards. -->
+    <UserControl.Styles>
+        <!-- Groups: a card per loop; its header holds the chevron (turns down when open), a badge, the title
+             over a subtitle and a pill with the profit. The hops open inside the card, under a divider. -->
+        <Style Selector="Border.trade-group-card">
+            <Setter Property="Background" Value="{DynamicResource HeaderBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+        <Style Selector="Border.trade-group-card.expanded">
+            <Setter Property="BorderBrush" Value="{DynamicResource TimelineConnectorBrush}"/>
+            <Setter Property="BoxShadow" Value="0 0 14 0 #3326D4EF"/>
+        </Style>
+        <!-- The theme shrinks a pressed button to 98%: on a row this wide that pulls its left edge (and the chevron)
+             out from under the pointer, so the press is dropped. Keep the header still. -->
+        <Style Selector="Button.trade-group:pressed">
+            <Setter Property="RenderTransform" Value="{x:Null}"/>
+        </Style>
+        <Style Selector="Button.trade-group">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="16,12"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <!-- The theme paints a button's presenter itself: keep the card showing through -->
+        <Style Selector="Button.trade-group /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Button.trade-group:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SecondaryButtonBackgroundBrush}"/>
+        </Style>
+        <Style Selector="Border.trade-group-badge">
+            <Setter Property="Width" Value="44"/>
+            <Setter Property="Height" Value="44"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Background" Value="{DynamicResource EventIconBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource EventIconBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Border.trade-group-badge > materialIcons|MaterialIcon">
+            <Setter Property="Width" Value="24"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryAccentBrush}"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Rectangle.trade-group-divider">
+            <Setter Property="Width" Value="1"/>
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Fill" Value="{DynamicResource DividerBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.trade-group-title">
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="LetterSpacing" Value="2"/>
+            <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.trade-group-subtitle">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="LetterSpacing" Value="2"/>
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+        </Style>
+        <Style Selector="Border.trade-group-pill">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="Padding" Value="16,5"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Rectangle.trade-group-separator">
+            <Setter Property="Height" Value="1"/>
+            <Setter Property="Fill" Value="{DynamicResource DividerBrush}"/>
+            <Setter Property="Margin" Value="-12,0,-12,10"/>
+        </Style>
+        <Style Selector="Button.trade-group materialIcons|MaterialIcon.trade-chevron">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+            <Setter Property="RenderTransform" Value="rotate(0deg)"/>
+            <Setter Property="Transitions">
+                <Transitions>
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="CubicEaseOut"/>
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.trade-group.expanded materialIcons|MaterialIcon.trade-chevron">
+            <Setter Property="RenderTransform" Value="rotate(90deg)"/>
+        </Style>
+        <!-- A hop: the Exobiology route's planet row -->
+        <Style Selector="Border.trade-hop">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundAltBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource CardCornerRadius}"/>
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+        </Style>
+        <Style Selector="TextBlock.trade-number">
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.trade-message">
+            <Setter Property="Foreground" Value="{DynamicResource SecondaryTextBrush}"/>
+        </Style>
+        <Style Selector="TextBlock.trade-message.error">
+            <Setter Property="Foreground" Value="#EF5350"/>
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.DataTemplates>
+        <!-- One hop, as Spansh lists it: FROM, TO (station over its system, click the system to copy it for the
+             galaxy map), DISTANCE, COMMODITY, BUY, SELL, PROFIT, SUPPLY, DEMAND, UPDATED -->
+        <DataTemplate DataType="trade:TradeHopRow">
+            <Border Classes="trade-hop">
+                <Grid ColumnDefinitions="1.4*,1.4*,112,1.3*,84,84,90,76,76,104" ColumnSpacing="12">
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock Classes="ed-text s14 bold" TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding SourceStation}" Text="{Binding SourceStation}"/>
+                        <views:CopyableText Classes="ed-text s12 muted" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis"
+                                            ToolTip.Tip="Click to copy, then paste into the galaxy map"
+                                            Text="{Binding SourceSystem}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock Classes="ed-text s14 bold" TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding DestinationStation}" Text="{Binding DestinationStation}"/>
+                        <views:CopyableText Classes="ed-text s12 muted" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis"
+                                            ToolTip.Tip="Click to copy, then paste into the galaxy map"
+                                            Text="{Binding DestinationSystem}"/>
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Classes="ed-text s14 trade-number" Text="{Binding Distance}"/>
+                    <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <materialIcons:MaterialIcon Kind="PackageVariantClosed" Width="16" Height="16"
+                                                    Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        <TextBlock Classes="ed-text s14" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   Text="{Binding Commodity}"/>
+                    </StackPanel>
+                    <TextBlock Grid.Column="4" Classes="ed-text s14 trade-number" Text="{Binding BuyPrice}"/>
+                    <TextBlock Grid.Column="5" Classes="ed-text s14 trade-number" Text="{Binding SellPrice}"/>
+                    <TextBlock Grid.Column="6" Classes="ed-text s14 bold trade-number"
+                               Foreground="{DynamicResource PrimaryAccentBrush}" Text="{Binding Profit}"/>
+                    <TextBlock Grid.Column="7" Classes="ed-text s14 trade-number" Text="{Binding Supply}"/>
+                    <TextBlock Grid.Column="8" Classes="ed-text s14 trade-number" Text="{Binding Demand}"/>
+                    <TextBlock Grid.Column="9" Classes="ed-text s13 muted trade-number"
+                               ToolTip.Tip="{Binding UpdatedTip}" Text="{Binding Updated}"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- A loop: a group card like the Exobiology route's; its hops are built only while it is open -->
+        <DataTemplate DataType="trade:TradeLoopRow">
+            <Border Classes="trade-group-card" Classes.expanded="{Binding IsExpanded}">
+                <StackPanel>
+                    <Button Classes="trade-group"
+                            Classes.expanded="{Binding IsExpanded}"
+                            Command="{Binding ToggleCommand}">
+                        <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="16">
+                            <materialIcons:MaterialIcon Grid.Column="0" Classes="trade-chevron"
+                                                        Kind="ChevronRight" Width="22" Height="22"
+                                                        VerticalAlignment="Center"/>
+                            <Border Grid.Column="1" Classes="trade-group-badge">
+                                <materialIcons:MaterialIcon Kind="Autorenew"/>
+                            </Border>
+                            <Rectangle Grid.Column="2" Classes="trade-group-divider"/>
+                            <StackPanel Grid.Column="3" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Classes="trade-group-title" Text="{Binding Title}"/>
+                                <TextBlock Classes="trade-group-subtitle" TextTrimming="CharacterEllipsis" Text="{Binding Subtitle}"/>
+                            </StackPanel>
+                            <Border Grid.Column="4" Classes="trade-group-pill">
+                                <TextBlock Classes="ed-text s14" Text="{Binding ProfitText}"/>
+                            </Border>
+                        </Grid>
+                    </Button>
+                    <StackPanel IsVisible="{Binding IsExpanded}" Margin="12,0,12,8">
+                        <Rectangle Classes="trade-group-separator"/>
+                        <Grid ColumnDefinitions="1.4*,1.4*,112,1.3*,84,84,90,76,76,104" ColumnSpacing="12" Margin="13,0,13,6">
+                            <TextBlock Grid.Column="0" Classes="ed-column-title" Text="FROM"/>
+                            <TextBlock Grid.Column="1" Classes="ed-column-title" Text="TO"/>
+                            <TextBlock Grid.Column="2" Classes="ed-column-title" HorizontalAlignment="Right" Text="DISTANCE (LY)"/>
+                            <TextBlock Grid.Column="3" Classes="ed-column-title" Text="COMMODITY"/>
+                            <TextBlock Grid.Column="4" Classes="ed-column-title" HorizontalAlignment="Right" Text="BUY"/>
+                            <TextBlock Grid.Column="5" Classes="ed-column-title" HorizontalAlignment="Right" Text="SELL"/>
+                            <TextBlock Grid.Column="6" Classes="ed-column-title" HorizontalAlignment="Right" Text="PROFIT / T"/>
+                            <TextBlock Grid.Column="7" Classes="ed-column-title" HorizontalAlignment="Right" Text="SUPPLY"/>
+                            <TextBlock Grid.Column="8" Classes="ed-column-title" HorizontalAlignment="Right" Text="DEMAND"/>
+                            <TextBlock Grid.Column="9" Classes="ed-column-title" HorizontalAlignment="Right" Text="UPDATED"/>
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Hops}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="16">
+
+        <!-- Header -->
+        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16">
+            <materialIcons:MaterialIcon Grid.Column="0" Kind="SwapHorizontalBold"
+                                        Width="44" Height="44"
+                                        Foreground="{DynamicResource HeadingTextBrush}"
+                                        VerticalAlignment="Center"/>
+
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Classes="ed-page-title" Text="Trade route"/>
+                <TextBlock Classes="ed-page-subtitle" Text="Loops of a Spansh milk run: what to buy where, where to sell it, and the profit per tonne."/>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Classes="ed-text s15 muted" HorizontalAlignment="Right" Text="{Binding Summary}"/>
+                <TextBlock Classes="ed-text s13 muted" HorizontalAlignment="Right" Text="{Binding Title}"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Import: a milk run results link only -->
+        <Border Grid.Row="1" Classes="ed-panel" Padding="16,12">
+            <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                    <TextBox Grid.Column="0" Classes="ed-search"
+                             PlaceholderText="Paste a Spansh milk run link, e.g. https://spansh.co.uk/milk-run/results/…"
+                             Text="{Binding LinkText}">
+                        <TextBox.InnerLeftContent>
+                            <materialIcons:MaterialIcon Kind="Link"
+                                                        Width="20" Height="20"
+                                                        Margin="10,0,4,0"
+                                                        Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        </TextBox.InnerLeftContent>
+                        <TextBox.KeyBindings>
+                            <KeyBinding Gesture="Enter" Command="{Binding ImportLinkCommand}"/>
+                        </TextBox.KeyBindings>
+                    </TextBox>
+                    <Button Grid.Column="1" Classes="ed-button primary"
+                            ToolTip.Tip="Fetch the milk run's loops from Spansh"
+                            Command="{Binding ImportLinkCommand}"
+                            Content="Import link"/>
+                    <Button Grid.Column="2" Classes="ed-button"
+                            IsVisible="{Binding HasRoute}"
+                            ToolTip.Tip="Forget this milk run"
+                            Command="{Binding ClearCommand}"
+                            Content="Clear"/>
+                </Grid>
+                <TextBlock Classes="ed-text s14 trade-message"
+                           Classes.error="{Binding IsError}"
+                           TextWrapping="Wrap"
+                           IsVisible="{Binding HasMessage}"
+                           Text="{Binding Message}"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Loops -->
+        <Border Grid.Row="2" Classes="ed-panel" Padding="16,12">
+            <Grid RowDefinitions="Auto,*" RowSpacing="8">
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="12,0" IsVisible="{Binding HasLoops}">
+                    <Button Grid.Column="1" Classes="ed-button"
+                            ToolTip.Tip="Open every loop, or close them all"
+                            Command="{Binding ToggleAllCommand}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <materialIcons:MaterialIcon Kind="UnfoldMoreHorizontal" Width="18" Height="18"/>
+                            <TextBlock Text="Open / close all" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </Grid>
+
+                <Panel Grid.Row="1">
+                    <TextBlock Classes="ed-text s15 muted" Margin="12,8" TextWrapping="Wrap"
+                               IsVisible="{Binding !HasRoute}"
+                               Text="Run a milk run search on spansh.co.uk (Trade → Milk run), then paste the results page's link above."/>
+
+                    <!-- Searches can ask for many loops: only the cards on screen are built -->
+                    <ScrollViewer Classes="ed-scroll" IsVisible="{Binding HasLoops}"
+                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl x:Name="LoopList" ItemsSource="{Binding Loops}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <VirtualizingStackPanel/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Panel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
