@@ -122,8 +122,6 @@
 												<ItemsControl.ItemTemplate>
 													<DataTemplate x:DataType="overlay:OverlayBioDot">
 														<Panel Width="13" Height="13">
-															<materialIcons:MaterialIcon Classes="overlay-ok" Kind="CheckCircle" Width="13" Height="13"
-															                            IsVisible="{Binding IsCollected}"/>
 															<Ellipse Classes="overlay-ring in-progress" Width="11" Height="11"
 															         IsVisible="{Binding IsInProgress}"/>
 															<Ellipse Classes="overlay-ring" Width="11" Height="11"
@@ -153,10 +151,6 @@
 					<StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding Exploration.ShowsMapping}">
 						<Ellipse Classes="overlay-ring" Width="11" Height="11"/>
 						<TextBlock Classes="ed-text s12 muted" Text="Not mapped"/>
-					</StackPanel>
-					<StackPanel Orientation="Horizontal" Spacing="4">
-						<materialIcons:MaterialIcon Classes="overlay-ok" Kind="CheckCircle" Width="12" Height="12"/>
-						<TextBlock Classes="ed-text s12 muted" Text="Collected"/>
 					</StackPanel>
 					<StackPanel Orientation="Horizontal" Spacing="4">
 						<Ellipse Classes="overlay-ring in-progress" Width="11" Height="11"/>

@@ -51,7 +51,7 @@ public sealed class OverlayExplorationDisplayTests
     }
 
     [Fact]
-    public void Biology_CollectedInProgressAndRemaining_PerBody()
+    public void Biology_OnlyTheSamplesStillToDoHaveDots_PerBody()
     {
         var state = State();
         Planet(state, 3, "C 1", "Earthlike body");
@@ -67,9 +67,9 @@ public sealed class OverlayExplorationDisplayTests
         Assert.Equal((4, 2, 1), (row.BioTotal, row.BioCollected, row.BioInProgress));
         Assert.Equal("2 / 4", row.BioText);
         Assert.False(row.IsBioComplete);
-        Assert.Equal(new[] { true, true, false, false }, row.Dots.Select(d => d.IsCollected));
-        Assert.Equal(new[] { false, false, true, false }, row.Dots.Select(d => d.IsInProgress));
-        Assert.True(row.Dots[3].IsRemaining);
+        // Collected species get no dot: one in progress, one still to find
+        Assert.Equal(new[] { true, false }, row.Dots.Select(d => d.IsInProgress));
+        Assert.True(row.Dots[1].IsRemaining);
     }
 
     [Fact]
@@ -84,9 +84,29 @@ public sealed class OverlayExplorationDisplayTests
 
         Assert.Equal(4, display.BioSignalCount);
         Assert.Equal(3, display.Rows.Single(r => r.BodyId == 1).BioTotal);
-        var sampled = display.Rows.Single(r => r.BodyId == 2);
-        Assert.True(sampled.IsBioComplete);
-        Assert.Equal("1 / 1", sampled.BioText);
+        // Body 2 has all its species: it leaves the list, its signal still counts
+        Assert.DoesNotContain(display.Rows, r => r.BodyId == 2);
+    }
+
+    [Fact]
+    public void FullyCollectedBodies_Leave_UnlessTheExplorerPluginStillHasThemToMap()
+    {
+        var state = State();
+        Planet(state, 1, "C 2", "High metal content body", "Terraformable");
+        Planet(state, 2, "C 4", "Rocky body");
+        Signals(state, 1, "C 2", saa: 1);
+        Signals(state, 2, "C 4", saa: 1);
+        Organic(state, 1, "$Species_A;", (string)ScanType.Analyse);
+        Organic(state, 2, "$Species_A;", (string)ScanType.Analyse);
+        state.MappedBodies.Add(2);
+
+        Assert.False(Build(state).HasRows);
+
+        // Explorer: C 2 is still to map, so it stays (all collected, no dots); C 4 is done
+        var row = Assert.Single(Build(state, explorer: true).Rows);
+        Assert.Equal(("C 2", true, OverlayMapping.NotMapped), (row.Name, row.IsBioComplete, row.Mapping));
+        Assert.Empty(row.Dots);
+        Assert.Equal(2, Build(state, explorer: true).BioSignalCount);
     }
 
     [Fact]

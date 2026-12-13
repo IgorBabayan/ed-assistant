@@ -15,14 +15,13 @@ public enum OverlayMapping
 	Mapped
 }
 
-/// <summary>One biological signal of a body: collected (three samples), being sampled, or still to find.</summary>
-public sealed record OverlayBioDot(bool IsCollected, bool IsInProgress)
+/// <summary>One biological signal of a body still to collect: being sampled (one or two samples), or still to find.</summary>
+public sealed record OverlayBioDot(bool IsInProgress)
 {
-	public static OverlayBioDot Collected { get; } = new(true, false);
-	public static OverlayBioDot InProgress { get; } = new(false, true);
-	public static OverlayBioDot Remaining { get; } = new(false, false);
+	public static OverlayBioDot InProgress { get; } = new(true);
+	public static OverlayBioDot Remaining { get; } = new(false);
 
-	public bool IsRemaining => !IsCollected && !IsInProgress;
+	public bool IsRemaining => !IsInProgress;
 }
 
 /// <summary>A row of the overlay's body list: picture, name and kind, mapping, and biology.</summary>
@@ -83,20 +82,21 @@ public sealed record OverlayBodyRow
 		? $"{BioCollected.ToString(CultureInfo.InvariantCulture)} / {BioTotal.ToString(CultureInfo.InvariantCulture)}"
 		: "–";
 
-	/// <summary>Collected first, then in progress, then remaining; at most <see cref="MaxDots"/>. Read once per row by the view.</summary>
+	/// <summary>
+	/// The samples still to do: in progress first, then remaining; at most <see cref="MaxDots"/>. Collected species
+	/// get no dot (the count says how many). Read once per row by the view.
+	/// </summary>
 	public IReadOnlyList<OverlayBioDot> Dots
 	{
 		get
 		{
-			var count = Math.Min(BioTotal, MaxDots);
+			var count = Math.Min(Math.Max(BioTotal - BioCollected, 0), MaxDots);
 			if (count == 0)
 				return [];
 
 			var dots = new OverlayBioDot[count];
 			for (var i = 0; i < count; i++)
-				dots[i] = i < BioCollected ? OverlayBioDot.Collected
-					: i < BioCollected + BioInProgress ? OverlayBioDot.InProgress
-					: OverlayBioDot.Remaining;
+				dots[i] = i < BioInProgress ? OverlayBioDot.InProgress : OverlayBioDot.Remaining;
 			return dots;
 		}
 	}
@@ -104,8 +104,9 @@ public sealed record OverlayBodyRow
 
 /// <summary>
 /// The overlay's exobiology and explorer list for the current system. Biology comes from the FSS and surface
-/// scans and the organic samples; mapping only while the Explorer plugin runs, which also lists every planet
-/// (without it only the bodies with biology). Built once per change of the journal state or of the focus
+/// scans and the organic samples; only the samples still to do are shown, and a body whose species are all
+/// collected leaves the list (unless the Explorer plugin still has it to map). Mapping only while the Explorer
+/// plugin runs, which also lists every other planet (without it only the bodies with biology left). Built once per change of the journal state or of the focus
 /// (surface scanner, nearby body); two equal displays compare equal, so an unchanged one isn't posted to the UI.
 /// </summary>
 public sealed class OverlayExplorationDisplay : IEquatable<OverlayExplorationDisplay>
@@ -203,12 +204,17 @@ public sealed class OverlayExplorationDisplay : IEquatable<OverlayExplorationDis
 			if ((total == 0 && !showsMapping) || (body.Scan is null && total == 0))
 				continue;
 
-			var value = BodyValues.Estimate(body.Scan)?.BestValue ?? 0;
 			var name = body.Scan?.BodyName is { Length: > 0 } scanned ? scanned : body.Name;
 			var mapping = !showsMapping ? OverlayMapping.Hidden
 				: state.MappedBodies.Contains(body.BodyId) ? OverlayMapping.Mapped
 				: SameBody(focus.MappingBody, name) ? OverlayMapping.Mapping
 				: OverlayMapping.NotMapped;
+
+			// Every species collected: nothing left to do here, unless the Explorer plugin still has it to map
+			if (total > 0 && collected >= total && mapping is OverlayMapping.Hidden or OverlayMapping.Mapped)
+				continue;
+
+			var value = BodyValues.Estimate(body.Scan)?.BestValue ?? 0;
 
 			rows.Add((new OverlayBodyRow
 			{
