@@ -9,6 +9,7 @@
     <Project Path="../Plugins/ED.Assistant.Plugins.NeuralTextToSpeech/ED.Assistant.Plugins.NeuralTextToSpeech.csproj" />
     <Project Path="../Plugins/ED.Assistant.Plugins.NoctaliaDesktopNotifier/ED.Assistant.Plugins.NoctaliaDesktopNotifier.csproj" />
     <Project Path="../Plugins/ED.Assistant.Plugins.Spansh/ED.Assistant.Plugins.Spansh.csproj" />
+    <Project Path="../Plugins/ED.Assistant.Plugins.TradeRoute/ED.Assistant.Plugins.TradeRoute.csproj" />
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="../ED.Assistant.Tests/ED.Assistant.Tests.csproj" />
