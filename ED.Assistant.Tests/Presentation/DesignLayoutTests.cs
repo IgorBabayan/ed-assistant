@@ -808,49 +808,91 @@ public sealed partial class DesignLayoutTests
         }
     }
 
-    [Fact]
-    public void Overlay_IsPinnedOnTop_WithItsOwnTitleBarUnderTheOsCloseButton()
+    [Theory]
+    [InlineData("Presentation/Views/Overlay/OverlayWindow.axaml", "CenterScreen", "OverlayWindowDecorations")]
+    [InlineData("Presentation/Views/Overlay/ExplorationOverlayWindow.axaml", "Manual", "ExplorationOverlayWindowDecorations")]
+    public void OverlayWindows_ArePinnedOnTop_AndMovedByTheirOwnTitleBar(string path, string startup, string decorations)
     {
-        var window = Load("Presentation/Views/Overlay/OverlayWindow.axaml");
+        var window = Load(path);
 
-        // On top while pinned (the pin button), at the top left corner the first time
+        // On top while pinned (the pin button)
         Assert.Equal("{Binding IsPinned}", (string?)window.Attribute("Topmost"));
-        Assert.Equal("Manual", (string?)window.Attribute("WindowStartupLocation"));
+        Assert.Equal(startup, (string?)window.Attribute("WindowStartupLocation"));
         Assert.Equal("False", (string?)window.Attribute("ShowInTaskbar"));
         Assert.Equal("Height", (string?)window.Attribute("SizeToContent"));
-        Assert.Equal("{Binding WindowWidth}", (string?)window.Attribute("Width"));
+        Assert.Equal("{Binding Opacity}", (string?)window.Descendants(Avalonia + "Border").First().Attribute("Opacity"));
 
-        // Closed by the native button, as every window of the app; moved by its own title bar
+        // Closed by the native button, as every window of the app; moved by the shared title bar
         Assert.Null(window.Attribute("WindowDecorations"));
         Assert.Equal("True", (string?)window.Attribute("ExtendClientAreaToDecorationsHint"));
-        Assert.Equal("{DynamicResource OverlayWindowDecorations}", (string?)window.Attribute("WindowDecorationsTheme"));
-        var titleBar = Assert.Single(window.Descendants(), e => (string?)e.Attribute("WindowDecorationProperties.ElementRole") == "TitleBar");
-        var titleButtons = titleBar.Descendants(Avalonia + "Button").ToArray();
-        Assert.Equal(new[] { "{Binding CycleOpacityCommand}", "{Binding TogglePinCommand}" },
-            titleButtons.Select(b => (string?)b.Attribute("Command")));
-        // Buttons in the drag region get clicks only with the "User" role
-        Assert.All(titleButtons, b => Assert.Equal("User", (string?)b.Attribute("WindowDecorationProperties.ElementRole")));
-        Assert.Contains(titleBar.Descendants(), e => (string?)e.Attribute("Text") == "{Binding Exploration.BioSignalText}");
-        var planets = Assert.Single(titleBar.Descendants(), e => (string?)e.Attribute("Text") == "{Binding Exploration.PlanetText}");
-        Assert.Equal("{Binding IsExplorerActive}", (string?)planets.Parent!.Attribute("IsVisible"));
+        Assert.Equal($"{{DynamicResource {decorations}}}", (string?)window.Attribute("WindowDecorationsTheme"));
+        var titleBar = Assert.Single(window.Descendants(), e => e.Name.LocalName == "OverlayTitleBar");
+        Assert.Equal("TitleBar", (string?)titleBar.Attribute("WindowDecorationProperties.ElementRole"));
+    }
 
-        // Planets: biology always, mapping only while the Explorer plugin runs
-        Assert.Single(window.Descendants(Avalonia + "ItemsControl"), e => (string?)e.Attribute("ItemsSource") == "{Binding Exploration.Rows}");
-        Assert.Contains(window.Descendants(), e => (string?)e.Attribute("IsVisible") == "{Binding ShowsMapping}");
-        Assert.Contains(window.Descendants(Avalonia + "ItemsControl"), e => (string?)e.Attribute("ItemsSource") == "{Binding Dots}");
-        Assert.Equal("{Binding Opacity}", (string?)window.Descendants(Avalonia + "Border").First().Attribute("Opacity"));
+    [Fact]
+    public void OverlayTitleBar_DragsFromItsEmptyParts_AndItsButtonsGetClicks()
+    {
+        var bar = Load("Presentation/Views/Overlay/OverlayTitleBar.axaml");
+
+        // Without a background the empty parts aren't hit: the window could not be moved
+        var root = bar.Elements(Avalonia + "Border").Single();
+        Assert.Equal("Transparent", (string?)root.Attribute("Background"));
+
+        var buttons = bar.Descendants(Avalonia + "Button").ToArray();
+        Assert.Equal(new[] { "{Binding CycleOpacityCommand}", "{Binding TogglePinCommand}" },
+            buttons.Select(b => (string?)b.Attribute("Command")));
+        Assert.All(buttons, b => Assert.Equal("User", (string?)b.Attribute("WindowDecorationProperties.ElementRole")));
+
+        Assert.Contains(bar.Descendants(), e => (string?)e.Attribute("Text") == "{Binding CurrentSystem.BioSignalText}");
+        var planets = Assert.Single(bar.Descendants(), e => (string?)e.Attribute("Text") == "{Binding CurrentSystem.PlanetText}");
+        Assert.Equal("{Binding CurrentSystem.HasPlanets}", (string?)planets.Parent!.Attribute("IsVisible"));
+        // The placeholder before the game is plain text: only real system names are copy links
+        Assert.Contains(bar.Descendants(Avalonia + "TextBlock"), e => (string?)e.Attribute("Text") == "{x:Static overlay:OverlaySystemDisplay.WaitingText}");
+    }
+
+    [Fact]
+    public void Overlay_KeepsRouteSamplingPluginsAndSession()
+    {
+        var window = Load("Presentation/Views/Overlay/OverlayWindow.axaml");
 
         var sections = window.Descendants().Select(e => (string?)e.Attribute("IsVisible")).OfType<string>().ToArray();
         Assert.Contains("{Binding Route.IsVisible}", sections);
         Assert.Contains("{Binding Sample.IsVisible}", sections);
         Assert.Contains("{Binding Session.IsVisible}", sections);
 
-        // The placeholder before the game is plain text: only real system names are copy links
-        Assert.Contains(window.Descendants(Avalonia + "TextBlock"), e => (string?)e.Attribute("Text") == "{x:Static overlay:OverlaySystemDisplay.WaitingText}");
-
         // Plugins' blocks (IPluginOverlaySection)
         var plugins = Assert.Single(window.Descendants(Avalonia + "ItemsControl"), e => (string?)e.Attribute("ItemsSource") == "{Binding PluginSections}");
         Assert.Equal("{Binding HasPluginSections}", (string?)plugins.Attribute("IsVisible"));
+
+        // The planets are the exobiology & explorer popup's
+        Assert.DoesNotContain(window.Descendants(), e => ((string?)e.Attribute("ItemsSource"))?.Contains("Exploration") == true);
+    }
+
+    [Fact]
+    public void ExplorationOverlay_ListsThePlanets_MappingOnlyWithTheExplorerPlugin()
+    {
+        var window = Load("Presentation/Views/Overlay/ExplorationOverlayWindow.axaml");
+
+        Assert.Equal("{Binding WindowWidth}", (string?)window.Attribute("Width"));
+        Assert.Single(window.Descendants(Avalonia + "ItemsControl"), e => (string?)e.Attribute("ItemsSource") == "{Binding Exploration.Rows}");
+        Assert.Contains(window.Descendants(), e => (string?)e.Attribute("IsVisible") == "{Binding ShowsMapping}");
+        Assert.Contains(window.Descendants(Avalonia + "ItemsControl"), e => (string?)e.Attribute("ItemsSource") == "{Binding Dots}");
+
+        // An empty popup says what it is for
+        var empty = Assert.Single(window.Descendants(Avalonia + "TextBlock"), e => (string?)e.Attribute("Text") == "{Binding EmptyText}");
+        Assert.Equal("{Binding !Exploration.HasRows}", (string?)empty.Attribute("IsVisible"));
+    }
+
+    [Fact]
+    public void Toolbar_TogglesTheExplorationOverlay()
+    {
+        var window = Load("Presentation/Views/Shell/MainWindow.axaml");
+
+        var button = Assert.Single(window.Descendants(Avalonia + "Button"),
+            e => (string?)e.Attribute("Command") == "{Binding ToggleExplorationOverlayCommand}");
+        Assert.Equal("{Binding IsExplorationOverlayOpen}", (string?)button.Attribute("Classes.active"));
+        Assert.Equal("{Binding ExplorationOverlayToolTip}", (string?)button.Attribute("ToolTip.Tip"));
     }
 
     [Fact]

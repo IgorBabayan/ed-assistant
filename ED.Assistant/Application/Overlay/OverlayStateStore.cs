@@ -10,7 +10,7 @@ namespace ED.Assistant.Application.Overlay;
 /// settings so dragging the overlay never races the Settings dialog writing its file. Read once;
 /// writes run in the background one after another, and a write already superseded is skipped.
 /// </summary>
-internal sealed class OverlayStateStore : IOverlayStateStore
+internal class OverlayStateStore : IOverlayStateStore
 {
 	internal const string FileName = "overlay.json";
 
@@ -20,7 +20,11 @@ internal sealed class OverlayStateStore : IOverlayStateStore
 	private Task _saving = Task.CompletedTask;
 
 	public OverlayStateStore(IPathFinder pathFinder)
-		: this(IOPath.Combine(IOPath.GetDirectoryName(pathFinder.GetConfigPath()) ?? string.Empty, FileName)) { }
+		: this(PathFor(pathFinder, FileName)) { }
+
+	/// <summary>A file next to the settings file.</summary>
+	protected static string PathFor(IPathFinder pathFinder, string fileName) =>
+		IOPath.Combine(IOPath.GetDirectoryName(pathFinder.GetConfigPath()) ?? string.Empty, fileName);
 
 	internal OverlayStateStore(string path) => _path = path;
 

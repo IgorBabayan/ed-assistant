@@ -191,6 +191,13 @@
 					</Button>
 
 					<Button Classes="ed-toolbar-button"
+					        Classes.active="{Binding IsExplorationOverlayOpen}"
+					        ToolTip.Tip="{Binding ExplorationOverlayToolTip}"
+					        Command="{Binding ToggleExplorationOverlayCommand}">
+						<materialIcons:MaterialIcon Classes="ed-toolbar-icon" Kind="Leaf" Width="24" Height="24"/>
+					</Button>
+
+					<Button Classes="ed-toolbar-button"
 					        ToolTip.Tip="Reload journal"
 					        Command="{Binding LoadCommand}">
 						<Image Source="/Assets/UI/Icons/toolbar-refresh.png" Width="30" Height="30"/>

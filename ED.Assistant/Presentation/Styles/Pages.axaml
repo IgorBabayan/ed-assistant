@@ -423,6 +423,10 @@
 		<Setter Property="BorderBrush" Value="{StaticResource DividerBrush}"/>
 		<Setter Property="BorderThickness" Value="0,0,0,1"/>
 	</Style>
+	<!-- Main window toolbar: the exobiology & explorer popup's button -->
+	<Style Selector="materialIcons|MaterialIcon.ed-toolbar-icon">
+		<Setter Property="Foreground" Value="{StaticResource OverlayCollectedBrush}"/>
+	</Style>
 	<Style Selector="materialIcons|MaterialIcon.overlay-title-icon">
 		<Setter Property="Foreground" Value="{StaticResource PrimaryAccentBrush}"/>
 		<Setter Property="VerticalAlignment" Value="Center"/>

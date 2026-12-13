@@ -1,131 +1,17 @@
-using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Threading;
+using Avalonia.Platform;
 using ED.Assistant.Presentation.ViewModels.Overlay;
 using ED.Assistant.Presentation.Views.Overlay;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ED.Assistant.Application.Overlay;
 
-/// <summary>
-/// Owns the overlay window. Closing it (toolbar button or its title bar) is remembered; when the main
-/// window closes the overlay closes with it but stays "open" for the next start, so the app
-/// still exits with its last window and the overlay comes back where it was.
-/// </summary>
-internal sealed class OverlayService : IOverlayService
+/// <summary>The overlay: route, sampling, the blocks of the app and its plugins, the session. Centred the first time.</summary>
+internal sealed class OverlayService(IServiceProvider services, IOverlayStateStore store) : OverlayWindowService(store)
 {
-	private readonly IServiceProvider _services;
-	private readonly IOverlayStateStore _store;
+	protected override Window CreateWindow(IOverlayWindowViewModel viewModel) => new OverlayWindow { DataContext = viewModel };
 
-	private OverlayWindow? _window;
-	private OverlayViewModel? _viewModel;
-	private bool _closingWithApp;
-	private bool _mainWindowHooked;
+	protected override IOverlayWindowViewModel CreateViewModel() => services.GetRequiredService<OverlayViewModel>();
 
-	public OverlayService(IServiceProvider services, IOverlayStateStore store)
-	{
-		_services = services;
-		_store = store;
-	}
-
-	public bool IsOpen => _window is not null;
-
-	public event EventHandler? IsOpenChanged;
-
-	public void Toggle()
-	{
-		if (_window is null)
-			Open();
-		else
-			_window.Close();
-	}
-
-	public void RestoreIfWasOpen()
-	{
-		if (_store.Load().IsOpen)
-			// After the main window is up: the overlay must not become the app's first window
-			Dispatcher.UIThread.Post(Open, DispatcherPriority.Background);
-	}
-
-	private void Open()
-	{
-		if (_window is not null)
-			return;
-
-		var viewModel = ViewModel();
-		var state = _store.Load();
-		var window = new OverlayWindow { DataContext = viewModel };
-		// Where it was left; the first time in the top left corner of the main screen
-		if (state.HasPosition)
-			window.Position = new PixelPoint(state.X!.Value, state.Y!.Value);
-		else if (window.Screens.Primary is { } primary)
-			window.Position = OverlayPlacement.TopLeft(primary.WorkingArea);
-
-		window.Opened += OnOpened;
-		window.PositionChanged += OnPositionChanged;
-		window.Closed += OnClosed;
-
-		_window = window;
-		_closingWithApp = false;
-		viewModel.Activate();
-		window.Show();
-
-		_store.Save(_store.Load() with { IsOpen = true });
-		HookMainWindow();
-		IsOpenChanged?.Invoke(this, EventArgs.Empty);
-	}
-
-	private OverlayViewModel ViewModel()
-	{
-		if (_viewModel is not null)
-			return _viewModel;
-
-		return _viewModel = _services.GetRequiredService<OverlayViewModel>();
-	}
-
-	// A saved place on a monitor that is gone: back to the top left corner of the main screen
-	private static void OnOpened(object? sender, EventArgs e)
-	{
-		if (sender is OverlayWindow window &&
-		    OverlayPlacement.IsOffScreen(window.Position, window.Screens.All.Select(screen => screen.Bounds)) &&
-		    window.Screens.Primary is { } primary)
-			window.Position = OverlayPlacement.TopLeft(primary.WorkingArea);
-	}
-
-	// Saved in the background; only the last position of a drag reaches the disk
-	private void OnPositionChanged(object? sender, PixelPointEventArgs e) =>
-		_store.Save(_store.Load() with { X = e.Point.X, Y = e.Point.Y });
-
-	private void OnClosed(object? sender, EventArgs e)
-	{
-		if (sender is OverlayWindow window)
-		{
-			window.Opened -= OnOpened;
-			window.PositionChanged -= OnPositionChanged;
-			window.Closed -= OnClosed;
-		}
-
-		_viewModel?.Deactivate();
-		_window = null;
-
-		if (!_closingWithApp)
-			_store.Save(_store.Load() with { IsOpen = false });
-		IsOpenChanged?.Invoke(this, EventArgs.Empty);
-	}
-
-	// The app exits with its last window: the overlay must close with the main one
-	private void HookMainWindow()
-	{
-		if (_mainWindowHooked ||
-		    global::Avalonia.Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime { MainWindow: { } main })
-			return;
-
-		_mainWindowHooked = true;
-		main.Closed += (_, _) =>
-		{
-			if (_window is null)
-				return;
-			_closingWithApp = true;
-			_window.Close();
-		};
-	}
+	protected override PixelPoint DefaultPosition(Window window, Screen primary) =>
+		OverlayPlacement.Center(primary.WorkingArea, window.Bounds.Size, primary.Scaling);
 }
