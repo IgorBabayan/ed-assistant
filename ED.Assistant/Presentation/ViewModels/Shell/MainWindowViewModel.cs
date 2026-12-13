@@ -111,12 +111,16 @@ public partial class MainWindowViewModel : LoadableViewModel
 		IJournalWatchService journalWatchService, IDesktopService desktopService, IFolderPickerService folderPickerService,
 		IEvaluatorImportService evaluatorImportService, InAppNotificationService notificationService, IPluginRegistry pluginRegistry,
 		IUpdateService updateService, JournalSessionViewModel session, ISidebarStateStore sidebarStore,
-		IOverlayService? overlay = null, IPluginUpdateChecker? pluginUpdates = null)
+		IOverlayService? overlay = null, IPluginUpdateChecker? pluginUpdates = null,
+		IExplorationOverlayService? explorationOverlay = null)
 			: base(journalLoader, stateStore, memoryCache)
 	{
 		_overlay = overlay;
 		if (_overlay is not null)
 			_overlay.IsOpenChanged += OnOverlayChanged;
+		_explorationOverlay = explorationOverlay;
+		if (_explorationOverlay is not null)
+			_explorationOverlay.IsOpenChanged += OnExplorationOverlayChanged;
 
 		NavigationStore = navigationStore;
 		Session = session;
@@ -166,10 +170,30 @@ public partial class MainWindowViewModel : LoadableViewModel
 	[RelayCommand]
 	private void ToggleOverlay() => _overlay?.Toggle();
 
+	/// <summary>The exobiology &amp; explorer popup is open: its toolbar button shows it.</summary>
+	public bool IsExplorationOverlayOpen => _explorationOverlay?.IsOpen == true;
+
+	public string ExplorationOverlayToolTip => IsExplorationOverlayOpen
+		? "Close the exobiology & explorer popup"
+		: "Open the exobiology & explorer popup (always on top)";
+
+	private readonly IExplorationOverlayService? _explorationOverlay;
+
+	private void OnExplorationOverlayChanged(object? sender, EventArgs e)
+	{
+		OnPropertyChanged(nameof(IsExplorationOverlayOpen));
+		OnPropertyChanged(nameof(ExplorationOverlayToolTip));
+	}
+
+	[RelayCommand]
+	private void ToggleExplorationOverlay() => _explorationOverlay?.Toggle();
+
 	protected override void OnDispose()
 	{
 		if (_overlay is not null)
 			_overlay.IsOpenChanged -= OnOverlayChanged;
+		if (_explorationOverlay is not null)
+			_explorationOverlay.IsOpenChanged -= OnExplorationOverlayChanged;
 		_lifetimeCancellation.Cancel();
 		_lifetimeCancellation.Dispose();
 		if (NavigationStore is INotifyPropertyChanged notify)

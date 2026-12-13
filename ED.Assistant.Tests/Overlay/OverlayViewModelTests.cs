@@ -15,7 +15,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace ED.Assistant.Tests.Overlay;
 
-/// <summary>The overlay window's content: system, biology, route, sampling and session.</summary>
+/// <summary>The overlay window's content: title (system, bio-signals), route, sampling, session, opacity and pin.</summary>
 public sealed class OverlayViewModelTests
 {
     private const string Bio = "$SAA_SignalType_Biological;";
@@ -96,7 +96,7 @@ public sealed class OverlayViewModelTests
     public void System_BeforeTheGame_IsWaiting()
     {
         Assert.Same(OverlaySystemDisplay.Waiting, OverlaySystemDisplay.From(new JournalState()));
-        Assert.False(OverlaySystemDisplay.Waiting.HasBiology);
+        Assert.Equal(0, OverlaySystemDisplay.Waiting.BioSignals);
         Assert.True(OverlaySystemDisplay.Waiting.IsWaiting);
         Assert.False(OverlaySystemDisplay.From(InSystem("Sol")).IsWaiting);
     }
@@ -108,9 +108,11 @@ public sealed class OverlayViewModelTests
         var display = OverlaySystemDisplay.From(InSystem("Byeia Aod OR-N d6-8", (1, 2, 3), (2, 4, 0), (3, 0, 0)));
 
         Assert.Equal("Byeia Aod OR-N d6-8", display.SystemName);
-        Assert.Equal("7 biological signals on 2 bodies", display.Biology);
-        Assert.Equal("1 biological signal on 1 body", OverlaySystemDisplay.From(InSystem("Sol", (5, 1, 0))).Biology);
-        Assert.False(OverlaySystemDisplay.From(InSystem("Sol")).HasBiology);
+        Assert.Equal("7", display.BioSignalText);
+        Assert.Equal(1, OverlaySystemDisplay.From(InSystem("Sol", (5, 1, 0))).BioSignals);
+        Assert.Equal(0, OverlaySystemDisplay.From(InSystem("Sol")).BioSignals);
+        // The overlay has no planet count: that is the Explorer popup's
+        Assert.False(display.HasPlanets);
     }
 
     [Fact]
@@ -195,6 +197,24 @@ public sealed class OverlayViewModelTests
 
         Assert.Equal((0.75, 0.75), (vm.Opacity, _store.State.Opacity));
         Assert.Equal("Opacity 75%", vm.OpacityText);
+    }
+
+    [Fact]
+    public void Pin_IsOnByDefault_TogglesAndIsSaved()
+    {
+        using var vm = Create();
+        Assert.True(vm.IsPinned);
+
+        vm.TogglePinCommand.Execute(null);
+        Assert.False(vm.IsPinned);
+        Assert.False(_store.State.IsPinned);
+        Assert.Equal("Pin: keep it above other windows", vm.PinText);
+
+        // The next window opens as it was left
+        using var next = Create();
+        Assert.False(next.IsPinned);
+        next.TogglePinCommand.Execute(null);
+        Assert.True(_store.State.IsPinned);
     }
 
     [Fact]

@@ -124,10 +124,11 @@ public class App : Avalonia.Application
 				Trace.WriteLine($"Starting the session history failed: {ex}");
 			}
 
-			// The overlay comes back if it was open when the app last closed
+			// The overlay and the exobiology & explorer popup come back if they were open when the app last closed
 			try
 			{
 				provider.GetRequiredService<IOverlayService>().RestoreIfWasOpen();
+				provider.GetRequiredService<IExplorationOverlayService>().RestoreIfWasOpen();
 			}
 			catch (Exception ex)
 			{

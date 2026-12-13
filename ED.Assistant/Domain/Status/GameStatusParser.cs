@@ -5,8 +5,8 @@ namespace ED.Assistant.Domain.Status;
 
 /// <summary>
 /// Reads <see cref="GameStatus"/> straight from the UTF-8 bytes of Status.json with a forward-only
-/// reader: no DOM, no reflection, one string allocation at most (the body name). Of the nested
-/// objects only Fuel.FuelMain is read; the others (Pips, Destination...) are skipped.
+/// reader: no DOM, no reflection, two string allocations at most (the body name and the target's). Of the
+/// nested objects only Fuel.FuelMain and Destination.Name are read; the others (Pips...) are skipped.
 /// </summary>
 public static class GameStatusParser
 {
@@ -19,6 +19,9 @@ public static class GameStatusParser
 	private static ReadOnlySpan<byte> BodyName => "BodyName"u8;
 	private static ReadOnlySpan<byte> Fuel => "Fuel"u8;
 	private static ReadOnlySpan<byte> FuelMain => "FuelMain"u8;
+	private static ReadOnlySpan<byte> GuiFocus => "GuiFocus"u8;
+	private static ReadOnlySpan<byte> Destination => "Destination"u8;
+	private static ReadOnlySpan<byte> Name => "Name"u8;
 
 	/// <summary>False for an empty file (the game truncates it before writing) or broken JSON.</summary>
 	public static bool TryParse(ReadOnlySpan<byte> json, out GameStatus status)
@@ -35,7 +38,8 @@ public static class GameStatusParser
 		DateTimeOffset timestamp = default;
 		uint flags = 0, flags2 = 0;
 		double? latitude = null, longitude = null, radius = null, fuel = null;
-		string? body = null;
+		string? body = null, destination = null;
+		var focus = 0;
 
 		try
 		{
@@ -66,6 +70,10 @@ public static class GameStatusParser
 					timestamp = ReadTimestamp(ref reader);
 				else if (reader.ValueTextEquals(Fuel))
 					fuel = ReadFuelMain(ref reader);
+				else if (reader.ValueTextEquals(GuiFocus))
+					focus = (int)Math.Min(ReadUInt(ref reader), int.MaxValue);
+				else if (reader.ValueTextEquals(Destination))
+					destination = ReadDestinationName(ref reader);
 				else
 				{
 					reader.Read();
@@ -80,7 +88,8 @@ public static class GameStatusParser
 		}
 
 		status = new GameStatus(timestamp, flags, flags2, latitude, longitude, radius,
-			string.IsNullOrWhiteSpace(body) ? null : body, fuel);
+			string.IsNullOrWhiteSpace(body) ? null : body, fuel, focus,
+			string.IsNullOrWhiteSpace(destination) ? null : destination);
 		return true;
 	}
 
@@ -116,6 +125,30 @@ public static class GameStatusParser
 			}
 		}
 		return main;
+	}
+
+	/// <summary>"Destination":{ "System":1, "Body":5, "Name":"Sol 3" }: the name only.</summary>
+	private static string? ReadDestinationName(ref Utf8JsonReader reader)
+	{
+		reader.Read();
+		if (reader.TokenType != JsonTokenType.StartObject)
+		{
+			reader.Skip();
+			return null;
+		}
+
+		string? name = null;
+		while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+		{
+			if (reader.ValueTextEquals(Name))
+				name = ReadString(ref reader);
+			else
+			{
+				reader.Read();
+				reader.Skip();
+			}
+		}
+		return name;
 	}
 
 	private static uint ReadUInt(ref Utf8JsonReader reader)

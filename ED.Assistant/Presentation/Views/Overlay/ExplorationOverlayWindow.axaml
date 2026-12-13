@@ -1,0 +1,196 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+        xmlns:views="using:ED.Assistant.Presentation.Views.Overlay"
+        xmlns:overlay="using:ED.Assistant.Presentation.Helpers.Overlay"
+        xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Overlay"
+        mc:Ignorable="d" d:DesignWidth="520" d:DesignHeight="420"
+        x:Class="ED.Assistant.Presentation.Views.Overlay.ExplorationOverlayWindow"
+        x:DataType="vm:ExplorationOverlayViewModel"
+        Title="Exobiology &amp; explorer"
+        Icon="/Assets/logo.ico"
+        Width="{Binding WindowWidth}"
+        SizeToContent="Height"
+        Topmost="{Binding IsPinned}"
+        ShowInTaskbar="False"
+        CanResize="False"
+        CanMinimize="False"
+        CanMaximize="False"
+        WindowStartupLocation="Manual"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="48"
+        WindowDecorationsTheme="{DynamicResource ExplorationOverlayWindowDecorations}"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent">
+	<!-- The exobiology & explorer popup: the current system's planets with their biology, and their mapping while
+	     the Explorer plugin runs. Kept above the game while pinned; opens in the top left corner the first time.
+	     Same title bar as the overlay (it moves the window), under the OS close button. -->
+	<Window.Resources>
+		<!-- OS close button drawn over our title bar: no OS title text, no full-screen button -->
+		<ControlTheme x:Key="ExplorationOverlayWindowDecorations"
+		              TargetType="WindowDrawnDecorations"
+		              BasedOn="{StaticResource {x:Type WindowDrawnDecorations}}">
+			<Style Selector="^ /template/ Panel#PART_TitleTextPanel > TextBlock">
+				<Setter Property="IsVisible" Value="False"/>
+			</Style>
+			<Style Selector="^ /template/ Button#PART_FullScreenButton">
+				<Setter Property="IsVisible" Value="False"/>
+			</Style>
+			<Style Selector="^ /template/ StackPanel#PART_OverlayPanel > Button">
+				<Setter Property="Height" Value="NaN"/>
+			</Style>
+		</ControlTheme>
+	</Window.Resources>
+
+	<Border Classes="overlay"
+	        Opacity="{Binding Opacity}">
+		<StackPanel Spacing="10">
+
+			<!-- Title bar: drags the window -->
+			<views:OverlayTitleBar WindowDecorationProperties.ElementRole="TitleBar"/>
+
+			<!-- The system's planets: biology, and mapping while the Explorer plugin runs (most valuable first) -->
+			<StackPanel Spacing="8" IsVisible="{Binding Exploration.HasRows}">
+				<ScrollViewer Classes="ed-scroll" MaxHeight="400"
+				              HorizontalScrollBarVisibility="Disabled"
+				              VerticalScrollBarVisibility="Auto">
+					<!-- Shared column sizes: mapping and biology line up across the rows -->
+					<ItemsControl ItemsSource="{Binding Exploration.Rows}" Grid.IsSharedSizeScope="True">
+						<ItemsControl.ItemsPanel>
+							<ItemsPanelTemplate>
+								<StackPanel Spacing="2"/>
+							</ItemsPanelTemplate>
+						</ItemsControl.ItemsPanel>
+						<ItemsControl.ItemTemplate>
+							<DataTemplate x:DataType="overlay:OverlayBodyRow">
+								<Border Classes="overlay-body" Classes.current="{Binding IsCurrent}">
+									<StackPanel Spacing="4">
+										<Grid ColumnSpacing="10">
+											<Grid.ColumnDefinitions>
+												<ColumnDefinition Width="32"/>
+												<ColumnDefinition Width="*"/>
+												<ColumnDefinition Width="Auto" SharedSizeGroup="Mapping"/>
+												<ColumnDefinition Width="Auto" SharedSizeGroup="Bio"/>
+											</Grid.ColumnDefinitions>
+											<Ellipse Grid.Column="0" Classes="ed-planet" Tag="{Binding PlanetKind}" Width="30" Height="30"/>
+
+											<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
+												<StackPanel Orientation="Horizontal" Spacing="6">
+													<TextBlock Classes="ed-text s15 bold" Text="{Binding Name}"/>
+													<materialIcons:MaterialIcon Classes="overlay-crown" Kind="Crown" Width="15" Height="15"
+													                            ToolTip.Tip="Most valuable body"
+													                            IsVisible="{Binding IsBest}"/>
+												</StackPanel>
+												<TextBlock Classes="ed-text s12 muted" TextTrimming="CharacterEllipsis"
+												           IsVisible="{Binding HasKind}"
+												           Text="{Binding Kind}"/>
+											</StackPanel>
+
+											<!-- Mapping: Explorer plugin only -->
+											<StackPanel Grid.Column="2" Classes="overlay-mapping" Orientation="Horizontal" Spacing="6"
+											            IsVisible="{Binding ShowsMapping}">
+												<materialIcons:MaterialIcon Classes="overlay-map-icon" Kind="MapOutline" Width="16" Height="16"/>
+												<Panel Width="16" Height="16">
+													<materialIcons:MaterialIcon Classes="overlay-ok" Kind="CheckCircle" Width="16" Height="16"
+													                            IsVisible="{Binding IsMapped}"/>
+													<materialIcons:MaterialIcon Classes="overlay-active" Kind="CircleSlice3" Width="16" Height="16"
+													                            IsVisible="{Binding IsMapping}"/>
+													<Ellipse Classes="overlay-ring" Width="14" Height="14"
+													         IsVisible="{Binding IsNotMapped}"/>
+												</Panel>
+												<TextBlock Classes="ed-text s13 overlay-mapping-text"
+												           Classes.mapped="{Binding IsMapped}"
+												           Classes.mapping="{Binding IsMapping}"
+												           Text="{Binding MappingText}"/>
+											</StackPanel>
+
+											<!-- Biology: collected / signals, one dot per signal -->
+											<StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+												<materialIcons:MaterialIcon Classes="overlay-bio-icon" Kind="Leaf" Width="16" Height="16"/>
+												<TextBlock Classes="ed-text s14 bold overlay-bio-count"
+												           Classes.none="{Binding !HasBio}"
+												           Classes.complete="{Binding IsBioComplete}"
+												           MinWidth="34"
+												           Text="{Binding BioText}"/>
+												<ItemsControl ItemsSource="{Binding Dots}" VerticalAlignment="Center">
+													<ItemsControl.ItemsPanel>
+														<ItemsPanelTemplate>
+															<StackPanel Orientation="Horizontal" Spacing="3"/>
+														</ItemsPanelTemplate>
+													</ItemsControl.ItemsPanel>
+													<ItemsControl.ItemTemplate>
+														<DataTemplate x:DataType="overlay:OverlayBioDot">
+															<Panel Width="13" Height="13">
+																<Ellipse Classes="overlay-ring in-progress" Width="11" Height="11"
+																         IsVisible="{Binding IsInProgress}"/>
+																<Ellipse Classes="overlay-ring" Width="11" Height="11"
+																         IsVisible="{Binding IsRemaining}"/>
+															</Panel>
+														</DataTemplate>
+													</ItemsControl.ItemTemplate>
+												</ItemsControl>
+											</StackPanel>
+										</Grid>
+										<!-- The species still to collect: in progress first, then predicted, most valuable first -->
+										<ItemsControl Classes="overlay-species"
+										              IsVisible="{Binding Species.HasItems}"
+										              ItemsSource="{Binding Species.Items}">
+											<ItemsControl.ItemTemplate>
+												<DataTemplate x:DataType="overlay:OverlaySpecies">
+													<Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+														<TextBlock Grid.Column="0" Classes="ed-text s12 overlay-species-status"
+														           Classes.in-progress="{Binding IsInProgress}"
+														           Text="{Binding Status}"/>
+														<TextBlock Grid.Column="1" Classes="ed-text s13" TextTrimming="CharacterEllipsis"
+														           Text="{Binding Name}"/>
+														<TextBlock Grid.Column="2" Classes="ed-text s12 muted"
+														           IsVisible="{Binding HasDetail}"
+														           Text="{Binding Detail}"/>
+													</Grid>
+												</DataTemplate>
+											</ItemsControl.ItemTemplate>
+										</ItemsControl>
+										<TextBlock Classes="ed-text s12 muted overlay-species-more"
+										           IsVisible="{Binding Species.HasMore}"
+										           Text="{Binding Species.MoreText}"/>
+									</StackPanel>
+								</Border>
+							</DataTemplate>
+						</ItemsControl.ItemTemplate>
+					</ItemsControl>
+				</ScrollViewer>
+
+				<!-- Legend -->
+				<WrapPanel Classes="overlay-legend" ItemSpacing="8" LineSpacing="2">
+					<StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding Exploration.ShowsMapping}">
+						<materialIcons:MaterialIcon Classes="overlay-ok" Kind="CheckCircle" Width="12" Height="12"/>
+						<TextBlock Classes="ed-text s12 muted" Text="Mapped"/>
+					</StackPanel>
+					<StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding Exploration.ShowsMapping}">
+						<materialIcons:MaterialIcon Classes="overlay-active" Kind="CircleSlice3" Width="12" Height="12"/>
+						<TextBlock Classes="ed-text s12 muted" Text="Mapping"/>
+					</StackPanel>
+					<StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding Exploration.ShowsMapping}">
+						<Ellipse Classes="overlay-ring" Width="11" Height="11"/>
+						<TextBlock Classes="ed-text s12 muted" Text="Not mapped"/>
+					</StackPanel>
+					<StackPanel Orientation="Horizontal" Spacing="4">
+						<Ellipse Classes="overlay-ring in-progress" Width="11" Height="11"/>
+						<TextBlock Classes="ed-text s12 muted" Text="In progress"/>
+					</StackPanel>
+					<StackPanel Orientation="Horizontal" Spacing="4">
+						<Ellipse Classes="overlay-ring" Width="11" Height="11"/>
+						<TextBlock Classes="ed-text s12 muted" Text="Remaining"/>
+					</StackPanel>
+				</WrapPanel>
+			</StackPanel>
+
+			<!-- Nothing to list yet: say what the popup is for -->
+			<TextBlock Classes="ed-text s13 muted" TextWrapping="Wrap" Margin="4,0,8,4"
+			           IsVisible="{Binding !Exploration.HasRows}"
+			           Text="{Binding EmptyText}"/>
+		</StackPanel>
+	</Border>
+</Window>

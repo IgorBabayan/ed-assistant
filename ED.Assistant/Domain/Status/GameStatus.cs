@@ -9,6 +9,8 @@ namespace ED.Assistant.Domain.Status;
 /// <param name="PlanetRadius">Metres; only while near a planet surface.</param>
 /// <param name="BodyName">The body the position is on, when the game says it.</param>
 /// <param name="FuelMain">Tonnes in the main tank; only while in a ship.</param>
+/// <param name="GuiFocus">The panel or mode on screen: 9 the FSS, 10 the surface scanner (DSS), 0 none.</param>
+/// <param name="DestinationName">The target selected in the ship (a body name when a body is targeted).</param>
 public readonly record struct GameStatus(
 	DateTimeOffset Timestamp,
 	uint Flags,
@@ -17,8 +19,13 @@ public readonly record struct GameStatus(
 	double? Longitude,
 	double? PlanetRadius,
 	string? BodyName,
-	double? FuelMain = null)
+	double? FuelMain = null,
+	int GuiFocus = 0,
+	string? DestinationName = null)
 {
+	/// <summary>GuiFocus while the surface scanner (DSS) is open.</summary>
+	public const int SurfaceScannerFocus = 10;
+
 	/// <summary>Flags bit 21: latitude and longitude are present.</summary>
 	public const uint HasLatLongFlag = 1u << 21;
 
@@ -43,6 +50,15 @@ public readonly record struct GameStatus(
 	public bool IsOnFoot => (Flags2 & OnFootFlag) != 0;
 
 	public bool IsInMainShip => (Flags & InMainShipFlag) != 0;
+	/// <summary>The commander has the surface scanner (DSS) open: mapping a body.</summary>
+	public bool IsMappingSurface => GuiFocus == SurfaceScannerFocus;
+
+	/// <summary>
+	/// The body being mapped while the surface scanner is open: the body the ship is near, else the one targeted;
+	/// null when not mapping.
+	/// </summary>
+	public string? MappingBody => IsMappingSurface ? BodyName ?? DestinationName : null;
+
 	public bool IsLowFuel => (Flags & LowFuelFlag) != 0;
 	public bool IsOverheating => (Flags & OverheatingFlag) != 0;
 	public bool IsBeingInterdicted => (Flags & BeingInterdictedFlag) != 0;

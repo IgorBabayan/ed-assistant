@@ -4,52 +4,55 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
         xmlns:controls="using:ED.Assistant.Presentation.Controls"
-        xmlns:overlay="using:ED.Assistant.Presentation.Helpers.Overlay"
+        xmlns:overlay="using:ED.Assistant.Presentation.Views.Overlay"
         xmlns:plugins="using:ED.Assistant.Plugins"
         xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Overlay"
-        mc:Ignorable="d" d:DesignWidth="340" d:DesignHeight="300"
+        mc:Ignorable="d" d:DesignWidth="400" d:DesignHeight="300"
         x:Class="ED.Assistant.Presentation.Views.Overlay.OverlayWindow"
         x:DataType="vm:OverlayViewModel"
         Title="ED Assistant overlay"
         Icon="/Assets/logo.ico"
-        Width="340"
+        Width="400"
         SizeToContent="Height"
-        Topmost="True"
+        Topmost="{Binding IsPinned}"
         ShowInTaskbar="False"
         CanResize="False"
         CanMinimize="False"
         CanMaximize="False"
         WindowStartupLocation="CenterScreen"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="48"
+        WindowDecorationsTheme="{DynamicResource OverlayWindowDecorations}"
         TransparencyLevelHint="Transparent"
         Background="Transparent">
-	<!-- Compact always-on-top window for a second monitor or a VR desktop overlay. The OS title bar
-	     moves and closes it, like every window of the app. The client area is see-through where the
-	     platform allows it (Windows, macOS, Linux with a compositor); elsewhere a lower opacity only
-	     darkens it. -->
+	<!-- Compact window for a second monitor or a VR desktop overlay, kept above the game while pinned. Its own
+	     title bar (system, biological signals, opacity, pin) lies under the OS close button, like the main window
+	     and Settings, and moves the window; on Linux the window manager draws its own title bar above it. The
+	     client area is see-through where the platform allows it (Windows, macOS, Linux with a compositor);
+	     elsewhere a lower opacity only darkens it. -->
+	<Window.Resources>
+		<!-- OS close button drawn over our title bar: no OS title text, no full-screen button -->
+		<ControlTheme x:Key="OverlayWindowDecorations"
+		              TargetType="WindowDrawnDecorations"
+		              BasedOn="{StaticResource {x:Type WindowDrawnDecorations}}">
+			<Style Selector="^ /template/ Panel#PART_TitleTextPanel > TextBlock">
+				<Setter Property="IsVisible" Value="False"/>
+			</Style>
+			<Style Selector="^ /template/ Button#PART_FullScreenButton">
+				<Setter Property="IsVisible" Value="False"/>
+			</Style>
+			<Style Selector="^ /template/ StackPanel#PART_OverlayPanel > Button">
+				<Setter Property="Height" Value="NaN"/>
+			</Style>
+		</ControlTheme>
+	</Window.Resources>
+
 	<Border Classes="overlay"
 	        Opacity="{Binding Opacity}">
 		<StackPanel Spacing="10">
 
-			<!-- Current system and its biology -->
-			<Grid ColumnDefinitions="*,Auto" ColumnSpacing="2">
-				<StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
-					<!-- The system name copies itself, like everywhere else; the placeholder before the game doesn't -->
-					<controls:CopyableTextBlock Classes="ed-text s16 bold" TextTrimming="CharacterEllipsis"
-					                            IsVisible="{Binding !CurrentSystem.IsWaiting}"
-					                            Text="{Binding CurrentSystem.SystemName}"/>
-					<TextBlock Classes="ed-text s16 bold muted" TextTrimming="CharacterEllipsis"
-					           IsVisible="{Binding CurrentSystem.IsWaiting}"
-					           Text="{x:Static overlay:OverlaySystemDisplay.WaitingText}"/>
-					<TextBlock Classes="ed-text s13 overlay-biology"
-					           IsVisible="{Binding CurrentSystem.HasBiology}"
-					           Text="{Binding CurrentSystem.Biology}"/>
-				</StackPanel>
-				<Button Grid.Column="1" Classes="overlay-button"
-				        ToolTip.Tip="{Binding OpacityText}"
-				        Command="{Binding CycleOpacityCommand}">
-					<materialIcons:MaterialIcon Kind="CircleHalfFull" Width="15" Height="15"/>
-				</Button>
-			</Grid>
+			<!-- Title bar: drags the window -->
+			<overlay:OverlayTitleBar WindowDecorationProperties.ElementRole="TitleBar"/>
 
 			<!-- Plotted route: next jump and whether the fuel lasts -->
 			<StackPanel Spacing="1" IsVisible="{Binding Route.IsVisible}">

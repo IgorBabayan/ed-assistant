@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.Globalization;
-using Avalonia.Threading;
 using ED.Assistant.Application.Evaluation;
 using ED.Assistant.Application.Exobiology;
 using ED.Assistant.Application.Overlay;
@@ -13,17 +11,16 @@ using ThreadingTimer = System.Threading.Timer;
 namespace ED.Assistant.Presentation.ViewModels.Overlay;
 
 /// <summary>
-/// The compact always-on-top window: current system and its biology, the next jump and fuel, the
-/// sample distance, the session, and the blocks plugins add's earnings and unsold data. It listens only while shown
+/// The compact always-on-top window: current system and its bio-signals (title bar), the next jump and fuel, the
+/// sample distance, the blocks the app and its plugins add, and the session's earnings and unsold data. It listens only while shown
 /// (<see cref="Activate"/> / <see cref="Deactivate"/>), and the same display records as the
 /// dashboard are built once per change; an unchanged one isn't posted to the UI thread.
 /// </summary>
-public sealed partial class OverlayViewModel : ObservableObject, IDisposable
+public sealed partial class OverlayViewModel : OverlayWindowViewModel
 {
 	private static readonly TimeSpan ClockRefresh = TimeSpan.FromMinutes(1);
 
 	private readonly IJournalStateStore _stateStore;
-	private readonly IOverlayStateStore _overlayState;
 	private readonly IRouteTracker? _routeTracker;
 	private readonly ISampleDistanceTracker? _sampleTracker;
 	private readonly IUnsoldDataService? _unsold;
@@ -33,9 +30,6 @@ public sealed partial class OverlayViewModel : ObservableObject, IDisposable
 	private IPluginOverlaySection[] _pluginSections;
 	private ThreadingTimer? _clock;
 	private bool _isActive;
-
-	[ObservableProperty]
-	public partial OverlaySystemDisplay CurrentSystem { get; private set; } = OverlaySystemDisplay.Waiting;
 
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(NextJump))]
@@ -54,37 +48,29 @@ public sealed partial class OverlayViewModel : ObservableObject, IDisposable
 
 	public bool HasPluginSections => PluginSections.Count > 0;
 
-	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(OpacityText))]
-	public partial double Opacity { get; private set; } = OverlayState.DefaultOpacity;
-
 	/// <summary>"Next: Sirius (A · Scoop)".</summary>
 	public string NextJump => Route.Upcoming.Count > 0
 		? $"Next: {Route.Upcoming[0].Name} ({Route.Upcoming[0].Label})"
 		: string.Empty;
 
-	/// <summary>"90%": the opacity button's tooltip.</summary>
-	public string OpacityText => $"Opacity {(Opacity * 100).ToString("0", CultureInfo.InvariantCulture)}%";
-
 	public OverlayViewModel(IJournalStateStore stateStore, IOverlayStateStore overlayState,
 		IRouteTracker? routeTracker = null, ISampleDistanceTracker? sampleTracker = null, IUnsoldDataService? unsold = null,
 		IEnumerable<IPluginOverlaySection>? pluginSections = null, IPluginRuntime? runtime = null)
+		: base(overlayState)
 	{
 		_stateStore = stateStore;
-		_overlayState = overlayState;
 		_routeTracker = routeTracker;
 		_sampleTracker = sampleTracker;
 		_unsold = unsold;
 		_hostSections = pluginSections?.ToArray() ?? [];
 		_runtime = runtime;
 		_pluginSections = CollectSections();
-		Opacity = overlayState.Load().Opacity;
 		if (_runtime is not null)
 			_runtime.Changed += OnPluginsChanged;
 	}
 
 	/// <summary>Starts following the game: called when the window opens.</summary>
-	public void Activate()
+	public override void Activate()
 	{
 		if (_isActive)
 			return;
@@ -108,7 +94,7 @@ public sealed partial class OverlayViewModel : ObservableObject, IDisposable
 	}
 
 	/// <summary>Stops listening: called when the window closes, so a closed overlay costs nothing.</summary>
-	public void Deactivate()
+	public override void Deactivate()
 	{
 		if (!_isActive)
 			return;
@@ -127,11 +113,11 @@ public sealed partial class OverlayViewModel : ObservableObject, IDisposable
 		_clock = null;
 	}
 
-	public void Dispose()
+	public override void Dispose()
 	{
 		if (_runtime is not null)
 			_runtime.Changed -= OnPluginsChanged;
-		Deactivate();
+		base.Dispose();
 	}
 
 	/// <summary>
@@ -157,15 +143,6 @@ public sealed partial class OverlayViewModel : ObservableObject, IDisposable
 	private IPluginOverlaySection[] CollectSections() => _runtime is null
 		? _hostSections
 		: [.. _hostSections, .. _runtime.GetServices<IPluginOverlaySection>()];
-
-	[RelayCommand]
-	private void CycleOpacity()
-	{
-		var state = _overlayState.Load();
-		var next = state.NextOpacity();
-		_overlayState.Save(state with { Opacity = next });
-		Opacity = next;
-	}
 
 	/// <summary>Builds the system and session lines; posts them only when they changed.</summary>
 	internal void Apply(JournalState state)
@@ -225,16 +202,5 @@ public sealed partial class OverlayViewModel : ObservableObject, IDisposable
 			}
 		}
 		return sections;
-	}
-
-	/// <summary>Runs a change of bound properties on the UI thread; tests run it inline.</summary>
-	internal Action<Action> OnUIThread { get; set; } = Post;
-
-	private static void Post(Action action)
-	{
-		if (Dispatcher.UIThread.CheckAccess())
-			action();
-		else
-			Dispatcher.UIThread.Post(action);
 	}
 }

@@ -26,6 +26,9 @@ internal static class Program
         }
         finally
         {
+            // Shutting down: from here a new start (e.g. the update relaunching us) must wait for the lock
+            // instead of being told to quit by this leaving copy
+            instance?.StopListening();
             (Avalonia.Application.Current as App)?.DisposeServices();
         }
     }

@@ -53,6 +53,40 @@ Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags
 Filename: "{app}\{#AppExe}"; Flags: nowait; Check: ShouldRelaunch
 
 [Code]
+const
+  SYNCHRONIZE = $00100000;
+  // The app shuts itself down 2 s after starting us; 60 s also covers a slow database close
+  WaitForAppMs = 60000;
+
+function OpenProcess(DesiredAccess: DWORD; InheritHandle: BOOL; ProcessId: DWORD): THandle;
+  external 'OpenProcess@kernel32.dll stdcall';
+function WaitForSingleObject(Handle: THandle; Milliseconds: DWORD): DWORD;
+  external 'WaitForSingleObject@kernel32.dll stdcall';
+function CloseHandle(Handle: THandle): BOOL;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+// The app's updater passes /WAITPID=<its process id>: wait here until that copy has fully exited, so nothing is
+// replaced while it still runs and the relaunch below never meets the old copy (it would yield to it and quit).
+// Without the switch (manual install, App Launcher) nothing waits and /CLOSEAPPLICATIONS works as before.
+function InitializeSetup: Boolean;
+var
+  Pid: Integer;
+  Handle: THandle;
+begin
+  Result := True;
+  Pid := StrToIntDef(ExpandConstant('{param:WAITPID|0}'), 0);
+  if Pid <= 0 then
+    Exit;
+
+  Handle := OpenProcess(SYNCHRONIZE, False, Pid);
+  if Handle = 0 then
+    Exit; // already gone
+
+  Log(Format('Waiting for ED Assistant (PID %d) to exit', [Pid]));
+  WaitForSingleObject(Handle, WaitForAppMs);
+  CloseHandle(Handle);
+end;
+
 // Relaunch after a silent install unless the caller passes /RELAUNCH=0. The app's own updater passes nothing (so it
 // still restarts into the new version); App Launcher passes /RELAUNCH=0 and starts the app itself only when its
 // "Start app after update" setting is on.

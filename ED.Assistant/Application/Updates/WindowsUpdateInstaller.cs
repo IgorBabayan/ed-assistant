@@ -22,14 +22,20 @@ internal sealed class WindowsUpdateInstaller : IUpdateInstaller
 	public void StartInstall(string downloadedFile)
 	{
 		// Same AppId => Inno upgrades the existing install in place (same folder, same shortcuts).
-		// /CLOSEAPPLICATIONS closes us if we're still running; the [Run] entry with
-		// Check: ShouldRelaunch in ED.Assistant.iss starts the new version afterwards (no /RELAUNCH=0 here).
+		// /WAITPID makes the installer wait until this process has fully exited (services disposed, instance
+		// lock released) before it touches files, so it never races our shutdown; the [Run] entry with
+		// Check: ShouldRelaunch in ED.Assistant.iss then starts the new version (no /RELAUNCH=0 here).
+		var log = global::System.IO.Path.Combine(
+			global::System.IO.Path.GetDirectoryName(downloadedFile) ?? global::System.IO.Path.GetTempPath(),
+			"setup.log");
+
 		Process.Start(new ProcessStartInfo(downloadedFile)
 		{
 			UseShellExecute = true, // lets Windows show UAC if it was installed for all users
-			Arguments = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /NOCANCEL"
+			Arguments = InnoSetupArguments.SilentUpgrade(Environment.ProcessId, log)
 		})?.Dispose();
 	}
+
 }
 
 // ───────────────────────────── Linux: replace the AppImage ─────────────────────────────
@@ -130,6 +136,19 @@ internal sealed class NullUpdateInstaller : IUpdateInstaller
 	public UpdateAsset? SelectAsset(UpdateRelease release) => null;
 
 	public void StartInstall(string downloadedFile) => throw new PlatformNotSupportedException();
+}
+
+/// <summary>Command line for the Windows setup when the app updates itself (kept apart to test it on any OS).</summary>
+internal static class InnoSetupArguments
+{
+	/// <summary>
+	/// Silent upgrade that first waits for <paramref name="processId"/> to exit (/WAITPID, see ED.Assistant.iss).
+	/// /CLOSEAPPLICATIONS stays as the fallback for a setup without WAITPID support; /LOG keeps a trace next to
+	/// the download for when an update doesn't come back.
+	/// </summary>
+	public static string SilentUpgrade(int processId, string logFile)
+		=> string.Create(CultureInfo.InvariantCulture,
+			$"/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /NOCANCEL /WAITPID={processId} /LOG=\"{logFile}\"");
 }
 
 internal static class UpdateScript
