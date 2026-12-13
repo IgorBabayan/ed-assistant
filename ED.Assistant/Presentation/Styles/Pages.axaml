@@ -416,16 +416,96 @@
 		<Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
 		<Setter Property="Padding" Value="14,10,8,12"/>
 	</Style>
-	<Style Selector="TextBlock.ed-text.overlay-biology">
+	<!-- Overlay title bar: system, planet and bio-signal counts, opacity and pin -->
+	<Style Selector="Border.overlay-title">
+		<Setter Property="Height" Value="38"/>
+		<Setter Property="Padding" Value="0,0,0,8"/>
+		<Setter Property="BorderBrush" Value="{StaticResource DividerBrush}"/>
+		<Setter Property="BorderThickness" Value="0,0,0,1"/>
+	</Style>
+	<Style Selector="materialIcons|MaterialIcon.overlay-title-icon">
 		<Setter Property="Foreground" Value="{StaticResource PrimaryAccentBrush}"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.overlay-count">
+		<Setter Property="Foreground" Value="{StaticResource PrimaryAccentBrush}"/>
+	</Style>
+
+	<!-- Overlay body list: one row per planet, the body the commander is at framed -->
+	<Style Selector="Border.overlay-body">
+		<Setter Property="Padding" Value="8,5"/>
+		<Setter Property="CornerRadius" Value="6"/>
+		<Setter Property="BorderThickness" Value="1"/>
+		<Setter Property="BorderBrush" Value="Transparent"/>
+		<Setter Property="Background" Value="Transparent"/>
+	</Style>
+	<Style Selector="Border.overlay-body.current">
+		<Setter Property="BorderBrush" Value="{StaticResource PrimaryAccentBrush}"/>
+		<Setter Property="Background" Value="{StaticResource NavSelectedBackgroundBrush}"/>
+	</Style>
+	<Style Selector="StackPanel.overlay-mapping">
+		<Setter Property="VerticalAlignment" Value="Center"/>
+		<Setter Property="MinWidth" Value="118"/>
+	</Style>
+	<Style Selector="materialIcons|MaterialIcon.overlay-crown">
+		<Setter Property="Foreground" Value="{StaticResource FavoriteBrush}"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+	</Style>
+	<Style Selector="materialIcons|MaterialIcon.overlay-map-icon">
+		<Setter Property="Foreground" Value="{StaticResource SubtitleTextBrush}"/>
+	</Style>
+	<Style Selector="materialIcons|MaterialIcon.overlay-bio-icon">
+		<Setter Property="Foreground" Value="{StaticResource OverlayCollectedBrush}"/>
+	</Style>
+	<Style Selector="materialIcons|MaterialIcon.overlay-ok">
+		<Setter Property="Foreground" Value="{StaticResource OverlayCollectedBrush}"/>
+	</Style>
+	<Style Selector="materialIcons|MaterialIcon.overlay-active">
+		<Setter Property="Foreground" Value="{StaticResource PrimaryAccentBrush}"/>
+	</Style>
+	<Style Selector="Ellipse.overlay-ring">
+		<Setter Property="Stroke" Value="{StaticResource EventIconBorderBrush}"/>
+		<Setter Property="StrokeThickness" Value="2"/>
+		<Setter Property="HorizontalAlignment" Value="Center"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+	</Style>
+	<Style Selector="Ellipse.overlay-ring.in-progress">
+		<Setter Property="Stroke" Value="{StaticResource FavoriteBrush}"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.overlay-mapping-text">
+		<Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.overlay-mapping-text.mapped">
+		<Setter Property="Foreground" Value="{StaticResource OverlayCollectedBrush}"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.overlay-mapping-text.mapping">
+		<Setter Property="Foreground" Value="{StaticResource PrimaryAccentBrush}"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.overlay-bio-count">
+		<Setter Property="Foreground" Value="{StaticResource FavoriteBrush}"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.overlay-bio-count.complete">
+		<Setter Property="Foreground" Value="{StaticResource OverlayCollectedBrush}"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.overlay-bio-count.none">
+		<Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
+	</Style>
+	<Style Selector="WrapPanel.overlay-legend">
+		<Setter Property="Margin" Value="8,0,0,0"/>
 	</Style>
 	<Style Selector="Button.overlay-button">
 		<Setter Property="Background" Value="Transparent"/>
 		<Setter Property="BorderThickness" Value="0"/>
 		<Setter Property="Padding" Value="6"/>
-		<Setter Property="VerticalAlignment" Value="Top"/>
+		<Setter Property="VerticalAlignment" Value="Center"/>
 		<Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
 		<Setter Property="Cursor" Value="Hand"/>
+	</Style>
+	<!-- Pinned above the game: the pin is lit -->
+	<Style Selector="Button.overlay-button.overlay-pin.pinned">
+		<Setter Property="Foreground" Value="{StaticResource PrimaryAccentBrush}"/>
 	</Style>
 	<Style Selector="Button.overlay-button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
 		<Setter Property="Background" Value="Transparent"/>

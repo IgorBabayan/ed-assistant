@@ -395,6 +395,9 @@ internal class JournalStateApplier : IJournalStateApplier
 		{
 			Count(s => s with { BodiesMapped = s.BodiesMapped + 1 });
 			state.Exploration = state.Exploration.Mapped(e.Timestamp, e.SystemAddress, e.BodyId);
+			// Kept for the current system only: the overlay shows its bodies as mapped
+			if (e.SystemAddress == state.CurrentSystemAddress)
+				state.MappedBodies.Add(e.BodyId);
 		});
 		dispatcher.On<MissionEndedEvent>(MissionEndedEvent.CompletedEventName,
 			e => Count(s => s with { MissionEarnings = s.MissionEarnings + Math.Max(0, e.Reward ?? 0) }));
@@ -756,6 +759,7 @@ internal class JournalStateApplier : IJournalStateApplier
 		state.Organics.Clear();
 		state.SAASignals.Clear();
 		state.SystemSignals.Clear();
+		state.MappedBodies.Clear();
 	}
 	
 	// The last scan of the same species on the same body, before this one

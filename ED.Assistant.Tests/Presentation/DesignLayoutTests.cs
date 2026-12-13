@@ -809,15 +809,35 @@ public sealed partial class DesignLayoutTests
     }
 
     [Fact]
-    public void Overlay_IsAlwaysOnTop_WithTheOsTitleBar()
+    public void Overlay_IsPinnedOnTop_WithItsOwnTitleBarUnderTheOsCloseButton()
     {
         var window = Load("Presentation/Views/Overlay/OverlayWindow.axaml");
 
-        Assert.Equal("True", (string?)window.Attribute("Topmost"));
+        // On top while pinned (the pin button), at the top left corner the first time
+        Assert.Equal("{Binding IsPinned}", (string?)window.Attribute("Topmost"));
+        Assert.Equal("Manual", (string?)window.Attribute("WindowStartupLocation"));
         Assert.Equal("False", (string?)window.Attribute("ShowInTaskbar"));
         Assert.Equal("Height", (string?)window.Attribute("SizeToContent"));
-        // Moved and closed by the native title bar, as every window of the app
+        Assert.Equal("{Binding WindowWidth}", (string?)window.Attribute("Width"));
+
+        // Closed by the native button, as every window of the app; moved by its own title bar
         Assert.Null(window.Attribute("WindowDecorations"));
+        Assert.Equal("True", (string?)window.Attribute("ExtendClientAreaToDecorationsHint"));
+        Assert.Equal("{DynamicResource OverlayWindowDecorations}", (string?)window.Attribute("WindowDecorationsTheme"));
+        var titleBar = Assert.Single(window.Descendants(), e => (string?)e.Attribute("WindowDecorationProperties.ElementRole") == "TitleBar");
+        var titleButtons = titleBar.Descendants(Avalonia + "Button").ToArray();
+        Assert.Equal(new[] { "{Binding CycleOpacityCommand}", "{Binding TogglePinCommand}" },
+            titleButtons.Select(b => (string?)b.Attribute("Command")));
+        // Buttons in the drag region get clicks only with the "User" role
+        Assert.All(titleButtons, b => Assert.Equal("User", (string?)b.Attribute("WindowDecorationProperties.ElementRole")));
+        Assert.Contains(titleBar.Descendants(), e => (string?)e.Attribute("Text") == "{Binding Exploration.BioSignalText}");
+        var planets = Assert.Single(titleBar.Descendants(), e => (string?)e.Attribute("Text") == "{Binding Exploration.PlanetText}");
+        Assert.Equal("{Binding IsExplorerActive}", (string?)planets.Parent!.Attribute("IsVisible"));
+
+        // Planets: biology always, mapping only while the Explorer plugin runs
+        Assert.Single(window.Descendants(Avalonia + "ItemsControl"), e => (string?)e.Attribute("ItemsSource") == "{Binding Exploration.Rows}");
+        Assert.Contains(window.Descendants(), e => (string?)e.Attribute("IsVisible") == "{Binding ShowsMapping}");
+        Assert.Contains(window.Descendants(Avalonia + "ItemsControl"), e => (string?)e.Attribute("ItemsSource") == "{Binding Dots}");
         Assert.Equal("{Binding Opacity}", (string?)window.Descendants(Avalonia + "Border").First().Attribute("Opacity"));
 
         var sections = window.Descendants().Select(e => (string?)e.Attribute("IsVisible")).OfType<string>().ToArray();

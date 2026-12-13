@@ -54,11 +54,11 @@ internal sealed class OverlayService : IOverlayService
 		var viewModel = ViewModel();
 		var state = _store.Load();
 		var window = new OverlayWindow { DataContext = viewModel };
+		// Where it was left; the first time in the top left corner of the main screen
 		if (state.HasPosition)
-		{
-			window.WindowStartupLocation = WindowStartupLocation.Manual;
 			window.Position = new PixelPoint(state.X!.Value, state.Y!.Value);
-		}
+		else if (window.Screens.Primary is { } primary)
+			window.Position = OverlayPlacement.TopLeft(primary.WorkingArea);
 
 		window.Opened += OnOpened;
 		window.PositionChanged += OnPositionChanged;
@@ -82,17 +82,13 @@ internal sealed class OverlayService : IOverlayService
 		return _viewModel = _services.GetRequiredService<OverlayViewModel>();
 	}
 
-	// A saved place on a monitor that is gone: back to the middle of the main screen
+	// A saved place on a monitor that is gone: back to the top left corner of the main screen
 	private static void OnOpened(object? sender, EventArgs e)
 	{
-		if (sender is OverlayWindow window && window.Screens.ScreenFromPoint(window.Position) is null)
-		{
-			var screen = window.Screens.Primary;
-			if (screen is not null)
-				window.Position = new PixelPoint(
-					screen.WorkingArea.X + (screen.WorkingArea.Width - (int)(window.Bounds.Width * screen.Scaling)) / 2,
-					screen.WorkingArea.Y + (screen.WorkingArea.Height - (int)(window.Bounds.Height * screen.Scaling)) / 2);
-		}
+		if (sender is OverlayWindow window &&
+		    OverlayPlacement.IsOffScreen(window.Position, window.Screens.All.Select(screen => screen.Bounds)) &&
+		    window.Screens.Primary is { } primary)
+			window.Position = OverlayPlacement.TopLeft(primary.WorkingArea);
 	}
 
 	// Saved in the background; only the last position of a drag reaches the disk

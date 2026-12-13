@@ -7,49 +7,217 @@
         xmlns:overlay="using:ED.Assistant.Presentation.Helpers.Overlay"
         xmlns:plugins="using:ED.Assistant.Plugins"
         xmlns:vm="using:ED.Assistant.Presentation.ViewModels.Overlay"
-        mc:Ignorable="d" d:DesignWidth="340" d:DesignHeight="300"
+        mc:Ignorable="d" d:DesignWidth="500" d:DesignHeight="420"
         x:Class="ED.Assistant.Presentation.Views.Overlay.OverlayWindow"
         x:DataType="vm:OverlayViewModel"
         Title="ED Assistant overlay"
         Icon="/Assets/logo.ico"
-        Width="340"
+        Width="{Binding WindowWidth}"
         SizeToContent="Height"
-        Topmost="True"
+        Topmost="{Binding IsPinned}"
         ShowInTaskbar="False"
         CanResize="False"
         CanMinimize="False"
         CanMaximize="False"
-        WindowStartupLocation="CenterScreen"
+        WindowStartupLocation="Manual"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="48"
+        WindowDecorationsTheme="{DynamicResource OverlayWindowDecorations}"
         TransparencyLevelHint="Transparent"
         Background="Transparent">
-	<!-- Compact always-on-top window for a second monitor or a VR desktop overlay. The OS title bar
-	     moves and closes it, like every window of the app. The client area is see-through where the
-	     platform allows it (Windows, macOS, Linux with a compositor); elsewhere a lower opacity only
-	     darkens it. -->
+	<!-- Compact window for a second monitor or a VR desktop overlay, kept above the game while pinned. Its own
+	     title bar (system, planets, biological signals, opacity, pin) lies under the OS close button, like the
+	     main window and Settings; on Linux the window manager draws its own title bar above it. The client area
+	     is see-through where the platform allows it (Windows, macOS, Linux with a compositor); elsewhere a lower
+	     opacity only darkens it. -->
+	<Window.Resources>
+		<!-- OS close button drawn over our title bar: no OS title text, no full-screen button -->
+		<ControlTheme x:Key="OverlayWindowDecorations"
+		              TargetType="WindowDrawnDecorations"
+		              BasedOn="{StaticResource {x:Type WindowDrawnDecorations}}">
+			<Style Selector="^ /template/ Panel#PART_TitleTextPanel > TextBlock">
+				<Setter Property="IsVisible" Value="False"/>
+			</Style>
+			<Style Selector="^ /template/ Button#PART_FullScreenButton">
+				<Setter Property="IsVisible" Value="False"/>
+			</Style>
+			<Style Selector="^ /template/ StackPanel#PART_OverlayPanel > Button">
+				<Setter Property="Height" Value="NaN"/>
+			</Style>
+		</ControlTheme>
+	</Window.Resources>
+
 	<Border Classes="overlay"
 	        Opacity="{Binding Opacity}">
 		<StackPanel Spacing="10">
 
-			<!-- Current system and its biology -->
-			<Grid ColumnDefinitions="*,Auto" ColumnSpacing="2">
-				<StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
+			<!-- Title bar: drags the window; the OS close button sits over its right end (left on macOS) -->
+			<Border Classes="overlay-title"
+			        WindowDecorationProperties.ElementRole="TitleBar">
+				<Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto"
+				      ColumnSpacing="10"
+				      Margin="{OnPlatform '0,0,46,0', macOS='72,0,0,0', Linux='0'}">
+					<materialIcons:MaterialIcon Grid.Column="0" Classes="overlay-title-icon" Kind="Earth" Width="22" Height="22"/>
+
 					<!-- The system name copies itself, like everywhere else; the placeholder before the game doesn't -->
-					<controls:CopyableTextBlock Classes="ed-text s16 bold" TextTrimming="CharacterEllipsis"
+					<controls:CopyableTextBlock Grid.Column="1" Classes="ed-text s16 bold" TextTrimming="CharacterEllipsis"
+					                            VerticalAlignment="Center"
+					                            WindowDecorationProperties.ElementRole="User"
 					                            IsVisible="{Binding !CurrentSystem.IsWaiting}"
 					                            Text="{Binding CurrentSystem.SystemName}"/>
-					<TextBlock Classes="ed-text s16 bold muted" TextTrimming="CharacterEllipsis"
+					<TextBlock Grid.Column="1" Classes="ed-text s16 bold muted" TextTrimming="CharacterEllipsis"
+					           VerticalAlignment="Center"
 					           IsVisible="{Binding CurrentSystem.IsWaiting}"
 					           Text="{x:Static overlay:OverlaySystemDisplay.WaitingText}"/>
-					<TextBlock Classes="ed-text s13 overlay-biology"
-					           IsVisible="{Binding CurrentSystem.HasBiology}"
-					           Text="{Binding CurrentSystem.Biology}"/>
-				</StackPanel>
-				<Button Grid.Column="1" Classes="overlay-button"
-				        ToolTip.Tip="{Binding OpacityText}"
-				        Command="{Binding CycleOpacityCommand}">
-					<materialIcons:MaterialIcon Kind="CircleHalfFull" Width="15" Height="15"/>
-				</Button>
-			</Grid>
+
+					<!-- Planets: only while the Explorer plugin runs -->
+					<StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center"
+					            IsVisible="{Binding IsExplorerActive}">
+						<TextBlock Classes="ed-text s13 muted" Text="Planets:"/>
+						<TextBlock Classes="ed-text s13 bold overlay-count" Text="{Binding Exploration.PlanetText}"/>
+					</StackPanel>
+					<StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center"
+					            IsVisible="{Binding !CurrentSystem.IsWaiting}">
+						<TextBlock Classes="ed-text s13 muted" Text="Bio-signals:"/>
+						<TextBlock Classes="ed-text s13 bold overlay-count" Text="{Binding Exploration.BioSignalText}"/>
+					</StackPanel>
+
+					<Button Grid.Column="4" Classes="overlay-button"
+					        WindowDecorationProperties.ElementRole="User"
+					        ToolTip.Tip="{Binding OpacityText}"
+					        Command="{Binding CycleOpacityCommand}">
+						<materialIcons:MaterialIcon Kind="CircleHalfFull" Width="15" Height="15"/>
+					</Button>
+					<Button Grid.Column="5" Classes="overlay-button overlay-pin"
+					        Classes.pinned="{Binding IsPinned}"
+					        WindowDecorationProperties.ElementRole="User"
+					        ToolTip.Tip="{Binding PinText}"
+					        Command="{Binding TogglePinCommand}">
+						<Panel>
+							<materialIcons:MaterialIcon Kind="Pin" Width="16" Height="16" IsVisible="{Binding IsPinned}"/>
+							<materialIcons:MaterialIcon Kind="PinOff" Width="16" Height="16" IsVisible="{Binding !IsPinned}"/>
+						</Panel>
+					</Button>
+				</Grid>
+			</Border>
+
+			<!-- The system's planets: biology, and mapping while the Explorer plugin runs (most valuable first) -->
+			<StackPanel Spacing="8" IsVisible="{Binding Exploration.HasRows}">
+				<ScrollViewer Classes="ed-scroll" MaxHeight="400"
+				              HorizontalScrollBarVisibility="Disabled"
+				              VerticalScrollBarVisibility="Auto">
+					<!-- Shared column sizes: mapping and biology line up across the rows -->
+					<ItemsControl ItemsSource="{Binding Exploration.Rows}" Grid.IsSharedSizeScope="True">
+						<ItemsControl.ItemsPanel>
+							<ItemsPanelTemplate>
+								<StackPanel Spacing="2"/>
+							</ItemsPanelTemplate>
+						</ItemsControl.ItemsPanel>
+						<ItemsControl.ItemTemplate>
+							<DataTemplate x:DataType="overlay:OverlayBodyRow">
+								<Border Classes="overlay-body" Classes.current="{Binding IsCurrent}">
+									<Grid ColumnSpacing="10">
+										<Grid.ColumnDefinitions>
+											<ColumnDefinition Width="32"/>
+											<ColumnDefinition Width="*"/>
+											<ColumnDefinition Width="Auto" SharedSizeGroup="Mapping"/>
+											<ColumnDefinition Width="Auto" SharedSizeGroup="Bio"/>
+										</Grid.ColumnDefinitions>
+										<Ellipse Grid.Column="0" Classes="ed-planet" Tag="{Binding PlanetKind}" Width="30" Height="30"/>
+
+										<StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="0">
+											<StackPanel Orientation="Horizontal" Spacing="6">
+												<TextBlock Classes="ed-text s15 bold" Text="{Binding Name}"/>
+												<materialIcons:MaterialIcon Classes="overlay-crown" Kind="Crown" Width="15" Height="15"
+												                            ToolTip.Tip="Most valuable body"
+												                            IsVisible="{Binding IsBest}"/>
+											</StackPanel>
+											<TextBlock Classes="ed-text s12 muted" TextTrimming="CharacterEllipsis"
+											           IsVisible="{Binding HasKind}"
+											           Text="{Binding Kind}"/>
+										</StackPanel>
+
+										<!-- Mapping: Explorer plugin only -->
+										<StackPanel Grid.Column="2" Classes="overlay-mapping" Orientation="Horizontal" Spacing="6"
+										            IsVisible="{Binding ShowsMapping}">
+											<materialIcons:MaterialIcon Classes="overlay-map-icon" Kind="MapOutline" Width="16" Height="16"/>
+											<Panel Width="16" Height="16">
+												<materialIcons:MaterialIcon Classes="overlay-ok" Kind="CheckCircle" Width="16" Height="16"
+												                            IsVisible="{Binding IsMapped}"/>
+												<materialIcons:MaterialIcon Classes="overlay-active" Kind="CircleSlice3" Width="16" Height="16"
+												                            IsVisible="{Binding IsMapping}"/>
+												<Ellipse Classes="overlay-ring" Width="14" Height="14"
+												         IsVisible="{Binding IsNotMapped}"/>
+											</Panel>
+											<TextBlock Classes="ed-text s13 overlay-mapping-text"
+											           Classes.mapped="{Binding IsMapped}"
+											           Classes.mapping="{Binding IsMapping}"
+											           Text="{Binding MappingText}"/>
+										</StackPanel>
+
+										<!-- Biology: collected / signals, one dot per signal -->
+										<StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+											<materialIcons:MaterialIcon Classes="overlay-bio-icon" Kind="Leaf" Width="16" Height="16"/>
+											<TextBlock Classes="ed-text s14 bold overlay-bio-count"
+											           Classes.none="{Binding !HasBio}"
+											           Classes.complete="{Binding IsBioComplete}"
+											           MinWidth="34"
+											           Text="{Binding BioText}"/>
+											<ItemsControl ItemsSource="{Binding Dots}" VerticalAlignment="Center">
+												<ItemsControl.ItemsPanel>
+													<ItemsPanelTemplate>
+														<StackPanel Orientation="Horizontal" Spacing="3"/>
+													</ItemsPanelTemplate>
+												</ItemsControl.ItemsPanel>
+												<ItemsControl.ItemTemplate>
+													<DataTemplate x:DataType="overlay:OverlayBioDot">
+														<Panel Width="13" Height="13">
+															<materialIcons:MaterialIcon Classes="overlay-ok" Kind="CheckCircle" Width="13" Height="13"
+															                            IsVisible="{Binding IsCollected}"/>
+															<Ellipse Classes="overlay-ring in-progress" Width="11" Height="11"
+															         IsVisible="{Binding IsInProgress}"/>
+															<Ellipse Classes="overlay-ring" Width="11" Height="11"
+															         IsVisible="{Binding IsRemaining}"/>
+														</Panel>
+													</DataTemplate>
+												</ItemsControl.ItemTemplate>
+											</ItemsControl>
+										</StackPanel>
+									</Grid>
+								</Border>
+							</DataTemplate>
+						</ItemsControl.ItemTemplate>
+					</ItemsControl>
+				</ScrollViewer>
+
+				<!-- Legend -->
+				<WrapPanel Classes="overlay-legend" ItemSpacing="8" LineSpacing="2">
+					<StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding Exploration.ShowsMapping}">
+						<materialIcons:MaterialIcon Classes="overlay-ok" Kind="CheckCircle" Width="12" Height="12"/>
+						<TextBlock Classes="ed-text s12 muted" Text="Mapped"/>
+					</StackPanel>
+					<StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding Exploration.ShowsMapping}">
+						<materialIcons:MaterialIcon Classes="overlay-active" Kind="CircleSlice3" Width="12" Height="12"/>
+						<TextBlock Classes="ed-text s12 muted" Text="Mapping"/>
+					</StackPanel>
+					<StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding Exploration.ShowsMapping}">
+						<Ellipse Classes="overlay-ring" Width="11" Height="11"/>
+						<TextBlock Classes="ed-text s12 muted" Text="Not mapped"/>
+					</StackPanel>
+					<StackPanel Orientation="Horizontal" Spacing="4">
+						<materialIcons:MaterialIcon Classes="overlay-ok" Kind="CheckCircle" Width="12" Height="12"/>
+						<TextBlock Classes="ed-text s12 muted" Text="Collected"/>
+					</StackPanel>
+					<StackPanel Orientation="Horizontal" Spacing="4">
+						<Ellipse Classes="overlay-ring in-progress" Width="11" Height="11"/>
+						<TextBlock Classes="ed-text s12 muted" Text="In progress"/>
+					</StackPanel>
+					<StackPanel Orientation="Horizontal" Spacing="4">
+						<Ellipse Classes="overlay-ring" Width="11" Height="11"/>
+						<TextBlock Classes="ed-text s12 muted" Text="Remaining"/>
+					</StackPanel>
+				</WrapPanel>
+			</StackPanel>
 
 			<!-- Plotted route: next jump and whether the fuel lasts -->
 			<StackPanel Spacing="1" IsVisible="{Binding Route.IsVisible}">

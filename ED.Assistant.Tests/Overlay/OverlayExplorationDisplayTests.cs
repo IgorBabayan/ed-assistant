@@ -1,0 +1,218 @@
+using ED.Assistant.Domain.Events;
+using ED.Assistant.Domain.Types;
+using ED.Assistant.Presentation.Helpers.Bodies;
+using ED.Assistant.Presentation.Helpers.Overlay;
+
+namespace ED.Assistant.Tests.Overlay;
+
+/// <summary>The overlay's body list: biology per planet, mapping with the Explorer plugin, crown and highlight.</summary>
+public sealed class OverlayExplorationDisplayTests
+{
+    private const string Bio = "$SAA_SignalType_Biological;";
+    private const string System = "Schee Flyuae GC-I c24-443";
+    private const long Address = 42;
+
+    private static JournalState State()
+    {
+        var state = new JournalState { FSDJump = new FSDJumpEvent { StarSystem = System, SystemAddress = Address } };
+        return state;
+    }
+
+    private static void Planet(JournalState state, int body, string name, string planetClass, string terraform = "", double mass = 1)
+    {
+        state.Scans[body] = new ScanEvent
+        {
+            BodyId = body, BodyName = $"{System} {name}", SystemAddress = Address,
+            PlanetClass = planetClass, TerraformState = terraform, MassEM = mass
+        };
+    }
+
+    private static void Signals(JournalState state, int body, string name, int fss = 0, int saa = 0)
+    {
+        if (fss > 0)
+            state.FSSSignals[body] = new FSSBodySignalsEvent
+                { BodyId = body, BodyName = $"{System} {name}", SystemAddress = Address, Signals = [new SignalItem { TypeId = Bio, Count = fss }] };
+        if (saa > 0)
+            state.SAASignals[body] = new SAASignalsFoundEvent
+                { BodyId = body, BodyName = $"{System} {name}", SystemAddress = Address, Signals = [new SignalItem { TypeId = Bio, Count = saa }] };
+    }
+
+    private static void Organic(JournalState state, int body, string species, string scanType) =>
+        state.Organics.Add(new ScanOrganicEvent { BodyId = body, SystemAddress = Address, SpeciesId = species, ScanType = scanType });
+
+    private static OverlayExplorationDisplay Build(JournalState state, bool explorer = false, OverlayFocus focus = default) =>
+        OverlayExplorationDisplay.From(state, explorer, focus);
+
+    [Fact]
+    public void BeforeTheGame_IsEmpty()
+    {
+        Assert.Same(OverlayExplorationDisplay.Empty, Build(new JournalState()));
+        Assert.False(OverlayExplorationDisplay.Empty.HasRows);
+    }
+
+    [Fact]
+    public void Biology_CollectedInProgressAndRemaining_PerBody()
+    {
+        var state = State();
+        Planet(state, 3, "C 1", "Earthlike body");
+        Signals(state, 3, "C 1", fss: 4);
+        Organic(state, 3, "$Species_A;", (string)ScanType.Log);
+        Organic(state, 3, "$Species_A;", (string)ScanType.Sample);
+        Organic(state, 3, "$Species_A;", (string)ScanType.Analyse);   // collected
+        Organic(state, 3, "$Species_B;", (string)ScanType.Analyse);   // collected
+        Organic(state, 3, "$Species_C;", (string)ScanType.Log);       // in progress
+
+        var row = Assert.Single(Build(state).Rows);
+
+        Assert.Equal((4, 2, 1), (row.BioTotal, row.BioCollected, row.BioInProgress));
+        Assert.Equal("2 / 4", row.BioText);
+        Assert.False(row.IsBioComplete);
+        Assert.Equal(new[] { true, true, false, false }, row.Dots.Select(d => d.IsCollected));
+        Assert.Equal(new[] { false, false, true, false }, row.Dots.Select(d => d.IsInProgress));
+        Assert.True(row.Dots[3].IsRemaining);
+    }
+
+    [Fact]
+    public void Biology_TheSurfaceScanCountWins_AndSampledSpeciesAlwaysCount()
+    {
+        var state = State();
+        Signals(state, 1, "A 1", fss: 2, saa: 3);
+        // Sampled without the signals being known: still a signal
+        Organic(state, 2, "$Species_A;", (string)ScanType.Analyse);
+
+        var display = Build(state);
+
+        Assert.Equal(4, display.BioSignalCount);
+        Assert.Equal(3, display.Rows.Single(r => r.BodyId == 1).BioTotal);
+        var sampled = display.Rows.Single(r => r.BodyId == 2);
+        Assert.True(sampled.IsBioComplete);
+        Assert.Equal("1 / 1", sampled.BioText);
+    }
+
+    [Fact]
+    public void WithoutTheExplorerPlugin_OnlyBodiesWithBiology_AndNoMapping()
+    {
+        var state = State();
+        Planet(state, 1, "B 1", "Sudarsky class I gas giant");
+        Planet(state, 2, "C 5", "Icy body");
+        Signals(state, 2, "C 5", fss: 1);
+        state.MappedBodies.Add(1);
+
+        var display = Build(state);
+
+        var row = Assert.Single(display.Rows);
+        Assert.Equal("C 5", row.Name);
+        Assert.Equal(OverlayMapping.Hidden, row.Mapping);
+        Assert.False(row.ShowsMapping);
+        Assert.False(display.ShowsMapping);
+        Assert.Equal(2, display.PlanetCount);
+    }
+
+    [Fact]
+    public void WithTheExplorerPlugin_EveryPlanet_MappedMappingAndNotMapped()
+    {
+        var state = State();
+        Planet(state, 1, "B 1", "Sudarsky class I gas giant");
+        Planet(state, 2, "C 3", "High metal content body", "Terraformable");
+        Planet(state, 3, "C 4", "Rocky body");
+        state.Scans[4] = new ScanEvent { BodyId = 4, BodyName = $"{System} A", SystemAddress = Address, StarType = "K" };   // a star: no row
+        state.MappedBodies.Add(1);
+
+        var display = Build(state, explorer: true, new OverlayFocus($"{System} C 3", $"{System} C 3"));
+
+        Assert.True(display.ShowsMapping);
+        Assert.Equal(3, display.PlanetCount);
+        Assert.Equal(3, display.Rows.Count);
+        Assert.Equal(OverlayMapping.Mapped, display.Rows.Single(r => r.Name == "B 1").Mapping);
+        var mapping = display.Rows.Single(r => r.Name == "C 3");
+        Assert.Equal((OverlayMapping.Mapping, "Mapping", true), (mapping.Mapping, mapping.MappingText, mapping.IsCurrent));
+        var rocky = display.Rows.Single(r => r.Name == "C 4");
+        Assert.Equal((OverlayMapping.NotMapped, "Not mapped", "–"), (rocky.Mapping, rocky.MappingText, rocky.BioText));
+        Assert.False(rocky.HasBio);
+    }
+
+    [Fact]
+    public void MostValuableFirst_WithTheCrown()
+    {
+        var state = State();
+        Planet(state, 1, "C 4", "Rocky body");
+        Planet(state, 2, "C 1", "Earthlike body");
+        Planet(state, 3, "C 2", "High metal content body", "Terraformable");
+
+        var rows = Build(state, explorer: true).Rows;
+
+        Assert.Equal(new[] { "C 1", "C 2", "C 4" }, rows.Select(r => r.Name));
+        Assert.True(rows[0].IsBest);
+        Assert.Single(rows, r => r.IsBest);
+    }
+
+    [Fact]
+    public void Rows_KindAndPicture()
+    {
+        var state = State();
+        Planet(state, 1, "C 2", "High metal content body", "Terraformable");
+        Signals(state, 1, "C 2", fss: 1);
+        Signals(state, 2, "C 7", fss: 2);   // not scanned yet
+
+        var display = Build(state);
+
+        var scanned = display.Rows.Single(r => r.BodyId == 1);
+        Assert.Equal(("C 2", "High Metal Content (TF)", BodyKinds.HighMetal), (scanned.Name, scanned.Kind, scanned.PlanetKind));
+        var unscanned = display.Rows.Single(r => r.BodyId == 2);
+        Assert.Equal(("C 7", false, BodyKinds.Unknown), (unscanned.Name, unscanned.HasKind, unscanned.PlanetKind));
+    }
+
+    [Fact]
+    public void OtherSystems_AreIgnored()
+    {
+        var state = State();
+        state.FSSSignals[1] = new FSSBodySignalsEvent
+            { BodyId = 1, BodyName = "Elsewhere 1", SystemAddress = 7, Signals = [new SignalItem { TypeId = Bio, Count = 3 }] };
+        state.Organics.Add(new ScanOrganicEvent { BodyId = 1, SystemAddress = 7, SpeciesId = "$x;", ScanType = (string)ScanType.Analyse });
+
+        var display = Build(state);
+
+        Assert.False(display.HasRows);
+        Assert.Equal(0, display.BioSignalCount);
+    }
+
+    [Fact]
+    public void ManySignals_DotsAreCapped()
+    {
+        var state = State();
+        Signals(state, 1, "A 1", fss: 12);
+
+        var row = Assert.Single(Build(state).Rows);
+
+        Assert.Equal(OverlayBodyRow.MaxDots, row.Dots.Count);
+        Assert.Equal("0 / 12", row.BioText);
+    }
+
+    [Fact]
+    public void EqualContent_IsEqual_SoNothingIsPostedAgain()
+    {
+        var state = State();
+        Planet(state, 1, "C 2", "Icy body");
+        Signals(state, 1, "C 2", fss: 2);
+
+        Assert.Equal(Build(state, true), Build(state, true));
+        Assert.NotEqual(Build(state, true), Build(state, false));
+        Assert.NotEqual(Build(state, true), Build(state, true, new OverlayFocus($"{System} C 2", null)));
+    }
+
+    [Theory]
+    [InlineData("Schee Flyuae GC-I c24-443 C 2", "C 2")]
+    [InlineData("Schee Flyuae GC-I c24-443", "Schee Flyuae GC-I c24-443")]
+    [InlineData("Hutton Orbital", "Hutton Orbital")]
+    public void ShortName_DropsTheSystem(string body, string expected) =>
+        Assert.Equal(expected, OverlayExplorationDisplay.ShortName(body, System));
+
+    [Theory]
+    [InlineData("Earthlike body", "", "Earth-like World")]
+    [InlineData("High metal content body", "Terraformable", "High Metal Content (TF)")]
+    [InlineData("Sudarsky class II gas giant", "", "Class II Gas Giant")]
+    [InlineData("Icy body", "Terraformed", "Icy Body")]
+    [InlineData("", "", "")]
+    public void KindName_IsReadable(string planetClass, string terraform, string expected) =>
+        Assert.Equal(expected, OverlayExplorationDisplay.KindName(planetClass, terraform));
+}

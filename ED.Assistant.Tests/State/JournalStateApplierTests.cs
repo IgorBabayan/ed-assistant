@@ -444,6 +444,26 @@ public class JournalStateApplierTests
     }
 
     [Fact]
+    public async Task MappedBodies_AreTheCurrentSystemsOnly_AndForgottenAtTheNextJump()
+    {
+        var state = await ApplyAsync(
+            Event("10:05:00", "'event':'FSDJump','StarSystem':'A','SystemAddress':1,'JumpDist':40.5"),
+            Event("10:07:00", "'event':'SAAScanComplete','BodyName':'A 2','SystemAddress':1,'BodyID':2,'ProbesUsed':5,'EfficiencyTarget':6"),
+            // Written for another system (a late line): not this system's body 3
+            Event("10:08:00", "'event':'SAAScanComplete','BodyName':'X 3','SystemAddress':9,'BodyID':3,'ProbesUsed':5,'EfficiencyTarget':6"));
+
+        Assert.Equal(new[] { 2 }, state.MappedBodies);
+        Assert.Equal(new[] { 2 }, state.CreateSnapshot().MappedBodies);
+
+        var jumped = await ApplyAsync(
+            Event("10:05:00", "'event':'FSDJump','StarSystem':'A','SystemAddress':1,'JumpDist':40.5"),
+            Event("10:07:00", "'event':'SAAScanComplete','BodyName':'A 2','SystemAddress':1,'BodyID':2,'ProbesUsed':5,'EfficiencyTarget':6"),
+            Event("10:20:00", "'event':'FSDJump','StarSystem':'B','SystemAddress':2,'JumpDist':9.5"));
+
+        Assert.Empty(jumped.MappedBodies);
+    }
+
+    [Fact]
     public async Task Session_RestartsAtEachLogin_AndEndsAtShutdown()
     {
         var state = await ApplyAsync(

@@ -53,6 +53,45 @@ public sealed class GameStatusParserTests
     }
 
     [Fact]
+    public void SurfaceScanner_ReadsTheFocusAndTheTarget()
+    {
+        Assert.True(Parse("""
+            { "timestamp":"2026-12-13T09:00:00Z", "event":"Status", "Flags":16777224, "GuiFocus":10,
+              "Destination":{ "System":42, "Body":7, "Name":"Schee Flyuae GC-I c24-443 C 3" } }
+            """, out var status));
+
+        Assert.Equal(GameStatus.SurfaceScannerFocus, status.GuiFocus);
+        Assert.True(status.IsMappingSurface);
+        Assert.Null(status.BodyName);
+        Assert.Equal("Schee Flyuae GC-I c24-443 C 3", status.DestinationName);
+        // Not near the body: the target is the one being mapped
+        Assert.Equal("Schee Flyuae GC-I c24-443 C 3", status.MappingBody);
+    }
+
+    [Fact]
+    public void MappingBody_IsTheNearbyBody_AndNoneOutsideTheSurfaceScanner()
+    {
+        Assert.Equal("Near", new GameStatus(default, 0, 0, null, null, null, "Near", GuiFocus: 10, DestinationName: "Target").MappingBody);
+        Assert.Null(new GameStatus(default, 0, 0, null, null, null, "Near", GuiFocus: 9, DestinationName: "Target").MappingBody);
+
+        // On foot the destination object is read too, and never taken for the body
+        Assert.True(Parse(OnFoot, out var status));
+        Assert.Equal("Somewhere else", status.DestinationName);
+        Assert.Equal(0, status.GuiFocus);
+    }
+
+    [Theory]
+    [InlineData("""{ "GuiFocus":"ten", "Destination":5, "Flags":1 }""")]
+    [InlineData("""{ "GuiFocus":{ "a":1 }, "Destination":{ "Name":7, "More":{ "x":[1] } }, "Flags":1 }""")]
+    public void OddFocusOrDestination_IsUnknown_AndTheRestStillRead(string json)
+    {
+        Assert.True(Parse(json, out var status));
+        Assert.Equal(0, status.GuiFocus);
+        Assert.Null(status.DestinationName);
+        Assert.Equal(1u, status.Flags);
+    }
+
+    [Fact]
     public void OnFoot_HasNoFuel()
     {
         Assert.True(Parse(OnFoot, out var status));

@@ -156,6 +156,8 @@
 	<SolidColorBrush x:Key="RowSelectedBackgroundBrush" Color="{StaticResource RowSelectedBackground}" />
 	<SolidColorBrush x:Key="MeterTrackBrush" Color="{StaticResource MeterTrack}" />
 	<SolidColorBrush x:Key="FavoriteBrush" Color="#F5C542" />
+	<!-- Overlay: biology collected, body mapped -->
+	<SolidColorBrush x:Key="OverlayCollectedBrush" Color="#4ADE80" />
 
 	<SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#3A4B66"/>
 	<SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#3A4B66"/>

@@ -95,6 +95,9 @@ public sealed class JournalState
     public Dictionary<int, BaryCentreEvent> BaryCentres { get; } = new();
     public Dictionary<int, FSSBodySignalsEvent> FSSSignals { get; } = new();
 
+    /// <summary>Bodies of the current system the commander mapped with probes (SAAScanComplete) this visit.</summary>
+    public HashSet<int> MappedBodies { get; } = [];
+
     /// <summary>System-level signals (USS, stations, carriers...) keyed by <see cref="FSSSignalDiscoveredEvent.Key"/>.</summary>
     public Dictionary<string, FSSSignalDiscoveredEvent> SystemSignals { get; } = new();
 
@@ -131,6 +134,7 @@ public sealed class JournalState
         };
         copy.Organics.AddRange(Organics);
         copy.Footfalls.UnionWith(Footfalls);
+        copy.MappedBodies.UnionWith(MappedBodies);
         copy.PendingEvaluatorChanges.AddRange(PendingEvaluatorChanges);
         copy._recentEvents.AddRange(_recentEvents);
         foreach (var pair in Scans) copy.Scans.Add(pair.Key, pair.Value);
