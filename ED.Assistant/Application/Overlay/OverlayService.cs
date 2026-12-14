@@ -6,7 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ED.Assistant.Application.Overlay;
 
 /// <summary>The overlay: route, sampling, the blocks of the app and its plugins, the session. Centred the first time.</summary>
-internal sealed class OverlayService(IServiceProvider services, IOverlayStateStore store) : OverlayWindowService(store)
+internal sealed class OverlayService(IServiceProvider services, IOverlayStateStore store, IOverlayClickThrough? clickThrough = null)
+	: OverlayWindowService(store, clickThrough)
 {
 	protected override Window CreateWindow(IOverlayWindowViewModel viewModel) => new OverlayWindow { DataContext = viewModel };
 

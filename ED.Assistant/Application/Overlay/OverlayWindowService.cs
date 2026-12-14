@@ -17,18 +17,26 @@ public interface IOverlayWindowViewModel
 /// <summary>
 /// Owns one always-on-top window (the overlay, the exobiology &amp; explorer popup). Closing it (toolbar button or
 /// its close button) is remembered; when the main window closes it closes with it but stays "open" for the next
-/// start, so the app still exits with its last window and the window comes back where it was.
+/// start, so the app still exits with its last window and the window comes back where it was. While the FSS or
+/// the surface scanner is open the window lets the mouse through to the game (<see cref="IOverlayClickThrough"/>).
 /// </summary>
 internal abstract class OverlayWindowService : IOverlayService
 {
 	private readonly IOverlayStateStore _store;
+	private readonly IOverlayClickThrough? _clickThrough;
 
 	private Window? _window;
 	private IOverlayWindowViewModel? _viewModel;
 	private bool _closingWithApp;
 	private bool _mainWindowHooked;
+	// The window was layered before click-through first changed it: it stays layered when click-through ends
+	private bool _wasLayered;
 
-	protected OverlayWindowService(IOverlayStateStore store) => _store = store;
+	protected OverlayWindowService(IOverlayStateStore store, IOverlayClickThrough? clickThrough = null)
+	{
+		_store = store;
+		_clickThrough = clickThrough;
+	}
 
 	public bool IsOpen => _window is not null;
 
@@ -81,6 +89,13 @@ internal abstract class OverlayWindowService : IOverlayService
 		viewModel.Activate();
 		window.Show();
 
+		if (_clickThrough is not null)
+		{
+			_wasLayered = WindowClickThrough.IsLayered(window);
+			_clickThrough.Changed += OnClickThroughChanged;
+			ApplyClickThrough();
+		}
+
 		_store.Save(_store.Load() with { IsOpen = true });
 		HookMainWindow();
 		IsOpenChanged?.Invoke(this, EventArgs.Empty);
@@ -110,12 +125,24 @@ internal abstract class OverlayWindowService : IOverlayService
 			window.Closed -= OnClosed;
 		}
 
+		if (_clickThrough is not null)
+			_clickThrough.Changed -= OnClickThroughChanged;
 		_viewModel?.Deactivate();
 		_window = null;
 
 		if (!_closingWithApp)
 			_store.Save(_store.Load() with { IsOpen = false });
 		IsOpenChanged?.Invoke(this, EventArgs.Empty);
+	}
+
+	// From the Status.json thread: the window is changed on the UI thread
+	private void OnClickThroughChanged(object? sender, EventArgs e) =>
+		Dispatcher.UIThread.Post(ApplyClickThrough);
+
+	private void ApplyClickThrough()
+	{
+		if (_window is { } window && _clickThrough is not null)
+			WindowClickThrough.Apply(window, _clickThrough.IsActive, _wasLayered);
 	}
 
 	// The app exits with its last window: the overlay must close with the main one

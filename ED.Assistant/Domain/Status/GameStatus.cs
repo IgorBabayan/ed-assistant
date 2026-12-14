@@ -23,6 +23,9 @@ public readonly record struct GameStatus(
 	int GuiFocus = 0,
 	string? DestinationName = null)
 {
+	/// <summary>GuiFocus while the Full Spectrum System Scanner (FSS) is open.</summary>
+	public const int FssFocus = 9;
+
 	/// <summary>GuiFocus while the surface scanner (DSS) is open.</summary>
 	public const int SurfaceScannerFocus = 10;
 
