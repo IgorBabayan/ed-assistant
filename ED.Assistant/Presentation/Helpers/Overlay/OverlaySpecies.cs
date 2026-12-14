@@ -5,7 +5,7 @@ namespace ED.Assistant.Presentation.Helpers.Overlay;
 
 /// <summary>A species still to collect on a body: being sampled, predicted, or only its genus known.</summary>
 /// <param name="Name">"Bacterium Cerbrus"; "Fungoida (species unknown)" when only the genus is known.</param>
-/// <param name="Status">"1/3", "Predicted", "Possible" (partial prediction) or "Genus".</param>
+/// <param name="Status">"1/3", "Predicted" or "Genus".</param>
 /// <param name="Detail">"1.69 M · 500 m": value and the distance between samples, what is known of them.</param>
 public sealed record OverlaySpecies(string Name, string Status, string Detail, bool IsInProgress)
 {
@@ -65,12 +65,13 @@ internal static class OverlaySpeciesBuilder
 
 	/// <summary>
 	/// In progress first, then the predictions, most valuable first. Collected species, the ones the surface scan
-	/// excluded and the bare "Biological" placeholder (nothing known yet) are left out.
+	/// excluded, the partial predictions ("Possible": the body's data only partly fits) and the bare "Biological"
+	/// placeholder (nothing known yet) are left out.
 	/// </summary>
 	internal static OverlaySpeciesList From(OrganicPlanetViewModel planet)
 	{
 		var open = planet.Signals
-			.Where(s => !s.IsExcluded && !s.IsComplete && !IsPlaceholder(s))
+			.Where(s => !s.IsExcluded && !s.IsPartialPrediction && !s.IsComplete && !IsPlaceholder(s))
 			.OrderBy(s => s.CollectedCount > 0 ? 0 : 1)
 			.ThenByDescending(s => s.Value)
 			.ToList();
@@ -87,7 +88,6 @@ internal static class OverlaySpeciesBuilder
 	{
 		var inProgress = !signal.IsPrediction && signal.CollectedCount > 0;
 		var status = inProgress ? signal.SampleProgressText
-			: signal.IsPartialPrediction ? "Possible"
 			: signal.IsPrediction ? "Predicted"
 			: "Genus";
 
