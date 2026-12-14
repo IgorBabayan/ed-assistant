@@ -35,7 +35,7 @@ public sealed class OverlaySpeciesTests
     }
 
     [Fact]
-    public void InProgressFirst_ThenMostValuable_WithoutCollectedExcludedPossibleOrPlaceholder()
+    public void MostValuableFirst_WithoutCollectedExcludedPossibleOrPlaceholder()
     {
         var list = OverlaySpeciesBuilder.From(Planet(
             new OrganicSignalViewModel { SpeciesId = "a", Name = "Bacterium Aurasus", CollectedCount = 3, Value = 1_000_000 },
@@ -53,6 +53,50 @@ public sealed class OverlaySpeciesTests
         Assert.True(list.Items[0].IsInProgress);
         Assert.False(list.Items[2].HasDetail);
         Assert.False(list.HasMore);
+    }
+
+    [Fact]
+    public void GreenFirst_ThenYellow_ThenTheRest_EachMostValuableFirst()
+    {
+        var list = OverlaySpeciesBuilder.From(Planet(
+            new OrganicSignalViewModel { SpeciesId = "1", Name = "Other low", IsPrediction = true, Type = "Predicted", Value = 1_000_000 },
+            new OrganicSignalViewModel { SpeciesId = "2", Name = "Medium low", IsPrediction = true, Type = "Predicted", Value = 5_000_000 },
+            new OrganicSignalViewModel { SpeciesId = "3", Name = "High low", IsPrediction = true, Type = "Predicted", Value = 10_000_001 },
+            new OrganicSignalViewModel { SpeciesId = "4", Name = "Other high (sampling)", CollectedCount = 2, Value = 4_999_999 },
+            new OrganicSignalViewModel { SpeciesId = "5", Name = "Medium high", IsPrediction = true, Type = "Predicted", Value = 10_000_000 },
+            new OrganicSignalViewModel { SpeciesId = "6", Name = "High high", IsPrediction = true, Type = "Predicted", Value = 19_010_000 }));
+
+        // Only the first four are shown: the green ones, then the yellow ones
+        Assert.Equal(new[] { "High high", "High low", "Medium high", "Medium low" }, list.Items.Select(s => s.Name));
+        Assert.Equal(new[] { OverlayValueTier.High, OverlayValueTier.High, OverlayValueTier.Medium, OverlayValueTier.Medium },
+            list.Items.Select(s => s.Tier));
+        Assert.Equal(2, list.More);
+        Assert.True(list.Items[0].IsHighValue && !list.Items[0].IsMediumValue);
+        Assert.True(list.Items[2].IsMediumValue && !list.Items[2].IsHighValue);
+    }
+
+    [Fact]
+    public void OtherTier_MostValuableFirst_SampledFirstAtEqualValue()
+    {
+        var list = OverlaySpeciesBuilder.From(Planet(
+            new OrganicSignalViewModel { SpeciesId = "a", Name = "Predicted 2 M", IsPrediction = true, Type = "Predicted", Value = 2_000_000 },
+            new OrganicSignalViewModel { SpeciesId = "b", Name = "Sampled 1 M", CollectedCount = 1, Value = 1_000_000 },
+            new OrganicSignalViewModel { SpeciesId = "c", Name = "Predicted 1 M", IsPrediction = true, Type = "Predicted", Value = 1_000_000 }));
+
+        Assert.Equal(new[] { "Predicted 2 M", "Sampled 1 M", "Predicted 1 M" }, list.Items.Select(s => s.Name));
+        Assert.All(list.Items, s => Assert.Equal(OverlayValueTier.Other, s.Tier));
+        Assert.All(list.Items, s => Assert.False(s.IsHighValue || s.IsMediumValue));
+    }
+
+    [Theory]
+    [InlineData(4_999_999, false, OverlayValueTier.Other)]
+    [InlineData(5_000_000, false, OverlayValueTier.Medium)]
+    [InlineData(10_000_000, false, OverlayValueTier.Medium)]
+    [InlineData(10_000_001, false, OverlayValueTier.High)]
+    [InlineData(19_010_000, true, OverlayValueTier.Other)]
+    public void Tier_IsTheExobiologyPagesValueColour(long value, bool excluded, OverlayValueTier tier)
+    {
+        Assert.Equal(tier, OverlaySpeciesBuilder.Tier(new OrganicSignalViewModel { Value = value, IsExcluded = excluded }));
     }
 
     [Fact]

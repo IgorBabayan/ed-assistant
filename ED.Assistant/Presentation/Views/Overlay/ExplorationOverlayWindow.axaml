@@ -137,7 +137,8 @@
 												</ItemsControl>
 											</StackPanel>
 										</Grid>
-										<!-- The species still to collect: in progress first, then predicted, most valuable first -->
+										<!-- The species still to collect: green (over 10 M Cr), yellow (5 – 10 M Cr), then the rest,
+										     most valuable first in each; coloured as on the Exobiology page -->
 										<ItemsControl Classes="overlay-species"
 										              IsVisible="{Binding Species.HasItems}"
 										              ItemsSource="{Binding Species.Items}">
@@ -147,9 +148,13 @@
 														<TextBlock Grid.Column="0" Classes="ed-text s12 overlay-species-status"
 														           Classes.in-progress="{Binding IsInProgress}"
 														           Text="{Binding Status}"/>
-														<TextBlock Grid.Column="1" Classes="ed-text s13" TextTrimming="CharacterEllipsis"
+														<TextBlock Grid.Column="1" Classes="ed-text s13 overlay-species-name" TextTrimming="CharacterEllipsis"
+														           Classes.high-value="{Binding IsHighValue}"
+														           Classes.medium-value="{Binding IsMediumValue}"
 														           Text="{Binding Name}"/>
-														<TextBlock Grid.Column="2" Classes="ed-text s12 muted"
+														<TextBlock Grid.Column="2" Classes="ed-text s12 muted overlay-species-detail"
+														           Classes.high-value="{Binding IsHighValue}"
+														           Classes.medium-value="{Binding IsMediumValue}"
 														           IsVisible="{Binding HasDetail}"
 														           Text="{Binding Detail}"/>
 													</Grid>

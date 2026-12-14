@@ -897,6 +897,20 @@ public sealed partial class DesignLayoutTests
         var species = Assert.Single(window.Descendants(Avalonia + "ItemsControl"), e => (string?)e.Attribute("ItemsSource") == "{Binding Species.Items}");
         Assert.Equal("{Binding Species.HasItems}", (string?)species.Attribute("IsVisible"));
 
+        // Coloured by value as on the Exobiology page: the name and the value / distance
+        var name = Assert.Single(species.Descendants(Avalonia + "TextBlock"), e => (string?)e.Attribute("Text") == "{Binding Name}");
+        var detail = Assert.Single(species.Descendants(Avalonia + "TextBlock"), e => (string?)e.Attribute("Text") == "{Binding Detail}");
+        foreach (var text in new[] { name, detail })
+        {
+            Assert.Equal("{Binding IsHighValue}", (string?)text.Attribute("Classes.high-value"));
+            Assert.Equal("{Binding IsMediumValue}", (string?)text.Attribute("Classes.medium-value"));
+        }
+
+        var styles = Load("Presentation/Styles/Pages.axaml");
+        var selectors = styles.Descendants(Avalonia + "Style").Select(e => (string?)e.Attribute("Selector")).ToList();
+        Assert.Contains(selectors, s => s?.Contains("TextBlock.ed-text.overlay-species-name.high-value") == true);
+        Assert.Contains(selectors, s => s?.Contains("TextBlock.ed-text.overlay-species-name.medium-value") == true);
+
         // An empty popup says what it is for
         var empty = Assert.Single(window.Descendants(Avalonia + "TextBlock"), e => (string?)e.Attribute("Text") == "{Binding EmptyText}");
         Assert.Equal("{Binding !Exploration.HasRows}", (string?)empty.Attribute("IsVisible"));

@@ -515,6 +515,13 @@
 	<Style Selector="TextBlock.ed-text.overlay-species-status.in-progress">
 		<Setter Property="Foreground" Value="{StaticResource FavoriteBrush}"/>
 	</Style>
+	<!-- Species value colours, as on the Exobiology page: 5 – 10 M Cr yellow, over 10 M Cr green -->
+	<Style Selector="TextBlock.ed-text.overlay-species-name.medium-value, TextBlock.ed-text.overlay-species-detail.medium-value">
+		<Setter Property="Foreground" Value="#FFD54F"/>
+	</Style>
+	<Style Selector="TextBlock.ed-text.overlay-species-name.high-value, TextBlock.ed-text.overlay-species-detail.high-value">
+		<Setter Property="Foreground" Value="#6BE3A0"/>
+	</Style>
 	<Style Selector="WrapPanel.overlay-legend">
 		<Setter Property="Margin" Value="8,0,0,0"/>
 	</Style>
