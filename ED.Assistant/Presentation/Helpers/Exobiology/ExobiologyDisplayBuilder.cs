@@ -213,15 +213,6 @@ internal static class ExobiologyDisplayBuilder
                     valueTextWithoutPartial = RangeText(EstimateValue(planet.Signals.Where(s => !s.IsPartialPrediction)));
             }
             
-            if (planet.Signals.Any(s => s.CollectedCount > 0))
-            {
-                var firstUncollected = planet.Signals
-                    .FirstOrDefault(s => s.CollectedCount == 0);
-
-                if (firstUncollected is not null)
-                    firstUncollected.IsFirstUncollected = true;
-            }
-
             var displayPlanet = new OrganicPlanetViewModel
             {
                 BodyId = planet.BodyId,
@@ -235,9 +226,7 @@ internal static class ExobiologyDisplayBuilder
                 IsComplete = isComplete
             };
 
-            var ordered = planet.Signals
-                .OrderBy(s => s.CollectedCount > 0 ? 0 : s.IsExcluded ? 2 : 1)
-                .ToList();
+            var ordered = Order(planet.Signals);
 
             if (ordered.Any(s => s.CollectedCount > 0))
             {
@@ -502,4 +491,16 @@ internal static class ExobiologyDisplayBuilder
         !string.IsNullOrWhiteSpace(signal.GenusId)
             ? signal.GenusId
             : signal.BiologyType;
+
+    /// <summary>
+    /// A planet's species: sampled ones first, then the rest, the ones the surface scan excluded last. Within each,
+    /// by value colour as shown on the page: green (over 10 M Cr), yellow (5 – 10 M Cr), then the rest, most
+    /// valuable first.
+    /// </summary>
+    internal static List<OrganicSignalViewModel> Order(IEnumerable<OrganicSignalViewModel> signals) =>
+        signals
+            .OrderBy(s => s.CollectedCount > 0 ? 0 : s.IsExcluded ? 2 : 1)
+            .ThenBy(s => s.ValueRank)
+            .ThenByDescending(s => s.Value)
+            .ToList();
 }

@@ -43,6 +43,9 @@ public sealed partial class OrganicSignalViewModel : ObservableObject
 	public bool IsHighValue =>
 		!IsExcluded &&
 		Value > 10_000_000;
+
+	/// <summary>The value colour as a sort key: 0 green (<see cref="IsHighValue"/>), 1 yellow (<see cref="IsMediumValue"/>), 2 the rest.</summary>
+	public int ValueRank => IsHighValue ? 0 : IsMediumValue ? 1 : 2;
 	
 	public string BiologyType { get; init; } = string.Empty;
 
