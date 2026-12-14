@@ -532,7 +532,16 @@
 		<Setter Property="VerticalAlignment" Value="Center"/>
 		<Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
 		<Setter Property="Cursor" Value="Hand"/>
-		<!-- No square focus frame around the icon once clicked: the hover colour already marks the button -->
+		<!-- No square focus frame around the icon: the button never takes focus, so neither a click nor the window
+		     getting focus back from the game lights it up, and it has no focus frame either way. The hover colour
+		     already marks the button. -->
+		<Setter Property="Focusable" Value="False"/>
+		<Setter Property="IsTabStop" Value="False"/>
+		<Setter Property="FocusAdorner" Value="{x:Null}"/>
+	</Style>
+	<!-- Nor do the icons inside it -->
+	<Style Selector="Button.overlay-button :is(Control)">
+		<Setter Property="Focusable" Value="False"/>
 		<Setter Property="FocusAdorner" Value="{x:Null}"/>
 	</Style>
 	<!-- Pinned above the game: the pin is lit -->
