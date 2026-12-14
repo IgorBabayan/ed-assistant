@@ -1,4 +1,5 @@
 using ED.Assistant.Domain.Events;
+using ED.Assistant.Domain.Exploration;
 using ED.Assistant.Domain.Types;
 using ED.Assistant.Presentation.Helpers.Bodies;
 using ED.Assistant.Presentation.Helpers.Overlay;
@@ -151,6 +152,32 @@ public sealed class OverlayExplorationDisplayTests
         Assert.Equal((OverlayMapping.NotMapped, "Not mapped", "–"), (ammonia.Mapping, ammonia.MappingText, ammonia.BioText));
         Assert.False(ammonia.HasBio);
     }
+
+    [Fact]
+    public void ValuablePlanets_ShowTheirMappedValue_OtherPlanetsNone()
+    {
+        var state = State();
+        Planet(state, 1, "C 1", "Earthlike body");
+        Planet(state, 2, "C 2", "Rocky body");
+        Signals(state, 2, "C 2", fss: 1);
+
+        var display = Build(state, explorer: true);
+
+        var earthlike = display.Rows.Single(r => r.Name == "C 1");
+        var expected = BodyValues.Estimate(state.Scans[1])!.Value.BestValue;
+        Assert.True(earthlike.HasValue);
+        Assert.Equal(OverlayExplorationDisplay.ValueText(expected), earthlike.ValueText);
+        Assert.EndsWith(" M Cr", earthlike.ValueText);
+        // Listed for its biology, not valuable: no value
+        Assert.False(display.Rows.Single(r => r.Name == "C 2").HasValue);
+    }
+
+    [Theory]
+    [InlineData(1_254_000, "1.25 M Cr")]
+    [InlineData(850_000, "0.85 M Cr")]
+    [InlineData(2_500_000_000, "2.5 B Cr")]
+    public void ValueText_IsCompact(long credits, string expected) =>
+        Assert.Equal(expected, OverlayExplorationDisplay.ValueText(credits));
 
     [Fact]
     public void WithTheExplorerPlugin_APlanetThatIsNotValuable_ShowsOnlyForItsBiology()

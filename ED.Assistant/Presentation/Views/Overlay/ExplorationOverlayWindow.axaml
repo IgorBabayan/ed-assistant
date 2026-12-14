@@ -82,6 +82,10 @@
 													<materialIcons:MaterialIcon Classes="overlay-crown" Kind="Crown" Width="15" Height="15"
 													                            ToolTip.Tip="Most valuable body"
 													                            IsVisible="{Binding IsBest}"/>
+													<TextBlock Classes="ed-text s13 bold overlay-body-value" VerticalAlignment="Center"
+													           ToolTip.Tip="Estimated value of the data once mapped"
+													           IsVisible="{Binding HasValue}"
+													           Text="{Binding ValueText}"/>
 												</StackPanel>
 												<TextBlock Classes="ed-text s12 muted" TextTrimming="CharacterEllipsis"
 												           IsVisible="{Binding HasKind}"

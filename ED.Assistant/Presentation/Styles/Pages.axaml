@@ -455,6 +455,10 @@
 		<Setter Property="Foreground" Value="{StaticResource FavoriteBrush}"/>
 		<Setter Property="VerticalAlignment" Value="Center"/>
 	</Style>
+	<!-- A valuable planet's estimated value, next to its name -->
+	<Style Selector="TextBlock.ed-text.overlay-body-value">
+		<Setter Property="Foreground" Value="{StaticResource FavoriteBrush}"/>
+	</Style>
 	<Style Selector="materialIcons|MaterialIcon.overlay-map-icon">
 		<Setter Property="Foreground" Value="{StaticResource SubtitleTextBrush}"/>
 	</Style>

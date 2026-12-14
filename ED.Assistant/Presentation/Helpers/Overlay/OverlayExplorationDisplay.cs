@@ -1,6 +1,7 @@
 using System.Globalization;
 using ED.Assistant.Domain.Exploration;
 using ED.Assistant.Domain.Types;
+using ED.Assistant.Extensions;
 using ED.Assistant.Presentation.Helpers.Bodies;
 
 namespace ED.Assistant.Presentation.Helpers.Overlay;
@@ -45,6 +46,14 @@ public sealed record OverlayBodyRow
 
 	/// <summary>The most valuable body of the system: the crown.</summary>
 	public bool IsBest { get; init; }
+
+	/// <summary>
+	/// "1.25 M Cr": what a valuable planet's data sells for mapped (the Explorer's estimate: first discovery and
+	/// first mapping included). Empty for the other planets.
+	/// </summary>
+	public string ValueText { get; init; } = string.Empty;
+
+	public bool HasValue => ValueText.Length > 0;
 
 	/// <summary>The body the commander is at (near it, landed or on foot): the row is highlighted.</summary>
 	public bool IsCurrent { get; init; }
@@ -232,6 +241,7 @@ public sealed class OverlayExplorationDisplay : IEquatable<OverlayExplorationDis
 				Name = ShortName(name, system),
 				Kind = KindName(body.Scan?.PlanetClass, body.Scan?.TerraformState),
 				PlanetKind = BodyKinds.From(body.Scan?.PlanetClass),
+				ValueText = isValuable ? ValueText(value) : string.Empty,
 				IsCurrent = SameBody(focus.NearBody, name),
 				Mapping = mapping,
 				BioTotal = total,
@@ -279,6 +289,9 @@ public sealed class OverlayExplorationDisplay : IEquatable<OverlayExplorationDis
 			body.Signals = Math.Max(body.Signals, count);
 		}
 	}
+
+	/// <summary>"1.25 M Cr", "0.85 M Cr".</summary>
+	internal static string ValueText(long credits) => $"{((decimal)credits).ToCompact()} Cr";
 
 	/// <summary>"C 2" from "Schee Flyuae GC-I c24-443 C 2"; a body named otherwise keeps its name.</summary>
 	internal static string ShortName(string bodyName, string systemName)
