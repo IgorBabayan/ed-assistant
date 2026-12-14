@@ -525,6 +525,8 @@
 		<Setter Property="VerticalAlignment" Value="Center"/>
 		<Setter Property="Foreground" Value="{StaticResource SecondaryTextBrush}"/>
 		<Setter Property="Cursor" Value="Hand"/>
+		<!-- No square focus frame around the icon once clicked: the hover colour already marks the button -->
+		<Setter Property="FocusAdorner" Value="{x:Null}"/>
 	</Style>
 	<!-- Pinned above the game: the pin is lit -->
 	<Style Selector="Button.overlay-button.overlay-pin.pinned">

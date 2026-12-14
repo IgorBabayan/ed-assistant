@@ -852,6 +852,17 @@ public sealed partial class DesignLayoutTests
     }
 
     [Fact]
+    public void OverlayButtons_ShowNoFocusFrame()
+    {
+        var pages = Load("Presentation/Styles/Pages.axaml");
+
+        // The opacity and pin buttons keep no square frame around their icon after a click
+        var style = Assert.Single(pages.Elements(Avalonia + "Style"), e => (string?)e.Attribute("Selector") == "Button.overlay-button");
+        var focus = Assert.Single(style.Elements(Avalonia + "Setter"), e => (string?)e.Attribute("Property") == "FocusAdorner");
+        Assert.Equal("{x:Null}", (string?)focus.Attribute("Value"));
+    }
+
+    [Fact]
     public void Overlay_KeepsRouteSamplingPluginsAndSession()
     {
         var window = Load("Presentation/Views/Overlay/OverlayWindow.axaml");
