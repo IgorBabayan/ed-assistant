@@ -60,6 +60,9 @@ public class App : Avalonia.Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        // An exception on the UI thread closes the app before the process-wide handler sees its stack
+        Dispatcher.UIThread.UnhandledException += (_, e) => Program.Crashes?.Write("UI thread exception", e.Exception);
+
         // A settings backup restored last time goes into place before anything reads the settings
         ApplyPendingRestore();
 

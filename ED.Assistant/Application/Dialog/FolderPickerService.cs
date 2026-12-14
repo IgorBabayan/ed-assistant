@@ -23,7 +23,7 @@ internal class FolderPickerService : IFolderPickerService
 
 		try
 		{
-			return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
+			return folders.Count > 0 ? ToLocalFolder(folders[0].TryGetLocalPath()) : null;
 		}
 		finally
 		{
@@ -51,6 +51,32 @@ internal class FolderPickerService : IFolderPickerService
 		{
 			foreach (var file in files)
 				file.Dispose();
+		}
+	}
+
+	/// <summary>
+	/// The picked folder as a plain path. Linux file choosers answer over the desktop portal with file URIs;
+	/// one still escaped ("Saved%20Games", the Proton prefix's journal folder has spaces) or still a
+	/// file:// URI is turned into the folder it names, when that folder exists and the path as given doesn't.
+	/// </summary>
+	internal static string? ToLocalFolder(string? path)
+	{
+		if (string.IsNullOrWhiteSpace(path) || Directory.Exists(path))
+			return path;
+
+		try
+		{
+			// Only a real file:// URI goes through Uri: on Linux a plain "/home/..." parses as one too,
+			// but keeps its escapes
+			var local = path.StartsWith("file:", StringComparison.OrdinalIgnoreCase)
+			            && Uri.TryCreate(path, UriKind.Absolute, out var uri) && uri.IsFile
+				? uri.LocalPath
+				: Uri.UnescapeDataString(path);
+			return Directory.Exists(local) ? local : path;
+		}
+		catch (Exception)
+		{
+			return path;
 		}
 	}
 

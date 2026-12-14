@@ -68,7 +68,7 @@ internal class LogStorage : ILogStorage
 		if (allFiles.Length == 0)
 		{
 			throw new InvalidOperationException(
-				"Journal files not found.");
+				$"No journal files (Journal.*.log) in '{logFolder}'.");
 		}
 
 		var files = SelectWindow(allFiles, days);

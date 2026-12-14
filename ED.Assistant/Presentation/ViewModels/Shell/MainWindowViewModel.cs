@@ -147,6 +147,7 @@ public partial class MainWindowViewModel : LoadableViewModel
 		
 		VersionText = FormatVersion(updateService.CurrentVersion);
 		Session.AttachShell(new ShellCommands(SettingsCommand, ImportCommand, AskJournalFolderAsync));
+		Session.LoadFailed += OnLoadFailed;
 
 		_sidebarStore = sidebarStore;
 		Sidebar = CreateSidebar();
@@ -202,6 +203,7 @@ public partial class MainWindowViewModel : LoadableViewModel
 		}
 
 		_pluginRegistry.PagesChanged -= OnPluginPagesChanged;
+		Session.LoadFailed -= OnLoadFailed;
 		Sidebar.Dispose();
 
 		base.OnDispose();
@@ -484,16 +486,21 @@ public partial class MainWindowViewModel : LoadableViewModel
 		{
 			var settings = await _settingsStorage.LoadAsync(configPath, cancellationToken);
             await _journalWatchService.StopAsync();
+            string? error = null;
             try
             {
+                // A folder that can't be read is reported, not thrown: it closed the app
                 if (settings.ReadLogsForDays != previous.ReadLogsForDays ||
                     !string.Equals(settings.LogFolder, previous.LogFolder, StringComparison.Ordinal))
-                    await JournalLoader.LoadLastLogsAsync(cancellationToken);
+                    error = await JournalLoader.TryLoadLastLogsAsync(cancellationToken);
             }
             finally
             {
                 await Session.ApplyAsync(settings, cancellationToken);
             }
+
+            if (error is not null)
+                OnLoadFailed(error);
 		}
 	}
 
@@ -563,14 +570,18 @@ public partial class MainWindowViewModel : LoadableViewModel
 			// Plugins are never updated in the background: new versions are announced, then updated by hand
 			_ = WatchPluginUpdatesAsync(cancellationToken);
 			
+            string? error;
             try
             {
-                await JournalLoader.LoadLastLogsAsync(cancellationToken);
+                error = await JournalLoader.TryLoadLastLogsAsync(cancellationToken);
             }
             finally
             {
                 await Session.ApplyAsync(settings, cancellationToken);
             }
+
+            if (error is not null)
+                OnLoadFailed(error);
 		}
 		catch (OperationCanceledException)
 		{
@@ -615,6 +626,11 @@ public partial class MainWindowViewModel : LoadableViewModel
 			Trace.WriteLine($"Plugin update check failed: {ex}");
 		}
 	}
+
+	/// <summary>The journals couldn't be read: the status bar says why instead of the app closing.</summary>
+	protected override void OnLoadFailed(string error) => Status = FormatLoadError(error);
+
+	internal static string FormatLoadError(string error) => $"Journal load failed: {error}";
 
 	/// <summary>Longer than the usual toast: it asks for something to do.</summary>
 	internal static readonly TimeSpan PluginUpdateToastDuration = TimeSpan.FromSeconds(15);

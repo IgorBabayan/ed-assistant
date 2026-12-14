@@ -34,6 +34,18 @@ public sealed class LogStorageTests : IDisposable
     }
 
     [Fact]
+    public async Task FolderWithoutJournals_SaysWhichFolderWasRead()
+    {
+        // e.g. the Proton prefix's "Saved Games" picked instead of the Elite Dangerous folder in it
+        File.WriteAllText(Path.Combine(_folder.FullName, "Status.json"), "{}");
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => new LogStorage(new JournalStateApplier()).LoadLastLogsAsync(_folder.FullName, days: 0));
+
+        Assert.Equal($"No journal files (Journal.*.log) in '{_folder.FullName}'.", error.Message);
+    }
+
+    [Fact]
     public async Task SeveralFiles_AreReadInOrder()
     {
         await File.WriteAllTextAsync(Path.Combine(_folder.FullName, "Journal.2026-12-04T100000.01.log"),

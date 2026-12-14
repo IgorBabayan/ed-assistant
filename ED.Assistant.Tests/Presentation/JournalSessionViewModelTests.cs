@@ -131,6 +131,39 @@ public sealed class JournalSessionViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task ChooseJournalFolder_FolderCantBeRead_ReportsItInsteadOfThrowing()
+    {
+        // An exception leaving the command closed the app (Linux, a folder whose journals couldn't be read)
+        using var vm = Create();
+        _storage.Current = new AppSettings { LogFolder = _missing, IsAutoWatchEnable = true };
+        _loader.Error = new InvalidOperationException("No journal files");
+        var reported = new List<string>();
+        vm.LoadFailed += reported.Add;
+        vm.AttachShell(Shell(() => Task.FromResult<string?>(_journals)));
+
+        await vm.ChooseJournalFolderCommand.ExecuteAsync(null);
+
+        Assert.Equal(new[] { "No journal files" }, reported);
+        // The choice is kept and the folder still watched: the game may write its first journal there
+        Assert.Equal(_journals, _storage.Current.LogFolder);
+        Assert.Equal(new[] { "stop", "load", $"start:{_journals}" }, _calls);
+        Assert.True(vm.IsAutoWatchEnabled);
+    }
+
+    [Fact]
+    public async Task ChooseJournalFolder_Read_ReportsNothing()
+    {
+        using var vm = Create();
+        var reported = new List<string>();
+        vm.LoadFailed += reported.Add;
+        vm.AttachShell(Shell(() => Task.FromResult<string?>(_journals)));
+
+        await vm.ChooseJournalFolderCommand.ExecuteAsync(null);
+
+        Assert.Empty(reported);
+    }
+
+    [Fact]
     public async Task ChooseJournalFolder_Cancelled_ChangesNothing()
     {
         using var vm = Create();
@@ -178,6 +211,23 @@ public sealed class JournalSessionViewModelTests : IDisposable
 
         Assert.Equal(new[] { "load" }, _calls);
     }
+
+    [Fact]
+    public async Task RefreshJournal_FolderCantBeRead_ReportsItInsteadOfThrowing()
+    {
+        using var vm = Create();
+        _loader.Error = new DirectoryNotFoundException("gone");
+        var reported = new List<string>();
+        vm.LoadFailed += reported.Add;
+
+        await vm.RefreshJournalCommand.ExecuteAsync(null);
+
+        Assert.Equal(new[] { "gone" }, reported);
+    }
+
+    [Fact]
+    public void LoadError_IsShownInTheStatusBar()
+        => Assert.Equal("Journal load failed: gone", MainWindowViewModel.FormatLoadError("gone"));
 
     private static ShellCommands Shell(Func<Task<string?>> pick)
         => new(new RelayCommand(() => { }), new RelayCommand(() => { }), pick);
@@ -236,10 +286,12 @@ public sealed class JournalSessionViewModelTests : IDisposable
 
     private sealed class FakeLoader(List<string> calls) : IJournalLoaderService
     {
+        public Exception? Error { get; set; }
+
         public Task LoadLastLogsAsync(CancellationToken cancellationToken = default)
         {
             calls.Add("load");
-            return Task.CompletedTask;
+            return Error is null ? Task.CompletedTask : Task.FromException(Error);
         }
     }
 }

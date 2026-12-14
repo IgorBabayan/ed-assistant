@@ -1,5 +1,6 @@
 ﻿using System.Diagnostics;
 using Avalonia.Dialogs;
+using ED.Assistant.Application.Diagnostics;
 using ED.Assistant.Application.Instance;
 using ED.Assistant.Application.Path;
 
@@ -13,6 +14,10 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        // First: whatever closes the app from here on leaves its reason in crash.log
+        Crashes = CreateCrashLog();
+        Crashes?.Attach();
+
         // Before Avalonia: a second start only brings the running window to the front and quits
         using var instance = ClaimInstance(out var alreadyRunning);
         if (alreadyRunning)
@@ -30,6 +35,23 @@ internal static class Program
             // instead of being told to quit by this leaving copy
             instance?.StopListening();
             (Avalonia.Application.Current as App)?.DisposeServices();
+        }
+    }
+
+    /// <summary>crash.log next to the settings; null when that folder can't be found.</summary>
+    internal static CrashLog? Crashes { get; private set; }
+
+    private static CrashLog? CreateCrashLog()
+    {
+        try
+        {
+            var configPath = new PathFinder(PlatformPathResolverFactory.Create()).GetConfigPath();
+            return new CrashLog(IOPath.GetDirectoryName(configPath) ?? AppContext.BaseDirectory);
+        }
+        catch (Exception ex)
+        {
+            Trace.WriteLine($"Can't set up the crash log: {ex}");
+            return null;
         }
     }
 

@@ -44,7 +44,7 @@ internal sealed class EvaluatorImportService : IEvaluatorImportService
 		}
 		catch (Exception ex) when (ex is not OperationCanceledException)
 		{
-			// DirectoryNotFound / "Journal files not found." from LogStorage
+			// DirectoryNotFound / "No journal files" from LogStorage
 			result = new EvaluatorImportResult(logFolder, 0, ex.Message);
 		}
 
