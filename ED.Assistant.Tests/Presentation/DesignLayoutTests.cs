@@ -858,8 +858,19 @@ public sealed partial class DesignLayoutTests
 
         // The opacity and pin buttons keep no square frame around their icon after a click
         var style = Assert.Single(pages.Elements(Avalonia + "Style"), e => (string?)e.Attribute("Selector") == "Button.overlay-button");
-        var focus = Assert.Single(style.Elements(Avalonia + "Setter"), e => (string?)e.Attribute("Property") == "FocusAdorner");
-        Assert.Equal("{x:Null}", (string?)focus.Attribute("Value"));
+        Assert.Equal("{x:Null}", SetterValue(style, "FocusAdorner"));
+
+        // Nor take focus at all, by click, by Tab or when the window is activated again
+        Assert.Equal("False", SetterValue(style, "Focusable"));
+        Assert.Equal("False", SetterValue(style, "IsTabStop"));
+
+        // And the icons inside them neither
+        var inner = Assert.Single(pages.Elements(Avalonia + "Style"), e => (string?)e.Attribute("Selector") == "Button.overlay-button :is(Control)");
+        Assert.Equal("False", SetterValue(inner, "Focusable"));
+        Assert.Equal("{x:Null}", SetterValue(inner, "FocusAdorner"));
+
+        static string? SetterValue(XElement style, string property) =>
+            (string?)Assert.Single(style.Elements(Avalonia + "Setter"), e => (string?)e.Attribute("Property") == property).Attribute("Value");
     }
 
     [Fact]

@@ -90,6 +90,67 @@ public sealed class ExobiologyPageTests
     }
 
     [Fact]
+    public void Species_GreenFirst_ThenYellow_ThenTheRest_EachMostValuableFirst()
+    {
+        OrganicSignalViewModel Predicted(string name, decimal value, bool excluded = false) =>
+            new() { SpeciesId = name, Name = name, IsPrediction = true, IsExcluded = excluded, Type = "Predicted", Value = value };
+        OrganicSignalViewModel Sampled(string name, decimal value) =>
+            new() { SpeciesId = name, Name = name, CollectedCount = 1, Value = value };
+
+        var ordered = ExobiologyDisplayBuilder.Order(
+        [
+            Predicted("Other low", 1_000_000),
+            Predicted("Excluded high", 19_010_000, excluded: true),
+            Predicted("Medium low", 5_000_000),
+            Sampled("Sampled other", 2_000_000),
+            Predicted("High low", 10_000_001),
+            Predicted("Other high", 4_999_999),
+            Sampled("Sampled high", 12_000_000),
+            Predicted("Medium high", 10_000_000),
+            Predicted("High high", 19_010_000),
+            Sampled("Sampled medium", 7_000_000)
+        ]);
+
+        // Sampled first, excluded last; within each: green, yellow, the rest, most valuable first
+        Assert.Equal(new[]
+        {
+            "Sampled high", "Sampled medium", "Sampled other",
+            "High high", "High low", "Medium high", "Medium low", "Other high", "Other low",
+            "Excluded high"
+        }, ordered.Select(s => s.Name));
+    }
+
+    [Theory]
+    [InlineData(4_999_999, false, 2)]
+    [InlineData(5_000_000, false, 1)]
+    [InlineData(10_000_000, false, 1)]
+    [InlineData(10_000_001, false, 0)]
+    [InlineData(19_010_000, true, 2)]
+    public void ValueRank_FollowsTheValueColour(long value, bool excluded, int rank)
+    {
+        Assert.Equal(rank, new OrganicSignalViewModel { Value = value, IsExcluded = excluded }.ValueRank);
+    }
+
+    [Fact]
+    public void Filter_KeepsTheValueOrderInBothGroups()
+    {
+        var planet = new OrganicPlanetViewModel { BodyId = 7, Name = "Tir 7", SignalCount = 4 };
+        foreach (var signal in ExobiologyDisplayBuilder.Order(
+                 [
+                     new OrganicSignalViewModel { SpeciesId = "a", Name = "A", CollectedCount = 1, Value = 1_000_000 },
+                     new OrganicSignalViewModel { SpeciesId = "b", Name = "B", CollectedCount = 2, Value = 15_000_000 },
+                     new OrganicSignalViewModel { SpeciesId = "c", Name = "C", IsPrediction = true, Type = "Predicted", Value = 6_000_000 },
+                     new OrganicSignalViewModel { SpeciesId = "d", Name = "D", IsPrediction = true, Type = "Predicted", Value = 11_000_000 }
+                 ]))
+            planet.Signals.Add(signal);
+
+        var card = Assert.Single(ExobiologyFilter.Apply([planet], null, null, null, null, false));
+
+        Assert.Equal(new[] { "B", "A" }, card.Collected.Select(s => s.Name));
+        Assert.Equal(new[] { "D", "C" }, card.NotCollected.Select(s => s.Name));
+    }
+
+    [Fact]
     public void Filter_SplitsCollectedAndNotCollected()
     {
         var cards = ExobiologyFilter.Apply(Planets(), null, ExobiologyFilter.All, ExobiologyFilter.All, ExobiologyFilter.SortPlanet, hideExcluded: false);
