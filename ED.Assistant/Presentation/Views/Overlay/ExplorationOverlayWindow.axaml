@@ -13,7 +13,7 @@
         Icon="/Assets/logo.ico"
         Width="{Binding WindowWidth}"
         SizeToContent="Height"
-        Topmost="{Binding IsPinned}"
+        Topmost="True"
         ShowInTaskbar="False"
         CanResize="False"
         CanMinimize="False"
@@ -25,7 +25,7 @@
         TransparencyLevelHint="Transparent"
         Background="Transparent">
 	<!-- The exobiology & explorer popup: the current system's planets with their biology, and their mapping while
-	     the Explorer plugin runs. Kept above the game while pinned; opens in the top left corner the first time.
+	     the Explorer plugin runs. Always kept above the game; opens in the top left corner the first time.
 	     Same title bar as the overlay (it moves the window), under the OS close button. -->
 	<Window.Resources>
 		<!-- OS close button drawn over our title bar: no OS title text, no full-screen button -->

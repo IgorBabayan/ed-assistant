@@ -9,12 +9,12 @@
              mc:Ignorable="d" d:DesignWidth="520" d:DesignHeight="38"
              x:Class="ED.Assistant.Presentation.Views.Overlay.OverlayTitleBar"
              x:DataType="vm:OverlayWindowViewModel">
-	<!-- The overlay windows' title bar: system, planets (Explorer plugin), bio-signals, opacity, pin. The window
+	<!-- The overlay windows' title bar: system, planets (Explorer plugin), bio-signals, opacity. The window
 	     gives it the TitleBar role, so pressing anywhere on it moves the window: the transparent background makes
 	     its empty parts hit-testable. Its buttons and the system name have the User role, so they get clicks.
 	     The OS close button sits over its right end (left on macOS). -->
 	<Border Classes="overlay-title" Background="Transparent">
-		<Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto"
+		<Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto"
 		      ColumnSpacing="10"
 		      Margin="{OnPlatform '0,0,46,0', macOS='72,0,0,0'}">
 			<materialIcons:MaterialIcon Grid.Column="0" Classes="overlay-title-icon" Kind="Earth" Width="22" Height="22"/>
@@ -48,16 +48,6 @@
 			        ToolTip.Tip="{Binding OpacityText}"
 			        Command="{Binding CycleOpacityCommand}">
 				<materialIcons:MaterialIcon Kind="CircleHalfFull" Width="15" Height="15"/>
-			</Button>
-			<Button Grid.Column="5" Classes="overlay-button overlay-pin"
-			        Classes.pinned="{Binding IsPinned}"
-			        WindowDecorationProperties.ElementRole="User"
-			        ToolTip.Tip="{Binding PinText}"
-			        Command="{Binding TogglePinCommand}">
-				<Panel>
-					<materialIcons:MaterialIcon Kind="Pin" Width="16" Height="16" IsVisible="{Binding IsPinned}"/>
-					<materialIcons:MaterialIcon Kind="PinOff" Width="16" Height="16" IsVisible="{Binding !IsPinned}"/>
-				</Panel>
 			</Button>
 		</Grid>
 	</Border>

@@ -416,7 +416,7 @@
 		<Setter Property="CornerRadius" Value="{StaticResource CardCornerRadius}"/>
 		<Setter Property="Padding" Value="14,10,8,12"/>
 	</Style>
-	<!-- Overlay title bar: system, planet and bio-signal counts, opacity and pin -->
+	<!-- Overlay title bar: system, planet and bio-signal counts, opacity -->
 	<Style Selector="Border.overlay-title">
 		<Setter Property="Height" Value="38"/>
 		<Setter Property="Padding" Value="0,0,0,8"/>
@@ -543,10 +543,6 @@
 	<Style Selector="Button.overlay-button :is(Control)">
 		<Setter Property="Focusable" Value="False"/>
 		<Setter Property="FocusAdorner" Value="{x:Null}"/>
-	</Style>
-	<!-- Pinned above the game: the pin is lit -->
-	<Style Selector="Button.overlay-button.overlay-pin.pinned">
-		<Setter Property="Foreground" Value="{StaticResource PrimaryAccentBrush}"/>
 	</Style>
 	<Style Selector="Button.overlay-button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
 		<Setter Property="Background" Value="Transparent"/>

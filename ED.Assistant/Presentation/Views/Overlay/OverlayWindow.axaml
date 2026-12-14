@@ -14,7 +14,7 @@
         Icon="/Assets/logo.ico"
         Width="400"
         SizeToContent="Height"
-        Topmost="{Binding IsPinned}"
+        Topmost="True"
         ShowInTaskbar="False"
         CanResize="False"
         CanMinimize="False"
@@ -25,8 +25,8 @@
         WindowDecorationsTheme="{DynamicResource OverlayWindowDecorations}"
         TransparencyLevelHint="Transparent"
         Background="Transparent">
-	<!-- Compact window for a second monitor or a VR desktop overlay, kept above the game while pinned. Its own
-	     title bar (system, biological signals, opacity, pin) lies under the OS close button, like the main window
+	<!-- Compact window for a second monitor or a VR desktop overlay, always kept above the game. Its own
+	     title bar (system, biological signals, opacity) lies under the OS close button, like the main window
 	     and Settings, and moves the window (Linux too: Avalonia draws the close button there). The
 	     client area is see-through where the platform allows it (Windows, macOS, Linux with a compositor);
 	     elsewhere a lower opacity only darkens it. -->

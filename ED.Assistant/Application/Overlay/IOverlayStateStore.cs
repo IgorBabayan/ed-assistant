@@ -9,5 +9,5 @@ public interface IOverlayStateStore
 	void Save(OverlayState state);
 }
 
-/// <summary>The exobiology &amp; explorer popup's own place, opacity, pin and open state.</summary>
+/// <summary>The exobiology &amp; explorer popup's own place, opacity and open state.</summary>
 public interface IExplorationOverlayStateStore : IOverlayStateStore;
