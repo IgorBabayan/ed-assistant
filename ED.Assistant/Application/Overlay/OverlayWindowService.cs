@@ -18,7 +18,8 @@ public interface IOverlayWindowViewModel
 /// Owns one always-on-top window (the overlay, the exobiology &amp; explorer popup). Closing it (toolbar button or
 /// its close button) is remembered; when the main window closes it closes with it but stays "open" for the next
 /// start, so the app still exits with its last window and the window comes back where it was. While the FSS or
-/// the surface scanner is open the window lets the mouse through to the game (<see cref="IOverlayClickThrough"/>).
+/// the surface scanner is open the window lets the mouse through to the game (<see cref="IOverlayClickThrough"/>);
+/// a click on it never takes the focus from the game (<see cref="WindowNoActivate"/>).
 /// </summary>
 internal abstract class OverlayWindowService : IOverlayService
 {
@@ -83,6 +84,9 @@ internal abstract class OverlayWindowService : IOverlayService
 		window.Opened += OnOpened;
 		window.PositionChanged += OnPositionChanged;
 		window.Closed += OnClosed;
+
+		// Before it is shown: the window manager reads the hint when the window maps
+		WindowNoActivate.Apply(window);
 
 		_window = window;
 		_closingWithApp = false;
