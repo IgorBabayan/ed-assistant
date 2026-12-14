@@ -200,24 +200,6 @@ public sealed class OverlayViewModelTests
     }
 
     [Fact]
-    public void Pin_IsOnByDefault_TogglesAndIsSaved()
-    {
-        using var vm = Create();
-        Assert.True(vm.IsPinned);
-
-        vm.TogglePinCommand.Execute(null);
-        Assert.False(vm.IsPinned);
-        Assert.False(_store.State.IsPinned);
-        Assert.Equal("Pin: keep it above other windows", vm.PinText);
-
-        // The next window opens as it was left
-        using var next = Create();
-        Assert.False(next.IsPinned);
-        next.TogglePinCommand.Execute(null);
-        Assert.True(_store.State.IsPinned);
-    }
-
-    [Fact]
     public void PluginSections_ShownWhileOpen_ABrokenPluginOnlyLosesItsOwn()
     {
         var block = new PluginOverlayContent("EXPEDITION", "Sirius", ["2 jumps", "1 / 2 systems"], CopyHeadline: true);

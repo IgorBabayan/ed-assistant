@@ -213,14 +213,12 @@ public sealed class ExplorationOverlayViewModelTests
     }
 
     [Fact]
-    public void PinAndOpacity_AreItsOwn()
+    public void Opacity_IsItsOwn()
     {
         using var vm = Create();
-        Assert.True(vm.IsPinned);
 
-        vm.TogglePinCommand.Execute(null);
         vm.CycleOpacityCommand.Execute(null);
 
-        Assert.Equal((false, 0.75), (_store.State.IsPinned, _store.State.Opacity));
+        Assert.Equal(0.75, _store.State.Opacity);
     }
 }

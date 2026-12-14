@@ -6,8 +6,7 @@ using ED.Assistant.Presentation.Helpers.Overlay;
 namespace ED.Assistant.Presentation.ViewModels.Overlay;
 
 /// <summary>
-/// What the overlay windows share: the title bar (system, bio-signals, planets), the opacity and the pin
-/// (kept above the game), each saved in the window's own state file.
+/// What the overlay windows share: the title bar (system, bio-signals, planets), the opacity, saved in the window's own state file.
 /// </summary>
 public abstract partial class OverlayWindowViewModel : ObservableObject, IOverlayWindowViewModel, IDisposable
 {
@@ -18,7 +17,6 @@ public abstract partial class OverlayWindowViewModel : ObservableObject, IOverla
 		_store = store;
 		var saved = store.Load();
 		Opacity = saved.Opacity;
-		IsPinned = saved.IsPinned;
 	}
 
 	/// <summary>The title bar: system name and its counts.</summary>
@@ -32,14 +30,6 @@ public abstract partial class OverlayWindowViewModel : ObservableObject, IOverla
 	/// <summary>"Opacity 90%": the opacity button's tooltip.</summary>
 	public string OpacityText => $"Opacity {(Opacity * 100).ToString("0", CultureInfo.InvariantCulture)}%";
 
-	/// <summary>Kept above the game's window; the pin button toggles it.</summary>
-	[ObservableProperty]
-	[NotifyPropertyChangedFor(nameof(PinText))]
-	public partial bool IsPinned { get; private set; } = true;
-
-	/// <summary>The pin button's tooltip.</summary>
-	public string PinText => IsPinned ? "Unpin: let other windows cover it" : "Pin: keep it above other windows";
-
 	public abstract void Activate();
 
 	public abstract void Deactivate();
@@ -48,14 +38,6 @@ public abstract partial class OverlayWindowViewModel : ObservableObject, IOverla
 	{
 		Deactivate();
 		GC.SuppressFinalize(this);
-	}
-
-	[RelayCommand]
-	private void TogglePin()
-	{
-		var next = !IsPinned;
-		_store.Save(_store.Load() with { IsPinned = next });
-		IsPinned = next;
 	}
 
 	[RelayCommand]

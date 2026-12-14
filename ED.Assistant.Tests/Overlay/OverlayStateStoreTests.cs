@@ -39,18 +39,17 @@ public sealed class OverlayStateStoreTests : IDisposable
     }
 
     [Fact]
-    public async Task Pin_IsOnByDefault_EvenInAFileFromBeforeThePin_AndIsKept()
+    public async Task AFileWithTheRetiredPin_StillLoads_AndLosesItOnTheNextSave()
     {
-        Assert.True(new OverlayState().IsPinned);
-
-        File.WriteAllText(FilePath, """{ "IsOpen": true, "X": 10, "Y": 20, "Opacity": 0.9 }""");
+        File.WriteAllText(FilePath, """{ "IsOpen": true, "X": 10, "Y": 20, "Opacity": 0.75, "IsPinned": false }""");
         var store = new OverlayStateStore(FilePath);
-        Assert.True(store.Load().IsPinned);
+        Assert.Equal(new OverlayState(IsOpen: true, X: 10, Y: 20, Opacity: 0.75), store.Load());
 
-        store.Save(store.Load() with { IsPinned = false });
+        store.Save(store.Load() with { X = 30 });
         await store.Saving;
 
-        Assert.False(new OverlayStateStore(FilePath).Load().IsPinned);
+        Assert.DoesNotContain("IsPinned", File.ReadAllText(FilePath));
+        Assert.Equal(30, new OverlayStateStore(FilePath).Load().X);
     }
 
     [Fact]

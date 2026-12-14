@@ -811,12 +811,12 @@ public sealed partial class DesignLayoutTests
     [Theory]
     [InlineData("Presentation/Views/Overlay/OverlayWindow.axaml", "CenterScreen", "OverlayWindowDecorations")]
     [InlineData("Presentation/Views/Overlay/ExplorationOverlayWindow.axaml", "Manual", "ExplorationOverlayWindowDecorations")]
-    public void OverlayWindows_ArePinnedOnTop_AndMovedByTheirOwnTitleBar(string path, string startup, string decorations)
+    public void OverlayWindows_AreAlwaysOnTop_AndMovedByTheirOwnTitleBar(string path, string startup, string decorations)
     {
         var window = Load(path);
 
-        // On top while pinned (the pin button)
-        Assert.Equal("{Binding IsPinned}", (string?)window.Attribute("Topmost"));
+        // Always above the game: there is no pin to drop it behind
+        Assert.Equal("True", (string?)window.Attribute("Topmost"));
         Assert.Equal(startup, (string?)window.Attribute("WindowStartupLocation"));
         Assert.Equal("False", (string?)window.Attribute("ShowInTaskbar"));
         Assert.Equal("Height", (string?)window.Attribute("SizeToContent"));
@@ -840,8 +840,9 @@ public sealed partial class DesignLayoutTests
         Assert.Equal("Transparent", (string?)root.Attribute("Background"));
 
         var buttons = bar.Descendants(Avalonia + "Button").ToArray();
-        Assert.Equal(new[] { "{Binding CycleOpacityCommand}", "{Binding TogglePinCommand}" },
-            buttons.Select(b => (string?)b.Attribute("Command")));
+        // Opacity only: the pin is gone, the windows are always on top
+        Assert.Equal(new[] { "{Binding CycleOpacityCommand}" }, buttons.Select(b => (string?)b.Attribute("Command")));
+        Assert.DoesNotContain(bar.Descendants(), e => ((string?)e.Attribute("Kind"))?.StartsWith("Pin") == true);
         Assert.All(buttons, b => Assert.Equal("User", (string?)b.Attribute("WindowDecorationProperties.ElementRole")));
 
         Assert.Contains(bar.Descendants(), e => (string?)e.Attribute("Text") == "{Binding CurrentSystem.BioSignalText}");
