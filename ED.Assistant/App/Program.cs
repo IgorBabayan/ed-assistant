@@ -66,10 +66,26 @@ internal static class Program
         if (!OperatingSystem.IsLinux())
             return builder;
 
-        builder = builder.With(new X11PlatformOptions { WmClass = "ed-assistant" });
+        builder = builder.With(CreateX11Options());
         if (DesktopEnvironmentHelper.IsHyprland())
             builder = builder.UseManagedSystemDialogs();
 
         return builder;
+    }
+
+    /// <summary>
+    /// X11 (and XWayland): the WM class matches StartupWMClass in the .desktop files, and windows that extend
+    /// their client area get Avalonia-drawn decorations, so Linux shows our own title bar with the caption
+    /// buttons drawn into it, like Windows, instead of the window manager's title bar above it.
+    /// Dialogs without ExtendClientAreaToDecorationsHint keep the window manager's title bar.
+    /// </summary>
+    internal static X11PlatformOptions CreateX11Options()
+    {
+        var options = new X11PlatformOptions { WmClass = "ed-assistant" };
+        // Marked experimental in Avalonia 12.1: the same drawn decorations Windows already uses
+#pragma warning disable AVALONIA_X11_CSD
+        options.EnableDrawnDecorations = true;
+#pragma warning restore AVALONIA_X11_CSD
+        return options;
     }
 }

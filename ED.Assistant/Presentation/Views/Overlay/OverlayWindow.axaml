@@ -27,7 +27,7 @@
         Background="Transparent">
 	<!-- Compact window for a second monitor or a VR desktop overlay, kept above the game while pinned. Its own
 	     title bar (system, biological signals, opacity, pin) lies under the OS close button, like the main window
-	     and Settings, and moves the window; on Linux the window manager draws its own title bar above it. The
+	     and Settings, and moves the window (Linux too: Avalonia draws the close button there). The
 	     client area is see-through where the platform allows it (Windows, macOS, Linux with a compositor);
 	     elsewhere a lower opacity only darkens it. -->
 	<Window.Resources>

@@ -187,6 +187,43 @@ public sealed class NativeWindowDecorationsTests
             element => (string?)element.Attribute(ElementRole) == "User"));
     }
 
+    [Fact]
+    public void Linux_DrawsTheCaptionButtonsInTheAppLikeWindows()
+    {
+        // Without it the window manager adds its own title bar above ours
+        var options = ED.Assistant.App.Program.CreateX11Options();
+
+#pragma warning disable AVALONIA_X11_CSD, AVALONIA_X11_FORCE_CSD // experimental in Avalonia 12.1
+        Assert.True(options.EnableDrawnDecorations);
+        Assert.False(options.ForceDrawnDecorations); // dialogs without a custom title bar keep the WM's
+#pragma warning restore AVALONIA_X11_CSD, AVALONIA_X11_FORCE_CSD
+        Assert.Equal("ed-assistant", options.WmClass); // matches StartupWMClass in the .desktop files
+    }
+
+    [Fact]
+    public void MainWindow_TitleBarLeavesRoomForCaptionButtonsOnLinux()
+    {
+        var titleBar = LoadWindow(MainWindow).Descendants()
+            .Single(element => (string?)element.Attribute(ElementRole) == "TitleBar");
+
+        // Linux gets the default (Windows) margin on the right, macOS keeps its left inset
+        Assert.Equal("{OnPlatform '0,0,140,0', macOS='72,0,16,0'}", (string?)titleBar.Elements().First().Attribute("Margin"));
+
+        var divider = Assert.Single(titleBar.Descendants(Avalonia + "Border"),
+            element => (string?)element.Attribute("Grid.Column") == "8");
+        Assert.Equal("{OnPlatform True, macOS=False}", (string?)divider.Attribute("IsVisible"));
+    }
+
+    [Fact]
+    public void OverlayTitleBar_LeavesRoomForTheCloseButtonOnLinux()
+    {
+        var titleBar = XDocument.Load(Path.Combine(ViewsFolder, "Overlay", "OverlayTitleBar.axaml")).Root!;
+        var margins = titleBar.Descendants().Select(element => (string?)element.Attribute("Margin")).OfType<string>();
+
+        Assert.Contains("{OnPlatform '0,0,46,0', macOS='72,0,0,0'}", margins);
+        Assert.DoesNotContain(margins, margin => margin.Contains("Linux=", StringComparison.Ordinal));
+    }
+
     [Theory]
     [MemberData(nameof(Dialogs))]
     public void Dialog_IsNativeModalWindowCenteredOnOwner(string relativePath)

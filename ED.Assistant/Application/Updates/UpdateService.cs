@@ -12,7 +12,7 @@ using Material.Icons;
 
 namespace ED.Assistant.Application.Updates;
 
-internal sealed class UpdateService(IUpdateInstaller installer, AlertService alerts) : IUpdateService
+internal sealed class UpdateService : IUpdateService
 {
 	// Written by CI: dotnet publish -p:UpdateRepository=owner/repo (see ED.Assistant.csproj)
 	internal const string RepositoryMetadataKey = "UpdateRepository";
@@ -20,15 +20,47 @@ internal sealed class UpdateService(IUpdateInstaller installer, AlertService ale
 	// Written by CI: dotnet publish -p:UpdatePublicKey=<base64 DER> (see installer/update-signing.sh)
 	internal const string PublicKeyMetadataKey = "UpdatePublicKey";
 
-	private static readonly HttpClient Http = CreateHttpClient();
+	internal const string RateLimitedMessage = "GitHub's request limit was reached, please try again later.";
 
-	public Version CurrentVersion { get; } = ReadCurrentVersion();
+	private const string ReleaseTagPathMarker = "/releases/tag/";
 
-	private string? Repository { get; } = ReadMetadata(RepositoryMetadataKey);
+	private static readonly Lazy<HttpClient> SharedHttp = new(() => CreateHttpClient(null, followRedirects: true));
+	private static readonly Lazy<HttpClient> SharedProbeHttp = new(() => CreateHttpClient(null, followRedirects: false));
+
+	private readonly IUpdateInstaller _installer;
+	private readonly AlertService _alerts;
+	private readonly HttpClient _http;
+	private readonly HttpClient _probeHttp;
 
 	// Imported on the first update only, keeps startup free of crypto work
 	private readonly Lazy<UpdateSignatureVerifier?> _verifier =
 		new(() => UpdateSignatureVerifier.TryCreate(ReadMetadata(PublicKeyMetadataKey)));
+
+	public UpdateService(IUpdateInstaller installer, AlertService alerts)
+	{
+		_installer = installer;
+		_alerts = alerts;
+		_http = SharedHttp.Value;
+		_probeHttp = SharedProbeHttp.Value;
+		CurrentVersion = ReadCurrentVersion();
+		Repository = ReadMetadata(RepositoryMetadataKey);
+	}
+
+	/// <summary>Tests: a fixed repository/version and a fake network.</summary>
+	internal UpdateService(IUpdateInstaller installer, AlertService alerts, string? repository, Version currentVersion,
+		HttpMessageHandler handler)
+	{
+		_installer = installer;
+		_alerts = alerts;
+		_http = CreateHttpClient(handler, followRedirects: true);
+		_probeHttp = _http; // a fake handler never follows redirects on its own
+		CurrentVersion = Normalize(currentVersion);
+		Repository = repository;
+	}
+
+	public Version CurrentVersion { get; }
+
+	private string? Repository { get; }
 
 	public bool IsSupported => Repository is not null;
 
@@ -37,19 +69,26 @@ internal sealed class UpdateService(IUpdateInstaller installer, AlertService ale
 		if (Repository is null)
 			return null;
 
-		// /releases/latest only returns the newest published, non-prerelease release
+		// github.com/<repo>/releases/latest redirects to .../releases/tag/<tag>. Unlike api.github.com it has no
+		// 60 requests/hour limit, so the usual "nothing new" answer costs one HEAD request and no API quota
+		var tag = await FindLatestTagAsync(Repository, cancellationToken);
+		if (tag is null || !TryParseVersion(tag, out var version) || version <= CurrentVersion)
+			return null;
+
+		// Only a real update needs the asset list (names, sizes, download URLs) from the API
 		using var request = new HttpRequestMessage(HttpMethod.Get,
-			$"https://api.github.com/repos/{Repository}/releases/latest");
+			$"https://api.github.com/repos/{Repository}/releases/tags/{Uri.EscapeDataString(tag)}");
 		request.Headers.Accept.ParseAdd("application/vnd.github+json");
 
-		using var response = await Http.SendAsync(request, cancellationToken);
+		using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
 		if (response.StatusCode == HttpStatusCode.NotFound)
-			return null; // nothing published yet
+			return null; // deleted between the two requests
 
+		ThrowIfRateLimited(response);
 		response.EnsureSuccessStatusCode();
 
 		var release = await response.Content.ReadFromJsonAsync<GitHubRelease>(cancellationToken);
-		if (release is null || !TryParseVersion(release.TagName, out var version) || version <= CurrentVersion)
+		if (release is null || !TryParseVersion(release.TagName, out version) || version <= CurrentVersion)
 			return null;
 
 		var assets = (release.Assets ?? [])
@@ -57,6 +96,47 @@ internal sealed class UpdateService(IUpdateInstaller installer, AlertService ale
 			.ToList();
 
 		return new UpdateRelease(version, new Uri(release.HtmlUrl), assets);
+	}
+
+	/// <summary>The tag /releases/latest redirects to, or null when nothing is published.</summary>
+	private async Task<string?> FindLatestTagAsync(string repository, CancellationToken cancellationToken)
+	{
+		using var request = new HttpRequestMessage(HttpMethod.Head, $"https://github.com/{repository}/releases/latest");
+		using var response = await _probeHttp.SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
+			cancellationToken);
+
+		if (response.StatusCode == HttpStatusCode.NotFound)
+			return null;
+
+		ThrowIfRateLimited(response);
+
+		var status = (int)response.StatusCode;
+		if (status is >= 300 and < 400)
+			return ParseReleaseTag(response.Headers.Location);
+
+		response.EnsureSuccessStatusCode();
+		return null; // 2xx without a redirect: no release yet
+	}
+
+	/// <summary>"https://github.com/o/r/releases/tag/v1.0.87" → "v1.0.87"; anything else (e.g. ".../releases") → null.</summary>
+	internal static string? ParseReleaseTag(Uri? location)
+	{
+		if (location is null)
+			return null;
+
+		var path = location.IsAbsoluteUri ? location.AbsolutePath : location.OriginalString;
+		var index = path.LastIndexOf(ReleaseTagPathMarker, StringComparison.OrdinalIgnoreCase);
+		if (index < 0)
+			return null;
+
+		var tag = Uri.UnescapeDataString(path[(index + ReleaseTagPathMarker.Length)..].TrimEnd('/'));
+		return tag.Length == 0 || tag.Contains('/') ? null : tag;
+	}
+
+	private static void ThrowIfRateLimited(HttpResponseMessage response)
+	{
+		if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
+			throw new HttpRequestException(RateLimitedMessage, null, response.StatusCode);
 	}
 
 	public async Task CheckAndInstallAsync(CancellationToken cancellationToken = default)
@@ -70,11 +150,18 @@ internal sealed class UpdateService(IUpdateInstaller installer, AlertService ale
 		{
 			return;
 		}
+		catch (HttpRequestException ex)
+		{
+			// Offline or rate limited at startup: nothing the user has to act on, the next start checks again
+			// (Settings → "Check for updates" still reports it)
+			Trace.WriteLine($"Auto-update check skipped: {ex.Message}");
+			return;
+		}
 		catch (Exception ex)
 		{
 			// Updating is best effort: a failure must never break the app
 			Trace.WriteLine($"Auto-update check failed: {ex}");
-			alerts.Notify("Update failed", ex.Message, MaterialIconKind.AlertCircleOutline);
+			_alerts.Notify("Update failed", ex.Message, MaterialIconKind.AlertCircleOutline);
 			return;
 		}
 
@@ -86,13 +173,13 @@ internal sealed class UpdateService(IUpdateInstaller installer, AlertService ale
 	{
 		try
 		{
-			var asset = installer.SelectAsset(release);
+			var asset = _installer.SelectAsset(release);
 			var verifier = _verifier.Value;
 			if (asset is null || verifier is null)
 			{
 				// Portable zip, dev run, read-only location...: can't replace ourselves, just tell the user.
 				// No public key baked in (local build): nothing can be verified, so never auto-install either.
-				alerts.Notify("Update available",
+				_alerts.Notify("Update available",
 					$"ED Assistant v{release.Version} is available on the GitHub Releases page.",
 					MaterialIconKind.Update);
 				return false;
@@ -104,7 +191,7 @@ internal sealed class UpdateService(IUpdateInstaller installer, AlertService ale
 				                     $"v{release.Version} has no signature for {asset.Name}, not installing it.");
 			var signature = await DownloadSignatureAsync(signatureAsset, cancellationToken);
 
-			alerts.Notify("Downloading update", $"ED Assistant v{release.Version}…", MaterialIconKind.Download);
+			_alerts.Notify("Downloading update", $"ED Assistant v{release.Version}…", MaterialIconKind.Download);
 			var (file, sha256) = await DownloadAsync(asset, cancellationToken);
 
 			if (!verifier.VerifyHash(sha256, signature))
@@ -113,9 +200,9 @@ internal sealed class UpdateService(IUpdateInstaller installer, AlertService ale
 				throw new InvalidDataException($"Signature check failed for {asset.Name}, not installing it.");
 			}
 
-			installer.StartInstall(file);
+			_installer.StartInstall(file);
 
-			alerts.Notify("Installing update", $"ED Assistant will restart as v{release.Version}.",
+			_alerts.Notify("Installing update", $"ED Assistant will restart as v{release.Version}.",
 				MaterialIconKind.Update);
 
 			// Let the toast show for a moment; the installer/script waits for this process to exit.
@@ -136,24 +223,24 @@ internal sealed class UpdateService(IUpdateInstaller installer, AlertService ale
 		{
 			// Updating is best effort: a failure must never break the app
 			Trace.WriteLine($"Update failed: {ex}");
-			alerts.Notify("Update failed", ex.Message, MaterialIconKind.AlertCircleOutline);
+			_alerts.Notify("Update failed", ex.Message, MaterialIconKind.AlertCircleOutline);
 			return false;
 		}
 	}
 
-	private static async Task<byte[]> DownloadSignatureAsync(UpdateAsset asset, CancellationToken cancellationToken)
+	private async Task<byte[]> DownloadSignatureAsync(UpdateAsset asset, CancellationToken cancellationToken)
 	{
 		if (asset.Size is <= 0 or > UpdateSignatureVerifier.MaxSignatureSize)
 			throw new InvalidDataException($"{asset.Name} is not a valid signature.");
 
-		var signature = await Http.GetByteArrayAsync(asset.DownloadUrl, cancellationToken);
+		var signature = await _http.GetByteArrayAsync(asset.DownloadUrl, cancellationToken);
 		if (signature.Length != asset.Size)
 			throw new IOException($"Download of {asset.Name} is incomplete.");
 
 		return signature;
 	}
 
-	private static async Task<(string File, byte[] Sha256)> DownloadAsync(UpdateAsset asset,
+	private async Task<(string File, byte[] Sha256)> DownloadAsync(UpdateAsset asset,
 		CancellationToken cancellationToken)
 	{
 		var folder = global::System.IO.Path.Combine(global::System.IO.Path.GetTempPath(), "ed-assistant-update");
@@ -172,7 +259,7 @@ internal sealed class UpdateService(IUpdateInstaller installer, AlertService ale
 		var partial = target + ".part";
 
 		byte[] sha256;
-		using (var response = await Http.GetAsync(asset.DownloadUrl, HttpCompletionOption.ResponseHeadersRead,
+		using (var response = await _http.GetAsync(asset.DownloadUrl, HttpCompletionOption.ResponseHeadersRead,
 			       cancellationToken))
 		{
 			response.EnsureSuccessStatusCode();
@@ -202,9 +289,14 @@ internal sealed class UpdateService(IUpdateInstaller installer, AlertService ale
 		}
 	}
 
-	private static HttpClient CreateHttpClient()
+	private static HttpClient CreateHttpClient(HttpMessageHandler? handler, bool followRedirects)
 	{
-		var client = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+		handler ??= new SocketsHttpHandler { AllowAutoRedirect = followRedirects };
+		var client = new HttpClient(handler, disposeHandler: true)
+		{
+			// The probe is a single HEAD: don't let a stalled connection hold the startup check for minutes
+			Timeout = followRedirects ? TimeSpan.FromMinutes(10) : TimeSpan.FromSeconds(30)
+		};
 		// GitHub rejects API requests without a User-Agent
 		client.DefaultRequestHeaders.UserAgent.ParseAdd("ED-Assistant-Updater");
 		return client;
