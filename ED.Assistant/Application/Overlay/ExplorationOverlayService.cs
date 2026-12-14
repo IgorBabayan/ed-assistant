@@ -9,8 +9,9 @@ namespace ED.Assistant.Application.Overlay;
 public interface IExplorationOverlayService : IOverlayService;
 
 /// <summary>The exobiology &amp; explorer popup. In the top left corner of the main screen the first time.</summary>
-internal sealed class ExplorationOverlayService(IServiceProvider services, IExplorationOverlayStateStore store)
-	: OverlayWindowService(store), IExplorationOverlayService
+internal sealed class ExplorationOverlayService(IServiceProvider services, IExplorationOverlayStateStore store,
+	IOverlayClickThrough? clickThrough = null)
+	: OverlayWindowService(store, clickThrough), IExplorationOverlayService
 {
 	protected override Window CreateWindow(IOverlayWindowViewModel viewModel) => new ExplorationOverlayWindow { DataContext = viewModel };
 

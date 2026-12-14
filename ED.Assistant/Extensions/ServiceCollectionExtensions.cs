@@ -119,6 +119,7 @@ internal static class ServiceCollectionExtensions
 				.AddSingleton<IPluginOverlaySection, CombatOverlaySection>()
 				.AddSingleton<IPluginOverlaySection, PowerplayOverlaySection>()
 				.AddSingleton<OverlayViewModel>()
+				.AddSingleton<IOverlayClickThrough, OverlayClickThrough>()
 				.AddSingleton<IOverlayService, OverlayService>()
 				.AddSingleton<ExplorationOverlayViewModel>()
 				.AddSingleton<IExplorationOverlayService, ExplorationOverlayService>()
