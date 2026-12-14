@@ -1,4 +1,5 @@
 using ED.Assistant.Domain.Events;
+using ED.Assistant.Domain.Exploration;
 using ED.Assistant.Domain.Types;
 using ED.Assistant.Presentation.Helpers.Bodies;
 using ED.Assistant.Presentation.Helpers.Overlay;
@@ -129,26 +130,69 @@ public sealed class OverlayExplorationDisplayTests
     }
 
     [Fact]
-    public void WithTheExplorerPlugin_EveryPlanet_MappedMappingAndNotMapped()
+    public void WithTheExplorerPlugin_ValuablePlanets_MappedMappingAndNotMapped()
     {
         var state = State();
-        Planet(state, 1, "B 1", "Sudarsky class I gas giant");
+        Planet(state, 1, "B 1", "Water world");
         Planet(state, 2, "C 3", "High metal content body", "Terraformable");
-        Planet(state, 3, "C 4", "Rocky body");
-        state.Scans[4] = new ScanEvent { BodyId = 4, BodyName = $"{System} A", SystemAddress = Address, StarType = "K" };   // a star: no row
+        Planet(state, 3, "C 1", "Ammonia world");
+        Planet(state, 4, "C 4", "Rocky body");   // not valuable, no biology: no row
+        state.Scans[5] = new ScanEvent { BodyId = 5, BodyName = $"{System} A", SystemAddress = Address, StarType = "K" };   // a star: no row
         state.MappedBodies.Add(1);
 
         var display = Build(state, explorer: true, new OverlayFocus($"{System} C 3", $"{System} C 3"));
 
         Assert.True(display.ShowsMapping);
-        Assert.Equal(3, display.PlanetCount);
-        Assert.Equal(3, display.Rows.Count);
+        Assert.Equal(4, display.PlanetCount);
+        Assert.Equal(new[] { "B 1", "C 1", "C 3" }, display.Rows.Select(r => r.Name).Order());
         Assert.Equal(OverlayMapping.Mapped, display.Rows.Single(r => r.Name == "B 1").Mapping);
         var mapping = display.Rows.Single(r => r.Name == "C 3");
         Assert.Equal((OverlayMapping.Mapping, "Mapping", true), (mapping.Mapping, mapping.MappingText, mapping.IsCurrent));
-        var rocky = display.Rows.Single(r => r.Name == "C 4");
-        Assert.Equal((OverlayMapping.NotMapped, "Not mapped", "–"), (rocky.Mapping, rocky.MappingText, rocky.BioText));
-        Assert.False(rocky.HasBio);
+        var ammonia = display.Rows.Single(r => r.Name == "C 1");
+        Assert.Equal((OverlayMapping.NotMapped, "Not mapped", "–"), (ammonia.Mapping, ammonia.MappingText, ammonia.BioText));
+        Assert.False(ammonia.HasBio);
+    }
+
+    [Fact]
+    public void ValuablePlanets_ShowTheirMappedValue_OtherPlanetsNone()
+    {
+        var state = State();
+        Planet(state, 1, "C 1", "Earthlike body");
+        Planet(state, 2, "C 2", "Rocky body");
+        Signals(state, 2, "C 2", fss: 1);
+
+        var display = Build(state, explorer: true);
+
+        var earthlike = display.Rows.Single(r => r.Name == "C 1");
+        var expected = BodyValues.Estimate(state.Scans[1])!.Value.BestValue;
+        Assert.True(earthlike.HasValue);
+        Assert.Equal(OverlayExplorationDisplay.ValueText(expected), earthlike.ValueText);
+        Assert.EndsWith(" M Cr", earthlike.ValueText);
+        // Listed for its biology, not valuable: no value
+        Assert.False(display.Rows.Single(r => r.Name == "C 2").HasValue);
+    }
+
+    [Theory]
+    [InlineData(1_254_000, "1.25 M Cr")]
+    [InlineData(850_000, "0.85 M Cr")]
+    [InlineData(2_500_000_000, "2.5 B Cr")]
+    public void ValueText_IsCompact(long credits, string expected) =>
+        Assert.Equal(expected, OverlayExplorationDisplay.ValueText(credits));
+
+    [Fact]
+    public void WithTheExplorerPlugin_APlanetThatIsNotValuable_ShowsOnlyForItsBiology()
+    {
+        var state = State();
+        Planet(state, 1, "1", "High metal content body");   // not terraformable, small: not valuable
+        Planet(state, 2, "6", "High metal content body");
+        Signals(state, 2, "6", saa: 1);
+        Planet(state, 3, "7", "High metal content body");   // all collected, not valuable: done
+        Signals(state, 3, "7", saa: 1);
+        Organic(state, 3, "$Species_A;", (string)ScanType.Analyse);
+
+        var row = Assert.Single(Build(state, explorer: true).Rows);
+
+        Assert.Equal(("6", OverlayMapping.NotMapped, "0 / 1"), (row.Name, row.Mapping, row.BioText));
     }
 
     [Fact]
@@ -156,6 +200,7 @@ public sealed class OverlayExplorationDisplayTests
     {
         var state = State();
         Planet(state, 1, "C 4", "Rocky body");
+        Signals(state, 1, "C 4", fss: 1);
         Planet(state, 2, "C 1", "Earthlike body");
         Planet(state, 3, "C 2", "High metal content body", "Terraformable");
 

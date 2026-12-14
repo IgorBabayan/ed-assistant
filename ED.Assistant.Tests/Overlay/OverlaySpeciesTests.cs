@@ -35,7 +35,7 @@ public sealed class OverlaySpeciesTests
     }
 
     [Fact]
-    public void InProgressFirst_ThenMostValuable_WithoutCollectedExcludedOrPlaceholder()
+    public void InProgressFirst_ThenMostValuable_WithoutCollectedExcludedPossibleOrPlaceholder()
     {
         var list = OverlaySpeciesBuilder.From(Planet(
             new OrganicSignalViewModel { SpeciesId = "a", Name = "Bacterium Aurasus", CollectedCount = 3, Value = 1_000_000 },
@@ -46,11 +46,13 @@ public sealed class OverlaySpeciesTests
             new OrganicSignalViewModel { Type = "Fungoida", Name = "—" },
             new OrganicSignalViewModel { Type = "Biological", Name = "—" }));
 
-        Assert.Equal(new[] { "Stratum Tectonicas", "Bacterium Cerbrus", "Fonticulua Campestris", "Fungoida (species unknown)" },
+        // The partial prediction ("Possible") is left out
+        Assert.Equal(new[] { "Stratum Tectonicas", "Bacterium Cerbrus", "Fungoida (species unknown)" },
             list.Items.Select(s => s.Name));
-        Assert.Equal(new[] { "1/3", "Predicted", "Possible", "Genus" }, list.Items.Select(s => s.Status));
+        Assert.Equal(new[] { "1/3", "Predicted", "Genus" }, list.Items.Select(s => s.Status));
         Assert.True(list.Items[0].IsInProgress);
-        Assert.False(list.Items[3].HasDetail);
+        Assert.False(list.Items[2].HasDetail);
+        Assert.False(list.HasMore);
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 using System.Globalization;
 using ED.Assistant.Domain.Exploration;
 using ED.Assistant.Domain.Types;
+using ED.Assistant.Extensions;
 using ED.Assistant.Presentation.Helpers.Bodies;
 
 namespace ED.Assistant.Presentation.Helpers.Overlay;
@@ -45,6 +46,14 @@ public sealed record OverlayBodyRow
 
 	/// <summary>The most valuable body of the system: the crown.</summary>
 	public bool IsBest { get; init; }
+
+	/// <summary>
+	/// "1.25 M Cr": what a valuable planet's data sells for mapped (the Explorer's estimate: first discovery and
+	/// first mapping included). Empty for the other planets.
+	/// </summary>
+	public string ValueText { get; init; } = string.Empty;
+
+	public bool HasValue => ValueText.Length > 0;
 
 	/// <summary>The body the commander is at (near it, landed or on foot): the row is highlighted.</summary>
 	public bool IsCurrent { get; init; }
@@ -108,8 +117,10 @@ public sealed record OverlayBodyRow
 /// <summary>
 /// The overlay's exobiology and explorer list for the current system. Biology comes from the FSS and surface
 /// scans and the organic samples; only the samples still to do are shown, and a body whose species are all
-/// collected leaves the list (unless the Explorer plugin still has it to map). Mapping only while the Explorer
-/// plugin runs, which also lists every other planet (without it only the bodies with biology left). Built once per change of the journal state or of the focus
+/// collected leaves the list (unless the Explorer plugin still has it, valuable, to map). Mapping only while the
+/// Explorer plugin runs, which also lists the valuable planets without biology: the Explorer's "Valuable Planets"
+/// rule (terraformable, Earth-like, water and ammonia worlds, or worth 1 M Cr mapped). Without it only the bodies
+/// with biology left. Built once per change of the journal state or of the focus
 /// (surface scanner, nearby body); two equal displays compare equal, so an unchanged one isn't posted to the UI.
 /// </summary>
 public sealed class OverlayExplorationDisplay : IEquatable<OverlayExplorationDisplay>
@@ -205,8 +216,11 @@ public sealed class OverlayExplorationDisplay : IEquatable<OverlayExplorationDis
 			var total = Math.Max(body.Signals, collected + inProgress);
 			bioTotal += total;
 
-			// Without the Explorer plugin only biology is listed; a belt or a star is never a row
-			if ((total == 0 && !showsMapping) || (body.Scan is null && total == 0))
+			// A body without biology is listed only with the Explorer plugin, and only when valuable: the Explorer's
+			// "Valuable Planets" (and the voice announcement) rule. A belt or a star is never a row.
+			var estimate = BodyValues.Estimate(body.Scan);
+			var isValuable = estimate is { IsNotable: true };
+			if (total == 0 && (!showsMapping || !isValuable))
 				continue;
 
 			var name = body.Scan?.BodyName is { Length: > 0 } scanned ? scanned : body.Name;
@@ -215,11 +229,11 @@ public sealed class OverlayExplorationDisplay : IEquatable<OverlayExplorationDis
 				: SameBody(focus.MappingBody, name) ? OverlayMapping.Mapping
 				: OverlayMapping.NotMapped;
 
-			// Every species collected: nothing left to do here, unless the Explorer plugin still has it to map
-			if (total > 0 && collected >= total && mapping is OverlayMapping.Hidden or OverlayMapping.Mapped)
+			// Every species collected: nothing left to do here, unless the Explorer plugin still has it (valuable) to map
+			if (total > 0 && collected >= total && (mapping is OverlayMapping.Hidden or OverlayMapping.Mapped || !isValuable))
 				continue;
 
-			var value = BodyValues.Estimate(body.Scan)?.BestValue ?? 0;
+			var value = estimate?.BestValue ?? 0;
 
 			rows.Add((new OverlayBodyRow
 			{
@@ -227,6 +241,7 @@ public sealed class OverlayExplorationDisplay : IEquatable<OverlayExplorationDis
 				Name = ShortName(name, system),
 				Kind = KindName(body.Scan?.PlanetClass, body.Scan?.TerraformState),
 				PlanetKind = BodyKinds.From(body.Scan?.PlanetClass),
+				ValueText = isValuable ? ValueText(value) : string.Empty,
 				IsCurrent = SameBody(focus.NearBody, name),
 				Mapping = mapping,
 				BioTotal = total,
@@ -274,6 +289,9 @@ public sealed class OverlayExplorationDisplay : IEquatable<OverlayExplorationDis
 			body.Signals = Math.Max(body.Signals, count);
 		}
 	}
+
+	/// <summary>"1.25 M Cr", "0.85 M Cr".</summary>
+	internal static string ValueText(long credits) => $"{((decimal)credits).ToCompact()} Cr";
 
 	/// <summary>"C 2" from "Schee Flyuae GC-I c24-443 C 2"; a body named otherwise keeps its name.</summary>
 	internal static string ShortName(string bodyName, string systemName)

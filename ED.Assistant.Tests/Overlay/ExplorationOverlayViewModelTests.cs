@@ -138,7 +138,7 @@ public sealed class ExplorationOverlayViewModelTests
     }
 
     [Fact]
-    public async Task ExplorerPlugin_ShowsMappingPlanetsAndEveryPlanet_WhileItRuns()
+    public async Task ExplorerPlugin_ShowsMappingPlanetsAndTheValuablePlanets_WhileItRuns()
     {
         var folder = Directory.CreateTempSubdirectory("ed-assistant-exploration-");
         try
@@ -149,7 +149,8 @@ public sealed class ExplorationOverlayViewModelTests
 
             var state = InSystem("Sol", (1, 2));
             state.Scans[1] = new ScanEvent { BodyId = 1, BodyName = "Sol 1", SystemAddress = Address, PlanetClass = "Rocky body" };
-            state.Scans[2] = new ScanEvent { BodyId = 2, BodyName = "Sol 2", SystemAddress = Address, PlanetClass = "Icy body" };
+            state.Scans[2] = new ScanEvent { BodyId = 2, BodyName = "Sol 2", SystemAddress = Address, PlanetClass = "Water world" };
+            state.Scans[3] = new ScanEvent { BodyId = 3, BodyName = "Sol 3", SystemAddress = Address, PlanetClass = "Icy body" };
             state.MappedBodies.Add(2);
             _state.Update(state);
 
@@ -160,7 +161,9 @@ public sealed class ExplorationOverlayViewModelTests
             await runtime.LoadAsync(ExplorationOverlayViewModel.ExplorerPluginKey);
             Assert.True(vm.IsExplorerActive);
             Assert.Equal(ExplorationOverlayViewModel.ExplorerWidth, vm.WindowWidth);
-            Assert.Equal("2", vm.CurrentSystem.PlanetText);
+            Assert.Equal("3", vm.CurrentSystem.PlanetText);
+            // The icy body has no biology and isn't valuable: no row
+            Assert.Equal(new[] { 1, 2 }, vm.Exploration.Rows.Select(r => r.BodyId).Order());
             Assert.Equal(OverlayMapping.Mapped, vm.Exploration.Rows.Single(r => r.BodyId == 2).Mapping);
             Assert.Equal(OverlayMapping.NotMapped, vm.Exploration.Rows.Single(r => r.BodyId == 1).Mapping);
 
