@@ -236,6 +236,13 @@ public abstract partial class LoadableViewModel : BaseViewModel
 	private void SetActivating(bool value) => RunOnUIThread(() => IsActivating = value);
 
 	[RelayCommand]
-	private async Task Load(CancellationToken cancellationToken = default) 
-		=> await JournalLoader.LoadLastLogsAsync(cancellationToken);
+	private async Task Load(CancellationToken cancellationToken = default)
+	{
+		// Reported, not thrown: an exception leaving a command closes the app
+		if (await JournalLoader.TryLoadLastLogsAsync(cancellationToken) is { } error)
+			OnLoadFailed(error);
+	}
+
+	/// <summary>The Load command couldn't read the journals (already traced).</summary>
+	protected virtual void OnLoadFailed(string error) { }
 }

@@ -35,6 +35,12 @@ public sealed partial class JournalSessionViewModel : BaseViewModel
 
 	private ShellCommands? _shell;
 
+	/// <summary>
+	/// The journals couldn't be read (missing folder, no journals in it...): the shell shows why.
+	/// Raised on the thread that ran the command.
+	/// </summary>
+	public event Action<string>? LoadFailed;
+
 	[ObservableProperty]
 	[NotifyPropertyChangedFor(nameof(AutoWatchActionText))]
 	public partial bool IsAutoWatchEnabled { get; private set; }
@@ -102,8 +108,11 @@ public sealed partial class JournalSessionViewModel : BaseViewModel
 	}
 
 	[RelayCommand]
-	private Task RefreshJournal(CancellationToken cancellationToken = default)
-		=> _journalLoader.LoadLastLogsAsync(cancellationToken);
+	private async Task RefreshJournal(CancellationToken cancellationToken = default)
+	{
+		if (await _journalLoader.TryLoadLastLogsAsync(cancellationToken) is { } error)
+			LoadFailed?.Invoke(error);
+	}
 
 	[RelayCommand]
 	private async Task ToggleAutoWatch(CancellationToken cancellationToken = default)
@@ -130,15 +139,20 @@ public sealed partial class JournalSessionViewModel : BaseViewModel
 		await _settingsStorage.SaveAsync(configPath, settings, cancellationToken);
 
 		// Same order as after the settings dialog: stop watching the old folder, read the new one,
-		// then watch it if auto watch is on
+		// then watch it if auto watch is on. A folder that can't be read is reported, not thrown:
+		// an exception leaving this command closed the app.
 		await _watchService.StopAsync();
+		string? error;
 		try
 		{
-			await _journalLoader.LoadLastLogsAsync(cancellationToken);
+			error = await _journalLoader.TryLoadLastLogsAsync(cancellationToken);
 		}
 		finally
 		{
 			await ApplyAsync(settings, cancellationToken);
 		}
+
+		if (error is not null)
+			LoadFailed?.Invoke(error);
 	}
 }
