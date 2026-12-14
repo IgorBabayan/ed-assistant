@@ -51,7 +51,7 @@
 			<!-- Title bar: drags the window -->
 			<views:OverlayTitleBar WindowDecorationProperties.ElementRole="TitleBar"/>
 
-			<!-- The system's planets: biology, and mapping while the Explorer plugin runs (most valuable first) -->
+			<!-- The system's planets: biology, and mapping while the Explorer plugin runs (in the system's order) -->
 			<StackPanel Spacing="8" IsVisible="{Binding Exploration.HasRows}">
 				<ScrollViewer Classes="ed-scroll" MaxHeight="400"
 				              HorizontalScrollBarVisibility="Disabled"

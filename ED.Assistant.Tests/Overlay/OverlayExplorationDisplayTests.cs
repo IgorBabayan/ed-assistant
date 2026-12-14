@@ -196,19 +196,48 @@ public sealed class OverlayExplorationDisplayTests
     }
 
     [Fact]
-    public void MostValuableFirst_WithTheCrown()
+    public void InTheSystemsOrder_AsOnTheSystemPage_WithTheCrownOnTheMostValuable()
     {
+        // Eol Prou FL-M c8-219: the AB barycentre (1) with AB 3, AB 4, AB 5 around it; star C (2) with C 5, C 7.
+        // Scanned in another order, AB 5 is the water world, C 5 has a moon C 5 a.
         var state = State();
-        Planet(state, 1, "C 4", "Rocky body");
-        Signals(state, 1, "C 4", fss: 1);
-        Planet(state, 2, "C 1", "Earthlike body");
-        Planet(state, 3, "C 2", "High metal content body", "Terraformable");
+        Orbiting(state, 20, "C 7", "High metal content body", "", 2, 0);
+        Signals(state, 20, "C 7", fss: 1);
+        Orbiting(state, 12, "AB 4", "High metal content body", "Terraformable", 1, 0);
+        Orbiting(state, 18, "C 5", "High metal content body", "Terraformable", 2, 0);
+        Orbiting(state, 19, "C 5 a", "Earthlike body", "", 18, 2, 0);
+        Orbiting(state, 14, "AB 5", "Water world", "", 1, 0);
+        Orbiting(state, 10, "AB 3", "High metal content body", "Terraformable", 1, 0);
 
         var rows = Build(state, explorer: true).Rows;
 
-        Assert.Equal(new[] { "C 1", "C 2", "C 4" }, rows.Select(r => r.Name));
-        Assert.True(rows[0].IsBest);
-        Assert.Single(rows, r => r.IsBest);
+        Assert.Equal(new[] { "AB 3", "AB 4", "AB 5", "C 5", "C 5 a", "C 7" }, rows.Select(r => r.Name));
+        // The crown stays on the most valuable body wherever it sits: the Earth-like moon
+        Assert.Equal("C 5 a", Assert.Single(rows, r => r.IsBest).Name);
+    }
+
+    [Fact]
+    public void OrbitPath_FromTheTopOfTheSystemDown()
+    {
+        var scan = new ScanEvent
+        {
+            BodyId = 19,
+            Parents = [new Parent { Type = "Planet", BodyId = 18 }, new Parent { Type = "Star", BodyId = 2 }, new Parent { Type = "Null", BodyId = 0 }]
+        };
+
+        Assert.Equal(new[] { 0, 2, 18, 19 }, OverlayExplorationDisplay.OrbitPath(19, scan));
+        Assert.Equal(new[] { 7 }, OverlayExplorationDisplay.OrbitPath(7, null));
+        // A body before its moons; siblings by id
+        Assert.True(OverlayExplorationDisplay.CompareOrbits([0, 2, 18], [0, 2, 18, 19]) < 0);
+        Assert.True(OverlayExplorationDisplay.CompareOrbits([0, 1, 14], [0, 2, 18]) < 0);
+        Assert.Equal(0, OverlayExplorationDisplay.CompareOrbits([0, 1], [0, 1]));
+    }
+
+    /// <summary>A planet orbiting <paramref name="parents"/>, nearest first (as in the Scan event).</summary>
+    private static void Orbiting(JournalState state, int body, string name, string planetClass, string terraform, params int[] parents)
+    {
+        Planet(state, body, name, planetClass, terraform);
+        state.Scans[body].Parents = parents.Select(id => new Parent { Type = id == 0 ? "Null" : "Star", BodyId = id }).ToList();
     }
 
     [Fact]

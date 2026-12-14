@@ -135,7 +135,7 @@ public sealed class OverlayExplorationDisplay : IEquatable<OverlayExplorationDis
 		ShowsMapping = showsMapping;
 	}
 
-	/// <summary>Most valuable first.</summary>
+	/// <summary>In the system's order, as on the System page: each body after the one it orbits, moons after their planet.</summary>
 	public IReadOnlyList<OverlayBodyRow> Rows { get; }
 
 	public bool HasRows => Rows.Count > 0;
@@ -195,7 +195,7 @@ public sealed class OverlayExplorationDisplay : IEquatable<OverlayExplorationDis
 			body.Species[organic.SpeciesId] = organic.ScanType == ScanType.Analyse;
 		}
 
-		var rows = new List<(OverlayBodyRow Row, long Value)>(bodies.Count);
+		var rows = new List<(OverlayBodyRow Row, int[] Orbit)>(bodies.Count);
 		var bioTotal = 0;
 		var best = -1;
 		var bestValue = 0L;
@@ -248,7 +248,7 @@ public sealed class OverlayExplorationDisplay : IEquatable<OverlayExplorationDis
 				BioCollected = collected,
 				BioInProgress = inProgress,
 				Species = species is not null && species.TryGetValue(body.BodyId, out var open) ? open : OverlaySpeciesList.Empty
-			}, value));
+			}, OrbitPath(body.BodyId, body.Scan)));
 
 			if (value > bestValue)
 			{
@@ -258,14 +258,10 @@ public sealed class OverlayExplorationDisplay : IEquatable<OverlayExplorationDis
 		}
 
 		if (best >= 0)
-			rows[best] = (rows[best].Row with { IsBest = true }, rows[best].Value);
+			rows[best] = (rows[best].Row with { IsBest = true }, rows[best].Orbit);
 
-		// Most valuable first (the crown on top), then by body: a stable order while the system is explored
-		rows.Sort(static (a, b) =>
-		{
-			var byValue = b.Value.CompareTo(a.Value);
-			return byValue != 0 ? byValue : a.Row.BodyId.CompareTo(b.Row.BodyId);
-		});
+		// The system's order: by orbit path from the main star, so the list doesn't move while the system is explored
+		rows.Sort(static (a, b) => CompareOrbits(a.Orbit, b.Orbit));
 
 		var sorted = new OverlayBodyRow[rows.Count];
 		for (var i = 0; i < sorted.Length; i++)
@@ -288,6 +284,38 @@ public sealed class OverlayExplorationDisplay : IEquatable<OverlayExplorationDis
 			var body = Body(bodyId, name);
 			body.Signals = Math.Max(body.Signals, count);
 		}
+	}
+
+	/// <summary>
+	/// Where a body sits in the system: the body ids from the top of the system down to the body, from the Scan
+	/// event's Parents (nearest first, barycentres included). "AB 3" = [0, 1, 4, 9]: under the AB barycentre.
+	/// Without a scan only the body's own id is known.
+	/// </summary>
+	internal static int[] OrbitPath(int bodyId, ScanEvent? scan)
+	{
+		if (scan?.Parents is not { } parents)
+			return [bodyId];
+
+		var chain = parents as IReadOnlyCollection<Parent> ?? parents.ToList();
+		var path = new int[chain.Count + 1];
+		var i = chain.Count;
+		path[i] = bodyId;
+		foreach (var parent in chain)
+			path[--i] = parent.BodyId;
+		return path;
+	}
+
+	/// <summary>Depth-first through the system: siblings by body id (the game's own order), a body before its moons.</summary>
+	internal static int CompareOrbits(int[] a, int[] b)
+	{
+		var length = Math.Min(a.Length, b.Length);
+		for (var i = 0; i < length; i++)
+		{
+			var byId = a[i].CompareTo(b[i]);
+			if (byId != 0)
+				return byId;
+		}
+		return a.Length.CompareTo(b.Length);
 	}
 
 	/// <summary>"1.25 M Cr", "0.85 M Cr".</summary>
