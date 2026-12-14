@@ -16,7 +16,7 @@
 	<Border Classes="overlay-title" Background="Transparent">
 		<Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto"
 		      ColumnSpacing="10"
-		      Margin="{OnPlatform '0,0,46,0', macOS='72,0,0,0', Linux='0'}">
+		      Margin="{OnPlatform '0,0,46,0', macOS='72,0,0,0'}">
 			<materialIcons:MaterialIcon Grid.Column="0" Classes="overlay-title-icon" Kind="Earth" Width="22" Height="22"/>
 
 			<!-- The system name copies itself, like everywhere else; the placeholder before the game doesn't -->
