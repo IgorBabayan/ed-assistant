@@ -200,6 +200,25 @@ public sealed class NativeWindowDecorationsTests
         Assert.Equal("ed-assistant", options.WmClass); // matches StartupWMClass in the .desktop files
     }
 
+    [Theory]
+    [InlineData(MainWindow, "MainWindowDecorations", new[] { "Maximize", "Minimize" })]
+    [InlineData(SettingsWindow, "SettingsWindowDecorations", new[] { "Maximize" })] // minimize stays off there
+    public void CustomTitleBarWindow_KeepsCaptionButtonsWhenTheWindowManagerDoesNotAnnounceThem(
+        string relativePath, string themeKey, string[] buttons)
+    {
+        var theme = Assert.Single(LoadWindow(relativePath).Descendants(Avalonia + "ControlTheme"),
+            element => (string?)element.Attribute(Xaml + "Key") == themeKey);
+
+        var kept = theme.Elements(Avalonia + "Style")
+            .Where(style => style.Elements(Avalonia + "Setter").Any(setter =>
+                (string?)setter.Attribute("Property") == "(controls:CaptionButton.AlwaysAvailable)"
+                && (string?)setter.Attribute("Value") == "True"))
+            .Select(style => (string?)style.Attribute("Selector"))
+            .Order();
+
+        Assert.Equal(buttons.Select(button => $"^ /template/ Button#PART_{button}Button"), kept);
+    }
+
     [Fact]
     public void MainWindow_TitleBarLeavesRoomForCaptionButtonsOnLinux()
     {
