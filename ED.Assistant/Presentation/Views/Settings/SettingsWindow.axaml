@@ -40,6 +40,10 @@
 			<Style Selector="^ /template/ StackPanel#PART_OverlayPanel > Button">
 				<Setter Property="Height" Value="NaN"/>
 			</Style>
+			<!-- Avalonia hides it when the window manager doesn't announce the action (Hyprland, i3) -->
+			<Style Selector="^ /template/ Button#PART_MaximizeButton">
+				<Setter Property="(controls:CaptionButton.AlwaysAvailable)" Value="True"/>
+			</Style>
 		</ControlTheme>
 
 		<!-- Voice form: on the General page (Voice Preview card) and on the Voice page -->

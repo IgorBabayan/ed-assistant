@@ -37,6 +37,13 @@
 			<Style Selector="^ /template/ StackPanel#PART_OverlayPanel > Button">
 				<Setter Property="Height" Value="NaN"/>
 			</Style>
+			<!-- Avalonia hides these when the window manager doesn't announce the actions (Hyprland, i3) -->
+			<Style Selector="^ /template/ Button#PART_MinimizeButton">
+				<Setter Property="(controls:CaptionButton.AlwaysAvailable)" Value="True"/>
+			</Style>
+			<Style Selector="^ /template/ Button#PART_MaximizeButton">
+				<Setter Property="(controls:CaptionButton.AlwaysAvailable)" Value="True"/>
+			</Style>
 		</ControlTheme>
 	</Window.Resources>
 
