@@ -93,6 +93,10 @@
         <Style Selector="Button.bio-tick.visited">
             <Setter Property="Foreground" Value="{DynamicResource PrimaryAccentBrush}"/>
         </Style>
+        <!-- A system's mark stands beside its header, not in it: dimmed like the header -->
+        <Style Selector="Button.bio-system-tick.collected, Button.bio-system-tick.visited">
+            <Setter Property="Opacity" Value="0.55"/>
+        </Style>
         <Style Selector="Button.bio-tick:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="Foreground" Value="{DynamicResource PrimaryTextBrush}"/>
@@ -224,43 +228,59 @@
         </DataTemplate>
 
         <!-- A system with several planets in the group: chevron, star, name, "N planets" and the signals; the header
-             opens and closes its planets, drawn as a tree under the star. The name still copies on a click. -->
+             opens and closes its planets, drawn as a tree under the star. The name still copies on a click.
+             Its mark moves all its planets at once. -->
         <DataTemplate DataType="bio:BioSystemRow">
             <Border Classes="bio-system">
                 <StackPanel>
-                    <Button Classes="bio-system-header"
-                            Classes.expanded="{Binding IsExpanded}"
-                            Classes.collected="{Binding IsCollected}"
-                            Classes.visited="{Binding IsVisited}"
-                            ToolTip.Tip="{Binding ToggleTip}"
-                            Command="{Binding ToggleCommand}">
-                        <Grid ColumnDefinitions="*,160,44" ColumnSpacing="12">
-                            <Grid Grid.Column="0" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="10">
-                                <materialIcons:MaterialIcon Grid.Column="0" Classes="bio-chevron"
-                                                            Kind="ChevronRight" Width="20" Height="20"
-                                                            VerticalAlignment="Center"/>
-                                <Panel Grid.Column="1" Width="32" Height="32" VerticalAlignment="Center">
-                                    <Ellipse Classes="bio-badge"/>
-                                    <materialIcons:MaterialIcon Classes="bio-badge-icon" Kind="StarFourPoints" Width="20" Height="20"/>
-                                </Panel>
-                                <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
-                                    <views:CopyableText Classes="ed-text s15 bold" HorizontalAlignment="Left"
-                                                        TextTrimming="CharacterEllipsis"
-                                                        ToolTip.Tip="Click to copy, then paste into the galaxy map"
-                                                        Text="{Binding System}"/>
-                                    <TextBlock Classes="ed-text s12 muted" Text="Star system"/>
+                    <Panel>
+                        <Button Classes="bio-system-header"
+                                Classes.expanded="{Binding IsExpanded}"
+                                Classes.collected="{Binding IsCollected}"
+                                Classes.visited="{Binding IsVisited}"
+                                ToolTip.Tip="{Binding ToggleTip}"
+                                Command="{Binding ToggleCommand}">
+                            <Grid ColumnDefinitions="*,160,44" ColumnSpacing="12">
+                                <Grid Grid.Column="0" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="10">
+                                    <materialIcons:MaterialIcon Grid.Column="0" Classes="bio-chevron"
+                                                                Kind="ChevronRight" Width="20" Height="20"
+                                                                VerticalAlignment="Center"/>
+                                    <Panel Grid.Column="1" Width="32" Height="32" VerticalAlignment="Center">
+                                        <Ellipse Classes="bio-badge"/>
+                                        <materialIcons:MaterialIcon Classes="bio-badge-icon" Kind="StarFourPoints" Width="20" Height="20"/>
+                                    </Panel>
+                                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
+                                        <views:CopyableText Classes="ed-text s15 bold" HorizontalAlignment="Left"
+                                                            TextTrimming="CharacterEllipsis"
+                                                            ToolTip.Tip="Click to copy, then paste into the galaxy map"
+                                                            Text="{Binding System}"/>
+                                        <TextBlock Classes="ed-text s12 muted" Text="Star system"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="3" Classes="bio-pill">
+                                        <TextBlock Classes="ed-text s13" Text="{Binding PlanetsText}"/>
+                                    </Border>
+                                </Grid>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <materialIcons:MaterialIcon Kind="Leaf" Width="18" Height="18"
+                                                                Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                    <TextBlock Classes="ed-text s14" VerticalAlignment="Center" Text="{Binding Signals}"/>
                                 </StackPanel>
-                                <Border Grid.Column="3" Classes="bio-pill">
-                                    <TextBlock Classes="ed-text s13" Text="{Binding PlanetsText}"/>
-                                </Border>
                             </Grid>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                <materialIcons:MaterialIcon Kind="Leaf" Width="18" Height="18"
-                                                            Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                <TextBlock Classes="ed-text s14" VerticalAlignment="Center" Text="{Binding Signals}"/>
-                            </StackPanel>
+                        </Button>
+
+                        <!-- Marks every planet of the system: over the header's last column, in line with the planets' marks.
+                             Beside the header, not in it, so a click on it doesn't open the system; the view swipes the
+                             whole system out, then the page moves it. The grid itself takes no clicks. -->
+                        <Grid ColumnDefinitions="*,44">
+                            <Button Grid.Column="1" Classes="bio-tick bio-system-tick"
+                                    Classes.collected="{Binding IsCollected}"
+                                    Classes.visited="{Binding IsVisited}"
+                                    ToolTip.Tip="{Binding MarkTip}">
+                                <materialIcons:MaterialIcon Kind="{Binding IsVisited, Converter={x:Static bio:BioTexts.TickIcon}}"
+                                                            Width="20" Height="20"/>
+                            </Button>
                         </Grid>
-                    </Button>
+                    </Panel>
 
                     <!-- A few planets at most: built only while the system is open -->
                     <ItemsControl ItemsSource="{Binding Planets}" IsVisible="{Binding IsExpanded}">

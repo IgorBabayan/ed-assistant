@@ -13,7 +13,8 @@ namespace ED.Assistant.Plugins.ExobiologyRoute.Views;
 /// <summary>
 /// The Exobiology route page. Moving a planet between the groups is animated as on the Expedition page: the row swipes out
 /// (left into "Visited", right back into "Not visited"), its gap closes, then the page moves it and
-/// it opens a gap in its place in the other group and slides in, if that group is open. Frames are
+/// it opens a gap in its place in the other group and slides in, if that group is open. A system's mark moves the
+/// system with all its planets the same way, as one row. Frames are
 /// driven by the render loop (a few property writes per frame), so only the moving row
 /// is touched and nothing runs once it has landed.
 /// </summary>
@@ -42,7 +43,17 @@ public partial class ExobiologyRouteView : UserControl
 
     private async void OnClick(object? sender, RoutedEventArgs e)
     {
-        if (e.Source is not Button { DataContext: BioPlanetRow row } button || !button.Classes.Contains("bio-tick"))
+        if (e.Source is not Button button || !button.Classes.Contains("bio-tick"))
+            return;
+
+        // A planet's mark moves that planet; a system's moves every planet under it, as one row
+        BioPlanetRow row;
+        var system = button.DataContext as BioSystemRow;
+        if (system is { Planets.Count: > 0 })
+            row = system.Planets[0];
+        else if (button.DataContext is BioPlanetRow planet)
+            row = planet;
+        else
             return;
         e.Handled = true;
         if (_moving || DataContext is not ExobiologyRouteViewModel vm)
@@ -51,7 +62,7 @@ public partial class ExobiologyRouteView : UserControl
         // Swipe left into "Visited", right back into "Not visited"
         var direction = row.IsVisited ? 1d : -1d;
         var list = button.GetVisualAncestors().OfType<ItemsControl>().FirstOrDefault();
-        var container = list?.ContainerFromItem(row);
+        var container = list?.ContainerFromItem(system ?? (object)row);
 
         _moving = true;
         try
@@ -62,7 +73,10 @@ public partial class ExobiologyRouteView : UserControl
             // The row lands at the head of the other group: its new container (or its system's) slides in when built
             _landing = row;
             _landingDirection = direction;
-            vm.ToggleVisitedCommand.Execute(row);
+            if (system is not null)
+                vm.ToggleSystemVisitedCommand.Execute(system);
+            else
+                vm.ToggleVisitedCommand.Execute(row);
             if (container is not null)
                 Reset(container);
 

@@ -325,6 +325,34 @@ public sealed class BioRouteServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task SetVisited_MovesSeveralPlanets_WithOneChangeAndOneSave()
+    {
+        var store = new MemoryStore();
+        var service = new BioRouteService(store, new FakeSpansh(Recall(2, Collected, NotCollected)), _host);
+        await service.ImportLinkAsync(Link);
+        var changes = 0;
+        service.Changed += (_, _) => changes++;
+
+        service.SetVisited(["wregoe dd-t b58-6 a 1", "Not on the route 1", "Wregoe FY-S b58-4 C 1"], true);
+
+        Assert.Equal(new[] { "Wregoe DD-T b58-6 A 1", "Wregoe FY-S b58-4 C 1" }, service.Current!.Visited);
+        Assert.Same(service.Current, store.Saved);
+        Assert.Equal(1, changes);
+
+        // Nothing to change: no new route, nothing said
+        var route = service.Current;
+        service.SetVisited(["Wregoe DD-T b58-6 A 1", "Wregoe FY-S b58-4 C 1"], true);
+        service.SetVisited(["Not on the route 1"], false);
+        service.SetVisited([], false);
+        Assert.Same(route, service.Current);
+        Assert.Equal(1, changes);
+
+        service.SetVisited(["Wregoe FY-S b58-4 C 1", "WREGOE DD-T B58-6 A 1"], false);
+        Assert.Empty(service.Current.Visited);
+        Assert.Equal(2, changes);
+    }
+
+    [Fact]
     public async Task LandingOnAPlanetOfTheRoute_MarksItVisited()
     {
         var service = new BioRouteService(new MemoryStore(), new FakeSpansh(Recall(2, Collected, NotCollected)), _host);
@@ -369,6 +397,28 @@ public sealed class BioRouteServiceTests : IDisposable
         Assert.Equal(new[] { "B 1", "A 2", "A 1" }, more.Visited);
         Assert.Same(route.Planets, more.Planets);
         Assert.Equal(new[] { "A 2", "A 1" }, more.WithVisited("B 1", false).Visited);
+    }
+
+    [Fact]
+    public void Route_MarksSeveralPlanetsAtOnce_InTheirOrder_SkippingWhatDoesNotChange()
+    {
+        var route = new BioRoute("r", "s", DateTime.UtcNow,
+            [new BioPlanet("A", "A 1", 2, false), new BioPlanet("A", "A 2", 1, false), new BioPlanet("A", "A 3", 1, false), new BioPlanet("B", "B 1", 1, true)],
+            knowsCollected: true, visited: ["A 2"]);
+
+        // Visited already, not on the route, given twice: each of the others once, after those visited before, in the route's spelling
+        var all = route.WithVisited(["a 3", "A 2", "x 9", "A 1", "a 1"], true);
+        Assert.Equal(new[] { "A 2", "A 3", "A 1" }, all.Visited);
+        Assert.Same(route.Planets, all.Planets);
+        Assert.Equal(("r", "s", route.Imported, true), (all.Name, all.Source, all.Imported, all.KnowsCollected));
+        Assert.False(all.IsVisited("B 1"));
+
+        Assert.Equal(new[] { "A 3" }, all.WithVisited(["a 1", "A 2", "B 1", "x 9"], false).Visited);
+
+        Assert.Same(all, all.WithVisited(["A 1", "A 2", "x 9"], true));
+        Assert.Same(all, all.WithVisited(["B 1", "x 9"], false));
+        Assert.Same(all, all.WithVisited([], true));
+        Assert.Same(all, all.WithVisited([], false));
     }
 
     [Fact]

@@ -86,4 +86,46 @@ public sealed class BioRoute
             : Visited.Where(v => !string.Equals(v, body, StringComparison.OrdinalIgnoreCase));
         return new BioRoute(Name, Source, Imported, Planets, KnowsCollected, list.ToArray());
     }
+
+    /// <summary>
+    /// The same route with every one of <paramref name="bodies"/> marked visited (in their order) or not: one new
+    /// route however many they are; itself when nothing changes. Bodies not on the route are skipped.
+    /// </summary>
+    public BioRoute WithVisited(IReadOnlyCollection<string> bodies, bool visited)
+    {
+        List<string>? list = null;
+        if (visited)
+        {
+            foreach (var body in bodies)
+            {
+                // The route's own spelling of the name; a body given twice is kept once by the new route
+                if (_bodies.TryGetValue(body, out var name) && !_visited.Contains(name))
+                    (list ??= new List<string>(Visited.Count + bodies.Count)).Add(name);
+            }
+
+            if (list is null)
+                return this;
+            list.InsertRange(0, Visited);
+        }
+        else
+        {
+            HashSet<string>? gone = null;
+            foreach (var body in bodies)
+            {
+                if (_visited.Contains(body))
+                    (gone ??= new HashSet<string>(bodies.Count, StringComparer.OrdinalIgnoreCase)).Add(body);
+            }
+
+            if (gone is null)
+                return this;
+            list = new List<string>(Visited.Count - gone.Count);
+            foreach (var body in Visited)
+            {
+                if (!gone.Contains(body))
+                    list.Add(body);
+            }
+        }
+
+        return new BioRoute(Name, Source, Imported, Planets, KnowsCollected, list);
+    }
 }
