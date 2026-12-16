@@ -10,7 +10,7 @@ public sealed class HotkeyGestureTests
     [InlineData("shift + ctrl + o", "Ctrl+Shift+O")]       // any order and case, written one way
     [InlineData("Alt+7", "Alt+7")]
     [InlineData("Win+M", "Meta+M")]
-    [InlineData("Cmd+Option+K", "Alt+Meta+K")]
+    [InlineData("Super+Alt+K", "Alt+Meta+K")]
     [InlineData("F9", "F9")]                               // function keys need no modifier
     [InlineData("Shift+F12", "Shift+F12")]
     [InlineData("control+f1", "Ctrl+F1")]
@@ -25,6 +25,8 @@ public sealed class HotkeyGestureTests
     [InlineData("Ctrl+Ctrl+O")]
     [InlineData("Ctrl+O+P")]
     [InlineData("Ctrl+F13")]
+    [InlineData("Cmd+O")]          // no macOS key names
+    [InlineData("Option+O")]
     [InlineData("Ctrl+F0")]
     [InlineData("Ctrl+Space")]
     [InlineData("Ctrl+ö")]
@@ -51,25 +53,6 @@ public sealed class HotkeyGestureTests
         Assert.Equal("o", gesture.X11KeysymName);
         Assert.Equal(1u | 4u | 8u | 64u, gesture.X11Modifiers);
         Assert.Equal("F9", HotkeyGesture.Parse("F9")!.X11KeysymName);
-    }
-
-    [Fact]
-    public void MacCodes()
-    {
-        Assert.Equal(0x1Fu, HotkeyGesture.Parse("Cmd+O")!.MacKeyCode);
-        Assert.Equal(0x00u, HotkeyGesture.Parse("Cmd+A")!.MacKeyCode);
-        Assert.Equal(0x1Du, HotkeyGesture.Parse("Cmd+0")!.MacKeyCode);
-        Assert.Equal(0x7Au, HotkeyGesture.Parse("F1")!.MacKeyCode);
-        Assert.Equal(0x6Fu, HotkeyGesture.Parse("F12")!.MacKeyCode);
-        Assert.Equal(256u | 512u | 2048u | 4096u, HotkeyGesture.Parse("Ctrl+Alt+Shift+Cmd+O")!.MacModifiers);
-    }
-
-    [Fact]
-    public void EveryLetterAndDigit_HasAMacKeyCode()
-    {
-        foreach (var key in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
-            _ = HotkeyGesture.Parse($"Ctrl+{key}")!.MacKeyCode;
-        Assert.Equal(36, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".Select(k => HotkeyGesture.Parse($"Ctrl+{k}")!.MacKeyCode).Distinct().Count());
     }
 
     [Fact]

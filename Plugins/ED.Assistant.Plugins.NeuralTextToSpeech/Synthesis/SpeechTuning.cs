@@ -26,7 +26,7 @@ internal static class SpeechTuning
         if (os == OSPlatform.Windows)
             return architecture == Architecture.X64;
 
-        if (os == OSPlatform.Linux || os == OSPlatform.OSX)
+        if (os == OSPlatform.Linux)
             return architecture is Architecture.X64 or Architecture.Arm64;
 
         return false;
@@ -36,7 +36,6 @@ internal static class SpeechTuning
     {
         var os = OperatingSystem.IsWindows() ? OSPlatform.Windows
             : OperatingSystem.IsLinux() ? OSPlatform.Linux
-            : OperatingSystem.IsMacOS() ? OSPlatform.OSX
             : OSPlatform.Create("other");
 
         return IsPlatformSupported(os, RuntimeInformation.ProcessArchitecture);

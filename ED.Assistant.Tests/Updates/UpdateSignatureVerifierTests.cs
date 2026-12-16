@@ -136,7 +136,7 @@ public sealed class UpdateSignatureVerifierTests
     public void FindSignature_Unsigned_ReturnsNull()
     {
         var appImage = Asset("ED.Assistant-1.0.42-x86_64.AppImage");
-        var release = Release(appImage, Asset("ED.Assistant-1.0.42-osx-arm64.dmg.sig"));
+        var release = Release(appImage, Asset("ED.Assistant-1.0.42-win-x64.zip.sig"));
 
         Assert.Null(UpdateSignatureVerifier.FindSignature(release, appImage));
     }

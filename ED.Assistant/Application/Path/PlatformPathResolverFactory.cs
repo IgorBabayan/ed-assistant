@@ -7,11 +7,8 @@ public static class PlatformPathResolverFactory
         if (OperatingSystem.IsWindows())
             return new WindowsPathResolver();
 
-        if (OperatingSystem.IsLinux())
-            return new LinuxPathResolver();
-
-        return OperatingSystem.IsMacOS()
-            ? new MacPathResolver()
+        return OperatingSystem.IsLinux()
+            ? new LinuxPathResolver()
             : throw new PlatformNotSupportedException("Unsupported OS");
     }
 }

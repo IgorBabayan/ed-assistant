@@ -32,7 +32,6 @@ artifacts/
 # Avalonia / MAUI (if relevant)
 *.apk
 *.aab
-*.app
 
 # Test results
 TestResults/*.Backup.tmp

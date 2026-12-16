@@ -12,7 +12,7 @@ internal interface IFrontierTokenStore
 }
 
 /// <summary>
-/// A JSON file in the plugin's data folder (deleted with the addon's data). On Linux and macOS only
+/// A JSON file in the plugin's data folder (deleted with the addon's data). On Linux only
 /// the user can read it; on Windows the profile folder already is the user's own.
 /// </summary>
 internal sealed class FrontierTokenStore(string path) : IFrontierTokenStore

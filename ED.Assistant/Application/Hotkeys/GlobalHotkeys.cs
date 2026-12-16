@@ -7,8 +7,6 @@ internal static class GlobalHotkeys
 	{
 		if (OperatingSystem.IsWindows())
 			return new WindowsGlobalHotkeys();
-		if (OperatingSystem.IsMacOS())
-			return new MacGlobalHotkeys();
 		if (OperatingSystem.IsLinux())
 		{
 			if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY")))

@@ -166,13 +166,11 @@ public sealed class ShipMissionMiningPagesTests
 
         var windows = UrlLauncher.StartInfo(url, OSPlatform.Windows);
         var linux = UrlLauncher.StartInfo(url, OSPlatform.Linux);
-        var mac = UrlLauncher.StartInfo(url, OSPlatform.OSX);
 
         Assert.True(windows.UseShellExecute);
         Assert.Equal(url, windows.FileName);
         Assert.Equal("xdg-open", linux.FileName);
         Assert.Equal(new[] { url }, linux.ArgumentList);
-        Assert.Equal("open", mac.FileName);
         Assert.False(new UrlLauncher().Open("file:///etc/passwd"));
     }
 }

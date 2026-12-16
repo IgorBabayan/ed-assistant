@@ -25,12 +25,6 @@ internal sealed class DbPathProvider : IDbPathProvider
 				AppFolder);
 		}
 
-		if (OperatingSystem.IsMacOS())
-		{
-			return IOPath.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Personal),
-				"Library", "Application Support", AppFolder);
-		}
-
 		if (OperatingSystem.IsLinux())
 		{
 			return IOPath.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),

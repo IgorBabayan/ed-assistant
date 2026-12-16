@@ -21,8 +21,7 @@
 		WindowStartupLocation="CenterScreen">
 	<Window.Resources>
 		<!-- Fluent decorations with only minimize / maximize / close: no OS title text (our own
-		     title bar shows it) and no full-screen button (it would cover our Settings button).
-		     Only on platforms that draw caption buttons in-app (Windows, Linux); macOS keeps its native ones. -->
+		     title bar shows it) and no full-screen button (it would cover our Settings button). -->
 		<ControlTheme x:Key="MainWindowDecorations"
 		              TargetType="WindowDrawnDecorations"
 		              BasedOn="{StaticResource {x:Type WindowDrawnDecorations}}">
@@ -52,11 +51,11 @@
 
 		<!-- Header: the whole bar is a native drag / double-click / snap region, minimize / maximize /
 		     close are the caption buttons drawn on top of it. The margin keeps our content clear of
-		     them: right on Windows and Linux (Avalonia-drawn decorations), left on macOS. -->
+		     them. -->
 		<Border Grid.Row="0"
 		        Background="{StaticResource HeaderBackgroundBrush}"
 		        WindowDecorationProperties.ElementRole="TitleBar">
-			<Grid Margin="{OnPlatform '0,0,140,0', macOS='72,0,16,0'}">
+			<Grid Margin="0,0,140,0">
 				<!-- The commander and ship columns grow with their text (design widths 256 / 202 at least);
 				     past MaxWidth the text scales down instead of being cut, so it is always shown in full -->
 				<Grid.ColumnDefinitions>
@@ -217,11 +216,10 @@
 					</Button>
 				</StackPanel>
 
-				<!-- Separates our toolbar from the caption buttons drawn in the bar (Windows, Linux) -->
+				<!-- Separates our toolbar from the caption buttons drawn in the bar -->
 				<Border Grid.Column="8"
 				        Classes="ed-divider vertical"
-				        Margin="12,14,0,0"
-				        IsVisible="{OnPlatform True, macOS=False}"/>
+				        Margin="12,14,0,0"/>
 			</Grid>
 		</Border>
 

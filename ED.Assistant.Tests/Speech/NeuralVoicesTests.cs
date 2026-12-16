@@ -68,7 +68,6 @@ public sealed class NeuralVoicesTests : IDisposable
         [
             new NeuralTextToSpeechPlugin(),
             new ED.Assistant.Plugins.WindowsTextToSpeech.WindowsTextToSpeechPlugin(),
-            new ED.Assistant.Plugins.MacTextToSpeech.MacTextToSpeechPlugin(),
             new ED.Assistant.Plugins.LinuxTextToSpeech.LinuxTextToSpeechPlugin()
         ];
 
@@ -373,8 +372,7 @@ public sealed class NeuralVoicesTests : IDisposable
         Assert.False(SpeechTuning.IsPlatformSupported(OSPlatform.Windows, Architecture.X86));
         Assert.True(SpeechTuning.IsPlatformSupported(OSPlatform.Linux, Architecture.X64));
         Assert.True(SpeechTuning.IsPlatformSupported(OSPlatform.Linux, Architecture.Arm64));
-        Assert.True(SpeechTuning.IsPlatformSupported(OSPlatform.OSX, Architecture.Arm64));
-        Assert.True(SpeechTuning.IsPlatformSupported(OSPlatform.OSX, Architecture.X64));
+        Assert.False(SpeechTuning.IsPlatformSupported(OSPlatform.OSX, Architecture.Arm64));
         Assert.False(SpeechTuning.IsPlatformSupported(OSPlatform.FreeBSD, Architecture.X64));
     }
 
@@ -636,15 +634,13 @@ public sealed class NeuralVoicesTests : IDisposable
         Assert.Equal(@"C:\voices", info.FileName);
     }
 
-    [Theory]
-    [InlineData("OSX", "open")]
-    [InlineData("LINUX", "xdg-open")]
-    public void Launcher_MacAndLinux_PassTheTargetAsOneArgument(string os, string command)
+    [Fact]
+    public void Launcher_Linux_PassesTheTargetAsOneArgument()
     {
-        var info = ShellLauncher.StartInfo("/home/cmdr/voices with spaces", OSPlatform.Create(os));
+        var info = ShellLauncher.StartInfo("/home/cmdr/voices with spaces", OSPlatform.Linux);
 
         Assert.False(info.UseShellExecute);
-        Assert.Equal(command, info.FileName);
+        Assert.Equal("xdg-open", info.FileName);
         Assert.Equal(new[] { "/home/cmdr/voices with spaces" }, info.ArgumentList);
     }
 

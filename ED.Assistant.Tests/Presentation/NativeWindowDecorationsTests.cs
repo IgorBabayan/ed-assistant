@@ -3,7 +3,8 @@ using System.Xml.Linq;
 namespace ED.Assistant.Tests.Presentation;
 
 /// <summary>
-/// Every window uses the OS minimize / maximize / close buttons instead of hand-drawn ones.
+/// Every window uses the OS minimize / maximize / close buttons instead of hand-drawn ones, except the overlays,
+/// which have none but the close button of their own title bar.
 /// The main window and Settings keep their custom title bar content, the other dialogs use the plain OS title bar.
 /// Checked on the XAML sources, so no UI thread is needed.
 /// </summary>
@@ -225,22 +226,41 @@ public sealed class NativeWindowDecorationsTests
         var titleBar = LoadWindow(MainWindow).Descendants()
             .Single(element => (string?)element.Attribute(ElementRole) == "TitleBar");
 
-        // Linux gets the default (Windows) margin on the right, macOS keeps its left inset
-        Assert.Equal("{OnPlatform '0,0,140,0', macOS='72,0,16,0'}", (string?)titleBar.Elements().First().Attribute("Margin"));
+        Assert.Equal("0,0,140,0", (string?)titleBar.Elements().First().Attribute("Margin"));
 
         var divider = Assert.Single(titleBar.Descendants(Avalonia + "Border"),
             element => (string?)element.Attribute("Grid.Column") == "8");
-        Assert.Equal("{OnPlatform True, macOS=False}", (string?)divider.Attribute("IsVisible"));
+        Assert.Null(divider.Attribute("IsVisible"));
     }
 
     [Fact]
-    public void OverlayTitleBar_LeavesRoomForTheCloseButtonOnLinux()
+    public void OverlayWindows_DrawNoCaptionButtonsFrameOrShadow()
+    {
+        // Pages.axaml, shared by both overlays: no BasedOn and an empty template, so Avalonia has nothing to draw.
+        // Without any template it would keep the default buttons it drew before the theme was set.
+        // A disabled caption button is only faded by Fluent's theme: it showed behind the opacity button.
+        var pages = XDocument.Load(Path.Combine(ViewsFolder, "..", "Styles", "Pages.axaml")).Root!;
+        var theme = Assert.Single(pages.Descendants(Avalonia + "ControlTheme"),
+            element => (string?)element.Attribute(Xaml + "Key") == "OverlayWindowDecorations");
+
+        Assert.Equal("WindowDrawnDecorations", (string?)theme.Attribute("TargetType"));
+        Assert.Null(theme.Attribute("BasedOn"));
+        var setter = Assert.Single(theme.Elements());
+        Assert.Equal("Template", (string?)setter.Attribute("Property"));
+        var content = Assert.Single(Assert.Single(setter.Elements(Avalonia + "WindowDrawnDecorationsTemplate")).Elements());
+        Assert.Equal(Avalonia + "WindowDrawnDecorationsContent", content.Name);
+        Assert.Empty(content.Elements());
+    }
+
+    [Fact]
+    public void OverlayTitleBar_HasItsOwnCloseButton_AndKeepsNoRoomForTheWindows()
     {
         var titleBar = XDocument.Load(Path.Combine(ViewsFolder, "Overlay", "OverlayTitleBar.axaml")).Root!;
-        var margins = titleBar.Descendants().Select(element => (string?)element.Attribute("Margin")).OfType<string>();
 
-        Assert.Contains("{OnPlatform '0,0,46,0', macOS='72,0,0,0'}", margins);
-        Assert.DoesNotContain(margins, margin => margin.Contains("Linux=", StringComparison.Ordinal));
+        Assert.Null(titleBar.Descendants(Avalonia + "Grid").First().Attribute("Margin"));
+        var close = titleBar.Descendants(Avalonia + "Button").Last();
+        Assert.Equal("OnCloseClick", (string?)close.Attribute("Click"));
+        Assert.Equal("Close", (string?)close.Elements().Single().Attribute("Kind"));
     }
 
     [Theory]

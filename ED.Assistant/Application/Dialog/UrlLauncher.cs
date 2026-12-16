@@ -11,8 +11,8 @@ public interface IUrlLauncher
 }
 
 /// <summary>
-/// Opens web pages through the operating system: the shell on Windows, <c>open</c> on macOS,
-/// <c>xdg-open</c> on Linux. The URL is one argument, never parsed by a shell.
+/// Opens web pages through the operating system: the shell on Windows, <c>xdg-open</c> on Linux.
+/// The URL is one argument, never parsed by a shell.
 /// </summary>
 internal sealed class UrlLauncher : IUrlLauncher
 {
@@ -38,7 +38,7 @@ internal sealed class UrlLauncher : IUrlLauncher
 		if (os == OSPlatform.Windows)
 			return new ProcessStartInfo(url) { UseShellExecute = true };
 
-		var info = new ProcessStartInfo(os == OSPlatform.OSX ? "open" : "xdg-open")
+		var info = new ProcessStartInfo("xdg-open")
 		{
 			UseShellExecute = false,
 			CreateNoWindow = true
@@ -48,7 +48,5 @@ internal sealed class UrlLauncher : IUrlLauncher
 	}
 
 	private static OSPlatform CurrentOs()
-		=> OperatingSystem.IsWindows() ? OSPlatform.Windows
-			: OperatingSystem.IsMacOS() ? OSPlatform.OSX
-			: OSPlatform.Linux;
+		=> OperatingSystem.IsWindows() ? OSPlatform.Windows : OSPlatform.Linux;
 }

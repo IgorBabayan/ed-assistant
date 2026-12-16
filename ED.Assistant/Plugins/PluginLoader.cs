@@ -63,7 +63,7 @@ public static class PluginLoader
         try
         {
             // Reads AssemblyTitle / InformationalVersion / AssemblyDescription from metadata
-            // without loading the assembly (works on Linux and macOS too)
+            // without loading the assembly (works on Linux too)
             var info = FileVersionInfo.GetVersionInfo(dll);
 
             if (!string.IsNullOrWhiteSpace(info.FileDescription))

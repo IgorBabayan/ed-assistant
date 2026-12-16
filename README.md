@@ -4,7 +4,7 @@ A modern desktop companion for **Elite Dangerous** focused on live journal monit
 
 [![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
 [![Avalonia](https://img.shields.io/badge/Avalonia-12.1.3-8B44AC)](https://avaloniaui.net/)
-[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-4c8bf5)](#platform-support)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-4c8bf5)](#platform-support)
 [![Build](https://github.com/IgorBabayan/ed-assistant/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/IgorBabayan/ed-assistant/actions/workflows/build.yml)
 
 > **ED Assistant is an unofficial community project and is not affiliated with Frontier Developments.**
@@ -441,7 +441,6 @@ Typical locations are:
 | --- | --- | --- |
 | **Windows x64** | Supported | Native journal path detection and Windows toast notifications. |
 | **Linux x64** | Supported | Steam/Proton journal discovery, AppImage build, desktop-file creation, Hyprland integration, and `notify-send` fallback. |
-| **macOS** | Incomplete | Notification code exists, but the current `MacPathResolver` still throws `NotImplementedException` for log/config discovery. |
 
 The automated workflow currently builds **Windows x64** and **Linux x64** artifacts.
 
@@ -787,7 +786,6 @@ The workflow:
 
 ## Known limitations
 
-- **macOS path resolution is not implemented yet.**
 - Exobiology prediction quality depends on both the local rule catalog and the scan information currently available in the journals.
 - Some biological conditions such as Guardian/nebula/parent-body requirements can remain unresolved from the current state and are therefore represented as partial predictions rather than definitive matches.
 - The current GitHub workflow produces Windows x64 and Linux x64 only.

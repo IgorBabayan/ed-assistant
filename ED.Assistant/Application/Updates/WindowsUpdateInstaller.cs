@@ -76,60 +76,6 @@ internal sealed class LinuxUpdateInstaller : IUpdateInstaller
 	}
 }
 
-// ───────────────────────────── macOS: swap the .app bundle from the DMG ─────────────────────────────
-[SupportedOSPlatform("macos")]
-internal sealed class MacUpdateInstaller : IUpdateInstaller
-{
-	// $1 = our PID, $2 = dmg, $3 = current .app. Rolls back to the old bundle if the copy fails.
-	private const string InstallScript = """
-		trap '' HUP
-		while kill -0 "$1" 2>/dev/null; do sleep 0.5; done
-		DMG="$2"; APP="$3"
-		MNT="$(mktemp -d /tmp/ed-assistant-update.XXXXXX)"
-		if hdiutil attach -nobrowse -noautoopen -quiet -mountpoint "$MNT" "$DMG"; then
-			SRC="$(find "$MNT" -maxdepth 1 -name '*.app' | head -n 1)"
-			if [ -n "$SRC" ] && mv "$APP" "$APP.old"; then
-				if ditto "$SRC" "$APP"; then rm -rf "$APP.old"; else rm -rf "$APP"; mv "$APP.old" "$APP"; fi
-				xattr -dr com.apple.quarantine "$APP" 2>/dev/null
-			fi
-			hdiutil detach -quiet "$MNT"
-		fi
-		rmdir "$MNT" 2>/dev/null
-		rm -f "$DMG"
-		open "$APP"
-		""";
-
-	// .../ED Assistant.app/Contents/MacOS/  ->  .../ED Assistant.app
-	private static string? CurrentBundle
-	{
-		get
-		{
-			var macOs = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd('/'));
-			var bundle = macOs.Parent?.Parent;
-			return macOs.Name == "MacOS"
-			       && bundle?.Extension == ".app"
-			       && !bundle.FullName.StartsWith("/Volumes/", StringComparison.Ordinal) // still running from the DMG
-				? bundle.FullName
-				: null;
-		}
-	}
-
-	public UpdateAsset? SelectAsset(UpdateRelease release)
-	{
-		if (CurrentBundle is null)
-			return null;
-
-		var rid = RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "osx-arm64" : "osx-x64";
-		return release.Assets.FirstOrDefault(a => a.Name.EndsWith($"-{rid}.dmg", StringComparison.OrdinalIgnoreCase));
-	}
-
-	public void StartInstall(string downloadedFile)
-	{
-		var bundle = CurrentBundle ?? throw new InvalidOperationException("Not running from an .app bundle.");
-		UpdateScript.RunAfterExit(InstallScript, downloadedFile, bundle);
-	}
-}
-
 // ───────────────────────────── Fallback ─────────────────────────────
 internal sealed class NullUpdateInstaller : IUpdateInstaller
 {

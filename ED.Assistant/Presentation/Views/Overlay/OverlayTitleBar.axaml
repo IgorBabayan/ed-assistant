@@ -9,14 +9,13 @@
              mc:Ignorable="d" d:DesignWidth="520" d:DesignHeight="38"
              x:Class="ED.Assistant.Presentation.Views.Overlay.OverlayTitleBar"
              x:DataType="vm:OverlayWindowViewModel">
-	<!-- The overlay windows' title bar: system, planets (Explorer plugin), bio-signals, opacity. The window
+	<!-- The overlay windows' title bar: system, planets (Explorer plugin), bio-signals, opacity, close. The window
 	     gives it the TitleBar role, so pressing anywhere on it moves the window: the transparent background makes
 	     its empty parts hit-testable. Its buttons and the system name have the User role, so they get clicks.
-	     The OS close button sits over its right end (left on macOS). -->
+	     The close button is ours: the overlays show none of the window's own caption buttons. -->
 	<Border Classes="overlay-title" Background="Transparent">
-		<Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto"
-		      ColumnSpacing="10"
-		      Margin="{OnPlatform '0,0,46,0', macOS='72,0,0,0'}">
+		<Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto"
+		      ColumnSpacing="10">
 			<materialIcons:MaterialIcon Grid.Column="0" Classes="overlay-title-icon" Kind="Earth" Width="22" Height="22"/>
 
 			<!-- The system name copies itself, like everywhere else; the placeholder before the game doesn't -->
@@ -48,6 +47,14 @@
 			        ToolTip.Tip="{Binding OpacityText}"
 			        Command="{Binding CycleOpacityCommand}">
 				<materialIcons:MaterialIcon Kind="CircleHalfFull" Width="15" Height="15"/>
+			</Button>
+
+			<Button Grid.Column="5" Classes="overlay-button close"
+			        WindowDecorationProperties.ElementRole="User"
+			        ToolTip.Tip="Close"
+			        AutomationProperties.Name="Close"
+			        Click="OnCloseClick">
+				<materialIcons:MaterialIcon Kind="Close" Width="18" Height="18"/>
 			</Button>
 		</Grid>
 	</Border>

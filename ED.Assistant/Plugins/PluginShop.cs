@@ -16,7 +16,7 @@ public sealed class PluginShopEntry
 	[JsonPropertyName("description")] public string? Description { get; set; }
 	[JsonPropertyName("version")] public string Version { get; set; } = string.Empty;
 
-	/// <summary>"windows", "linux", "osx"; null or empty for every OS.</summary>
+	/// <summary>"windows", "linux"; null or empty for every OS.</summary>
 	[JsonPropertyName("platforms")] public List<string>? Platforms { get; set; }
 
 	/// <summary>Package file name, next to the catalog in the same release.</summary>
@@ -37,7 +37,7 @@ public sealed class PluginShopCatalog
 	[JsonPropertyName("plugins")] public List<PluginShopEntry> Plugins { get; set; } = [];
 
 	public static string CurrentPlatform =>
-		OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsMacOS() ? "osx" : "linux";
+		OperatingSystem.IsWindows() ? "windows" : "linux";
 
 	public static bool SupportsPlatform(IReadOnlyCollection<string>? platforms, string platform) =>
 		platforms is null || platforms.Count == 0 || platforms.Contains(platform, StringComparer.OrdinalIgnoreCase);

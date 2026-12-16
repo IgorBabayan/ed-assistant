@@ -5,7 +5,7 @@ namespace ED.Assistant.Tests.Build;
 
 /// <summary>
 /// Guards the CI fixes for the release workflow: Node 24 actions, a clean AppImage (readable files,
-/// valid AppStream metadata), a single macOS job, and plugin version raises made by CI on development.
+/// valid AppStream metadata), Windows and Linux only, and plugin version raises made by CI on development.
 /// </summary>
 public sealed partial class ReleaseWorkflowTests
 {
@@ -87,15 +87,26 @@ public sealed partial class ReleaseWorkflowTests
         Assert.NotNull(component.Element("metadata_license"));
     }
 
+    /// <summary>macOS support was removed: neither the release, the app, the plugins nor the website may bring it back.</summary>
     [Fact]
-    public void MacOs_BuildsBothArchitecturesInOneJob()
+    public void NothingTargetsMacOs()
     {
-        var job = Job("macos");
+        var folders = new[] { "ED.Assistant", "ED.Assistant.Plugins.Abstractions", "Plugins", "installer", "docs", ".github" };
+        var separator = Path.DirectorySeparatorChar;
+        var files = folders
+            .SelectMany(folder => Directory.EnumerateFiles(Path.Combine(Root, folder), "*", SearchOption.AllDirectories))
+            .Append(Path.Combine(Root, "README.md"))
+            .Where(file => Path.GetExtension(file) is ".cs" or ".axaml" or ".csproj" or ".yml" or ".sh" or ".py" or ".html" or ".md"
+                           && !file.Contains($"{separator}obj{separator}", StringComparison.Ordinal)
+                           && !file.Contains($"{separator}bin{separator}", StringComparison.Ordinal))
+            .ToArray();
+        Assert.NotEmpty(files);
 
-        Assert.DoesNotContain("matrix", job);
-        Assert.Contains("RIDS: osx-arm64 osx-x64", job);
-        Assert.Contains("for RID in $RIDS; do", job);
-        Assert.Contains("ED.Assistant-${{ env.VERSION }}-osx-*.dmg", job);
+        // "ExcludeAssets" lines keep the macOS native libraries of the voice packages out
+        var mentions = files.SelectMany(file => File.ReadLines(file)
+            .Where(line => MacOs().IsMatch(line) && !line.Contains("ExcludeAssets=\"all\"", StringComparison.Ordinal))
+            .Select(line => $"{Path.GetRelativePath(Root, file)}: {line.Trim()}"));
+        Assert.Empty(mentions);
     }
 
     [Fact]
@@ -123,7 +134,7 @@ public sealed partial class ReleaseWorkflowTests
 
     [Fact]
     public void Release_WaitsForEveryPlatform()
-        => Assert.Contains("needs: [test, version, linux, windows, macos, plugins]", Job("release"));
+        => Assert.Contains("needs: [test, version, linux, windows, plugins]", Job("release"));
 
     private static string Job(string name)
     {
@@ -149,6 +160,9 @@ public sealed partial class ReleaseWorkflowTests
 
     [GeneratedRegex(@"^(?<action>[\w.-]+/[\w.-]+)@v(?<major>\d+)$", RegexOptions.Multiline)]
     private static partial Regex ActionUse();
+
+    [GeneratedRegex(@"mac\s?os|\bosx\b|\.dmg\b|\bcodesign\b", RegexOptions.IgnoreCase)]
+    private static partial Regex MacOs();
 
     [GeneratedRegex(@"uses:\s*(\S+)")]
     private static partial Regex UsesLine();

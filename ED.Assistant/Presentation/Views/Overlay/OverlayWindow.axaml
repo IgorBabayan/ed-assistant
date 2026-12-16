@@ -26,27 +26,9 @@
         TransparencyLevelHint="Transparent"
         Background="Transparent">
 	<!-- Compact window for a second monitor or a VR desktop overlay, always kept above the game. Its own
-	     title bar (system, biological signals, opacity) lies under the OS close button, like the main window
-	     and Settings, and moves the window (Linux too: Avalonia draws the close button there). The
-	     client area is see-through where the platform allows it (Windows, macOS, Linux with a compositor);
-	     elsewhere a lower opacity only darkens it. -->
-	<Window.Resources>
-		<!-- OS close button drawn over our title bar: no OS title text, no full-screen button -->
-		<ControlTheme x:Key="OverlayWindowDecorations"
-		              TargetType="WindowDrawnDecorations"
-		              BasedOn="{StaticResource {x:Type WindowDrawnDecorations}}">
-			<Style Selector="^ /template/ Panel#PART_TitleTextPanel > TextBlock">
-				<Setter Property="IsVisible" Value="False"/>
-			</Style>
-			<Style Selector="^ /template/ Button#PART_FullScreenButton">
-				<Setter Property="IsVisible" Value="False"/>
-			</Style>
-			<Style Selector="^ /template/ StackPanel#PART_OverlayPanel > Button">
-				<Setter Property="Height" Value="NaN"/>
-			</Style>
-		</ControlTheme>
-	</Window.Resources>
-
+	     title bar (system, biological signals, opacity, close) moves the window; nothing else is drawn around
+	     it (OverlayWindowDecorations), so it looks the same on Windows and Linux. The client area is
+	     see-through where the platform allows it (Windows, Linux with a compositor); elsewhere a lower opacity only darkens it. -->
 	<Border Classes="overlay"
 	        Opacity="{Binding Opacity}">
 		<StackPanel Spacing="10">

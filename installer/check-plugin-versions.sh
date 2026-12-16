@@ -29,7 +29,7 @@ if [ -z "$base" ]; then
   exit 0
 fi
 
-# Portable (no grep -P, no GNU-only sed): runs in CI, Git for Windows and macOS
+# Portable (no grep -P, no GNU-only sed): runs in CI and Git for Windows
 version_in() {  # stdin: a csproj; prints its first <Version>
   sed -n 's:.*<Version>\([^<]*\)</Version>.*:\1:p' | head -n 1 | tr -d '\r'
 }
