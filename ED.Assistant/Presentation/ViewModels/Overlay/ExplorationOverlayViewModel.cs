@@ -43,6 +43,7 @@ public sealed partial class ExplorationOverlayViewModel : OverlayWindowViewModel
 
 	/// <summary>The current system's planets: biology, and mapping while the Explorer plugin runs.</summary>
 	[ObservableProperty]
+	[NotifyPropertyChangedFor(nameof(EmptyText))]
 	public partial OverlayExplorationDisplay Exploration { get; private set; } = OverlayExplorationDisplay.Empty;
 
 	/// <summary>The Explorer plugin runs: the planet count and the mapping column show.</summary>
@@ -52,9 +53,10 @@ public sealed partial class ExplorationOverlayViewModel : OverlayWindowViewModel
 
 	public double WindowWidth => IsExplorerActive ? ExplorerWidth : CompactWidth;
 
-	/// <summary>Shown while there is nothing to list yet, so an empty popup still says what it is for.</summary>
+	/// <summary>Shown while the list is empty: nothing found yet, or (Explorer) everything mapped and collected.</summary>
 	public string EmptyText => IsExplorerActive
-		? "No planets scanned in this system yet. Honk (FSS) to find them."
+		? Exploration.PlanetCount > 0 ? "Nothing left to map or collect in this system."
+		: "No planets scanned in this system yet. Honk (FSS) to find them."
 		: "No biological signals in this system yet. Install or enable the Explorer plugin to see every planet and its mapping.";
 
 	public ExplorationOverlayViewModel(IJournalStateStore stateStore, IExplorationOverlayStateStore overlayState,
