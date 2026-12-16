@@ -52,6 +52,15 @@ public sealed class ExobiologyRouteViewModelTests
         public void Clear() => Set(null);
 
         public void SetVisited(string body, bool visited) => Set(Current?.WithVisited(body, visited));
+
+        /// <summary>How many times several planets were marked at once.</summary>
+        public int Batches { get; private set; }
+
+        public void SetVisited(IReadOnlyCollection<string> bodies, bool visited)
+        {
+            Batches++;
+            Set(Current?.WithVisited(bodies, visited));
+        }
     }
 
     private sealed class FakePicker(string? file) : IBioRouteFilePicker
@@ -418,6 +427,87 @@ public sealed class ExobiologyRouteViewModelTests
         Assert.Same(system, vm.NotVisited[0]);
         Assert.True(system.IsExpanded);
         Assert.Equal(new[] { rows[0], rows[2] }, system.Planets);
+    }
+
+    [Fact]
+    public void MarkingASystem_MovesAllItsPlanets_WithOneChangePerGroup_AndBack()
+    {
+        BioPlanet[] planets =
+        [
+            new("Agnaix KM-U d3-58", "Agnaix KM-U d3-58 A 4", 0, false),
+            new("Schee Flyuae BQ-P e5-2937", "Schee Flyuae BQ-P e5-2937 D 3", 3, false),
+            new("Agnaix KM-U d3-58", "Agnaix KM-U d3-58 A 6", 2, false)
+        ];
+        _service.Current = new BioRoute("r", "link", DateTime.UtcNow, planets, knowsCollected: true);
+        using var vm = Create();
+
+        var system = Assert.IsType<BioSystemRow>(vm.NotVisited[0]);
+        Assert.Equal("Mark all planets as visited", system.MarkTip);
+        var rows = system.Planets.ToArray();
+        var other = vm.NotVisited[1];
+
+        var open = new List<NotifyCollectionChangedAction>();
+        var done = new List<NotifyCollectionChangedAction>();
+        vm.NotVisited.CollectionChanged += (_, e) => open.Add(e.Action);
+        vm.Visited.CollectionChanged += (_, e) => done.Add(e.Action);
+
+        vm.ToggleSystemVisitedCommand.Execute(system);
+
+        // One change of the route for both planets; the system leaves one group and enters the other, its planets in the same order
+        Assert.Equal(1, _service.Batches);
+        Assert.Equal(new[] { NotifyCollectionChangedAction.Remove }, open);
+        Assert.Single(done);
+        Assert.Equal(new[] { other }, vm.NotVisited);
+        var visited = Assert.IsType<BioSystemRow>(Assert.Single(vm.Visited));
+        Assert.True(visited.IsVisited);
+        Assert.Equal("Mark all planets as not visited", visited.MarkTip);
+        Assert.Equal(rows, visited.Planets);
+        Assert.All(rows, row => Assert.True(row.IsVisited));
+        Assert.Equal(new[] { "Agnaix KM-U d3-58 A 6", "Agnaix KM-U d3-58 A 4" }, _service.Current!.Visited);
+        Assert.Equal((1, 2, 1, 1), (vm.NotVisitedCount, vm.VisitedCount, vm.NotVisitedSystemCount, vm.VisitedSystemCount));
+
+        // The mark of the visited system brings them all back, where Spansh had them
+        vm.ToggleSystemVisitedCommand.Execute(visited);
+
+        Assert.Equal(2, _service.Batches);
+        Assert.Empty(vm.Visited);
+        Assert.Equal(new[] { system, other }, vm.NotVisited);
+        Assert.Equal(rows, system.Planets);
+        Assert.All(rows, row => Assert.False(row.IsVisited));
+        Assert.Empty(_service.Current.Visited);
+    }
+
+    [Fact]
+    public void MarkingASystem_MovesOnlyThePlanetsUnderIt_AndJoinsThoseAlreadyVisited()
+    {
+        BioPlanet[] planets =
+        [
+            new("Agnaix KM-U d3-58", "Agnaix KM-U d3-58 A 4", 1, false),
+            new("Agnaix KM-U d3-58", "Agnaix KM-U d3-58 A 5", 1, false),
+            new("Agnaix KM-U d3-58", "Agnaix KM-U d3-58 A 6", 1, false),
+            new("Agnaix KM-U d3-58", "Agnaix KM-U d3-58 A 7", 1, true)
+        ];
+        _service.Current = new BioRoute("r", "link", DateTime.UtcNow, planets, knowsCollected: true, ["Agnaix KM-U d3-58 A 5"]);
+        using var vm = Create();
+
+        // A 5 is visited already, A 7 is sampled and hidden: the system lists A 4 and A 6
+        var system = Assert.IsType<BioSystemRow>(Assert.Single(vm.NotVisited));
+        Assert.Equal(new[] { "A 4", "A 6" }, system.Planets.Select(p => p.ShortBody));
+        var alone = Assert.IsType<BioPlanetRow>(Assert.Single(vm.Visited));
+
+        vm.ToggleSystemVisitedCommand.Execute(system);
+
+        Assert.Empty(vm.NotVisited);
+        var visited = Assert.IsType<BioSystemRow>(Assert.Single(vm.Visited));
+        Assert.Equal(new[] { "A 4", "A 6", "A 5" }, visited.Planets.Select(p => p.ShortBody));
+        Assert.Contains(alone, visited.Planets);
+        // The hidden planet was not under the header: it stays as it was
+        Assert.False(_service.Current!.IsVisited("Agnaix KM-U d3-58 A 7"));
+
+        // Nothing to mark: the service is left alone
+        vm.ToggleSystemVisitedCommand.Execute(null);
+        vm.ToggleSystemVisitedCommand.Execute(new BioSystemRow("Empty", isVisited: false));
+        Assert.Equal(1, _service.Batches);
     }
 
     [Fact]

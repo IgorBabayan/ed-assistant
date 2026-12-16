@@ -24,6 +24,9 @@ public interface IBioRouteService
 
     /// <summary>Marks a planet visited (or not) by hand.</summary>
     void SetVisited(string body, bool visited);
+
+    /// <summary>Marks several planets visited (in their order) or not at once: one change, one save.</summary>
+    void SetVisited(IReadOnlyCollection<string> bodies, bool visited);
 }
 
 /// <summary>
@@ -201,6 +204,12 @@ internal sealed class BioRouteService : IBioRouteService, IPluginBackgroundServi
     }
 
     public void SetVisited(string body, bool visited) => Update(r => r.WithVisited(body, visited));
+
+    public void SetVisited(IReadOnlyCollection<string> bodies, bool visited)
+    {
+        if (bodies.Count > 0)
+            Update(r => r.WithVisited(bodies, visited));
+    }
 
     /// <summary>The journal says we landed on <paramref name="body"/>. Called on the journal watcher's thread.</summary>
     internal void Land(string? body)

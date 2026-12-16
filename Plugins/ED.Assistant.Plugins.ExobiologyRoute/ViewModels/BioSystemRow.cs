@@ -38,6 +38,9 @@ public sealed partial class BioSystemRow(string system, bool isVisited) : Observ
 
     public string ToggleTip => IsExpanded ? "Hide the system's planets" : "Show the system's planets";
 
+    /// <summary>On the header's mark: it moves every planet listed under the system to the other group.</summary>
+    public string MarkTip => IsVisited ? "Mark all planets as not visited" : "Mark all planets as visited";
+
     partial void OnIsExpandedChanged(bool value) => OnPropertyChanged(nameof(ToggleTip));
 
     [RelayCommand]

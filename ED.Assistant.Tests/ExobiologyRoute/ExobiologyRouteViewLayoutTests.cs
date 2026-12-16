@@ -144,6 +144,43 @@ public sealed class ExobiologyRouteViewLayoutTests
     }
 
     [Fact]
+    public void SystemTemplate_HasAMarkForAllItsPlanets_BesideTheHeader_InLineWithThePlanetsMarks()
+    {
+        var view = LoadView();
+        var template = view.Element(Avalonia + "UserControl.DataTemplates")!.Elements(Avalonia + "DataTemplate")
+            .Single(e => (string?)e.Attribute("DataType") == "bio:BioSystemRow");
+        var header = Assert.Single(template.Descendants(Avalonia + "Button"), e => (string?)e.Attribute("Classes") == "bio-system-header");
+
+        // A mark like a planet's (the view finds it by "bio-tick" and animates the move, so it has no command)
+        var tick = Assert.Single(template.Descendants(Avalonia + "Button"), e => (string?)e.Attribute("Classes") == "bio-tick bio-system-tick");
+        Assert.Null(tick.Attribute("Command"));
+        Assert.Equal("{Binding MarkTip}", (string?)tick.Attribute("ToolTip.Tip"));
+        Assert.Equal("{Binding IsVisited}", (string?)tick.Attribute("Classes.visited"));
+        Assert.Equal("{Binding IsCollected}", (string?)tick.Attribute("Classes.collected"));
+        Assert.Equal("{Binding IsVisited, Converter={x:Static bio:BioTexts.TickIcon}}",
+            (string?)Assert.Single(tick.Elements()).Attribute("Kind"));
+
+        // Over the header, not in it: a button in a button would open the system as well
+        Assert.DoesNotContain(tick, header.Descendants());
+        Assert.Equal("Panel", header.Parent!.Name.LocalName);
+        var overlay = tick.Parent!;
+        Assert.Same(header.Parent, overlay.Parent);
+        Assert.True(header.IsBefore(overlay));
+        // The overlay must let clicks through to the header: no background
+        Assert.Null(overlay.Attribute("Background"));
+
+        // Its column is the header's and the planets' last one, so the marks stand in one line
+        Assert.Equal("*,44", (string?)overlay.Attribute("ColumnDefinitions"));
+        Assert.Equal("1", (string?)tick.Attribute("Grid.Column"));
+        Assert.EndsWith(",44", (string?)header.Elements(Avalonia + "Grid").Single().Attribute("ColumnDefinitions"));
+
+        // Dimmed with its header
+        var dimmed = Assert.Single(view.Descendants(Avalonia + "Style"),
+            e => (string?)e.Attribute("Selector") == "Button.bio-system-tick.collected, Button.bio-system-tick.visited");
+        Assert.Equal("Opacity", (string?)dimmed.Elements(Avalonia + "Setter").Single().Attribute("Property"));
+    }
+
+    [Fact]
     public void Easing_StartsAtZero_EndsAtOne()
     {
         Assert.Equal((0d, 0.5, 1d), (RowAnimation.EaseInOut(0), RowAnimation.EaseInOut(0.5), RowAnimation.EaseInOut(1)));

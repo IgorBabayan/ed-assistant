@@ -14,7 +14,8 @@ namespace ED.Assistant.Plugins.ExobiologyRoute.ViewModels;
 /// page: "Not visited" (Spansh's order, open by default) and "Visited" (the last visited first).
 /// Any planet can be marked; landing on one marks it. "Exclude collected" (on by default) hides the
 /// planets Spansh lists genuses for in both groups. Within a group, a system with two or more planets
-/// is one <see cref="BioSystemRow"/> that opens to its planets; a system with one planet stays a plain row.
+/// is one <see cref="BioSystemRow"/> that opens to its planets and marks them all at once; a system with one
+/// planet stays a plain row.
 /// Rows are built once per import: a mark only moves one row between the groups, the filter only picks
 /// among the rows.
 /// </summary>
@@ -343,6 +344,25 @@ public sealed partial class ExobiologyRouteViewModel : ObservableObject, IPlugin
     {
         if (row is not null)
             _service.SetVisited(row.Body, !row.IsVisited);
+    }
+
+    /// <summary>
+    /// Moves every planet under a system's header to the other group at once: one change of the route, one save and
+    /// one regrouping, however many planets the system has.
+    /// </summary>
+    [RelayCommand]
+    private void ToggleSystemVisited(BioSystemRow? system)
+    {
+        if (system is null || system.Planets.Count == 0)
+            return;
+
+        // "Visited" lists the last visited first: marking from the last planet keeps the system's order there
+        var planets = system.Planets;
+        var bodies = new string[planets.Count];
+        for (var i = 0; i < bodies.Length; i++)
+            bodies[i] = planets[bodies.Length - 1 - i].Body;
+
+        _service.SetVisited(bodies, !system.IsVisited);
     }
 
     private bool CanImportLink() => !IsBusy && !string.IsNullOrWhiteSpace(LinkText);
