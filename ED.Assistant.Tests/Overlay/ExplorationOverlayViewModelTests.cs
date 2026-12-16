@@ -151,7 +151,6 @@ public sealed class ExplorationOverlayViewModelTests
             state.Scans[1] = new ScanEvent { BodyId = 1, BodyName = "Sol 1", SystemAddress = Address, PlanetClass = "Rocky body" };
             state.Scans[2] = new ScanEvent { BodyId = 2, BodyName = "Sol 2", SystemAddress = Address, PlanetClass = "Water world" };
             state.Scans[3] = new ScanEvent { BodyId = 3, BodyName = "Sol 3", SystemAddress = Address, PlanetClass = "Icy body" };
-            state.MappedBodies.Add(2);
             _state.Update(state);
 
             using var vm = Create(runtime);
@@ -164,13 +163,31 @@ public sealed class ExplorationOverlayViewModelTests
             Assert.Equal("3", vm.CurrentSystem.PlanetText);
             // The icy body has no biology and isn't valuable: no row
             Assert.Equal(new[] { 1, 2 }, vm.Exploration.Rows.Select(r => r.BodyId).Order());
-            Assert.Equal(OverlayMapping.Mapped, vm.Exploration.Rows.Single(r => r.BodyId == 2).Mapping);
+            Assert.Equal(OverlayMapping.NotMapped, vm.Exploration.Rows.Single(r => r.BodyId == 2).Mapping);
             Assert.Equal(OverlayMapping.NotMapped, vm.Exploration.Rows.Single(r => r.BodyId == 1).Mapping);
 
             // The surface scanner open on body 1: it is being mapped
             _status.Publish(new GameStatus(default, 0, 0, null, null, null, null, GuiFocus: GameStatus.SurfaceScannerFocus,
                 DestinationName: "Sol 1"));
             Assert.Equal(OverlayMapping.Mapping, vm.Exploration.Rows.Single(r => r.BodyId == 1).Mapping);
+
+            // Body 2 only had to be mapped: once it is, it leaves
+            var mapped = state.CreateSnapshot();
+            mapped.MappedBodies.Add(2);
+            _state.Update(mapped);
+            Assert.Equal(1, Assert.Single(vm.Exploration.Rows).BodyId);
+
+            // Nothing left at all: the popup says so, not that no planet was scanned
+            var changed = new List<string?>();
+            vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+            var done = mapped.CreateSnapshot();
+            done.Organics.Add(new ScanOrganicEvent { BodyId = 1, SystemAddress = Address, SpeciesId = "$A;", ScanType = (string)ScanType.Analyse });
+            done.Organics.Add(new ScanOrganicEvent { BodyId = 1, SystemAddress = Address, SpeciesId = "$B;", ScanType = (string)ScanType.Analyse });
+            _state.Update(done);
+            Assert.False(vm.Exploration.HasRows);
+            Assert.Contains("Nothing left", vm.EmptyText);
+            Assert.Contains(nameof(vm.EmptyText), changed);
+            _state.Update(mapped);
 
             await runtime.UnloadAsync(ExplorationOverlayViewModel.ExplorerPluginKey);
             Assert.False(vm.IsExplorerActive);

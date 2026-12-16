@@ -130,10 +130,49 @@ public sealed class OverlayExplorationDisplayTests
     }
 
     [Fact]
+    public void WithTheExplorerPlugin_APlanetOnlyToMap_LeavesOnceMapped()
+    {
+        var state = State();
+        Planet(state, 1, "B 1", "Earthlike body");
+        Planet(state, 2, "C 3", "High metal content body", "Terraformable");
+
+        Assert.Equal("B 1", Assert.Single(Build(state, explorer: true).Rows, r => r.IsBest).Name);
+
+        state.MappedBodies.Add(1);
+        var display = Build(state, explorer: true);
+
+        // The crown moves to the most valuable of those left; the planet still counts in the header
+        var row = Assert.Single(display.Rows);
+        Assert.Equal(("C 3", true, OverlayMapping.NotMapped), (row.Name, row.IsBest, row.Mapping));
+        Assert.Equal(2, display.PlanetCount);
+
+        state.MappedBodies.Add(2);
+        Assert.False(Build(state, explorer: true).HasRows);
+    }
+
+    [Fact]
+    public void WithTheExplorerPlugin_AMappedPlanetWithBiologyLeft_StaysUntilCollected()
+    {
+        var state = State();
+        Planet(state, 1, "C 2", "High metal content body", "Terraformable");
+        state.MappedBodies.Add(1);
+        Assert.False(Build(state, explorer: true).HasRows);
+
+        // The surface scan found biology: something to collect, so it is listed
+        Signals(state, 1, "C 2", saa: 1);
+        var row = Assert.Single(Build(state, explorer: true).Rows);
+        Assert.Equal((OverlayMapping.Mapped, "0 / 1"), (row.Mapping, row.BioText));
+
+        Organic(state, 1, "$Species_A;", (string)ScanType.Analyse);
+        Assert.False(Build(state, explorer: true).HasRows);
+    }
+
+    [Fact]
     public void WithTheExplorerPlugin_ValuablePlanets_MappedMappingAndNotMapped()
     {
         var state = State();
         Planet(state, 1, "B 1", "Water world");
+        Signals(state, 1, "B 1", saa: 1);   // mapped, its biology still to collect
         Planet(state, 2, "C 3", "High metal content body", "Terraformable");
         Planet(state, 3, "C 1", "Ammonia world");
         Planet(state, 4, "C 4", "Rocky body");   // not valuable, no biology: no row

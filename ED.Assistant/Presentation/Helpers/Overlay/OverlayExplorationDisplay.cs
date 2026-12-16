@@ -44,7 +44,7 @@ public sealed record OverlayBodyRow
 	/// <summary>The Tag of the <c>Ellipse.ed-planet</c> picture (<see cref="BodyKinds"/>).</summary>
 	public string PlanetKind { get; init; } = BodyKinds.Unknown;
 
-	/// <summary>The most valuable body of the system: the crown.</summary>
+	/// <summary>The most valuable body of the list: the crown.</summary>
 	public bool IsBest { get; init; }
 
 	/// <summary>
@@ -119,8 +119,8 @@ public sealed record OverlayBodyRow
 /// scans and the organic samples; only the samples still to do are shown, and a body whose species are all
 /// collected leaves the list (unless the Explorer plugin still has it, valuable, to map). Mapping only while the
 /// Explorer plugin runs, which also lists the valuable planets without biology: the Explorer's "Valuable Planets"
-/// rule (terraformable, Earth-like, water and ammonia worlds, or worth 1 M Cr mapped). Without it only the bodies
-/// with biology left. Built once per change of the journal state or of the focus
+/// rule (terraformable, Earth-like, water and ammonia worlds, or worth 1 M Cr mapped) until they are mapped.
+/// Without it only the bodies with biology left. Built once per change of the journal state or of the focus
 /// (surface scanner, nearby body); two equal displays compare equal, so an unchanged one isn't posted to the UI.
 /// </summary>
 public sealed class OverlayExplorationDisplay : IEquatable<OverlayExplorationDisplay>
@@ -216,22 +216,20 @@ public sealed class OverlayExplorationDisplay : IEquatable<OverlayExplorationDis
 			var total = Math.Max(body.Signals, collected + inProgress);
 			bioTotal += total;
 
-			// A body without biology is listed only with the Explorer plugin, and only when valuable: the Explorer's
-			// "Valuable Planets" (and the voice announcement) rule. A belt or a star is never a row.
+			// Only bodies with something left to do are listed: species to collect or, with the Explorer plugin, a
+			// valuable planet (the Explorer's "Valuable Planets" and voice announcement rule) still to map. No biology
+			// counts as all collected, so a planet that only had to be mapped leaves once it is.
 			var estimate = BodyValues.Estimate(body.Scan);
 			var isValuable = estimate is { IsNotable: true };
-			if (total == 0 && (!showsMapping || !isValuable))
+			var isMapped = showsMapping && state.MappedBodies.Contains(body.BodyId);
+			if (collected >= total && (!showsMapping || !isValuable || isMapped))
 				continue;
 
 			var name = body.Scan?.BodyName is { Length: > 0 } scanned ? scanned : body.Name;
 			var mapping = !showsMapping ? OverlayMapping.Hidden
-				: state.MappedBodies.Contains(body.BodyId) ? OverlayMapping.Mapped
+				: isMapped ? OverlayMapping.Mapped
 				: SameBody(focus.MappingBody, name) ? OverlayMapping.Mapping
 				: OverlayMapping.NotMapped;
-
-			// Every species collected: nothing left to do here, unless the Explorer plugin still has it (valuable) to map
-			if (total > 0 && collected >= total && (mapping is OverlayMapping.Hidden or OverlayMapping.Mapped || !isValuable))
-				continue;
 
 			var value = estimate?.BestValue ?? 0;
 
