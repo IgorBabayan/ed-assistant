@@ -14,6 +14,7 @@ namespace ED.Assistant.Presentation.ViewModels.Overlay;
 /// predictions). It listens only while shown (<see cref="Activate"/> / <see cref="Deactivate"/>);
 /// the list is built once per change and an unchanged one isn't posted to the UI thread. Status.json (rewritten
 /// several times a second) only rebuilds it when the body the commander is at or the surface scanner changes.
+/// Whatever the thread and the order the posts run in, the popup ends on the newest list (<see cref="Show"/>).
 /// </summary>
 public sealed partial class ExplorationOverlayViewModel : OverlayWindowViewModel
 {
@@ -38,8 +39,13 @@ public sealed partial class ExplorationOverlayViewModel : OverlayWindowViewModel
 	private OverlayFocus _focus;
 	private bool _explorerActive;
 	private bool _isActive;
-	private OverlayExplorationDisplay _built = OverlayExplorationDisplay.Empty;
-	private OverlaySystemDisplay _builtSystem = OverlaySystemDisplay.Waiting;
+	// The newest list and title built: what a post shows, whenever it runs. Written inside the lock
+	private volatile Built _built = new(OverlayExplorationDisplay.Empty, OverlaySystemDisplay.Waiting);
+	// One delegate for every post
+	private readonly Action _show;
+
+	/// <summary>A list and its title, published together.</summary>
+	private sealed record Built(OverlayExplorationDisplay Exploration, OverlaySystemDisplay System);
 
 	/// <summary>The current system's planets: biology, and mapping while the Explorer plugin runs.</summary>
 	[ObservableProperty]
@@ -67,6 +73,7 @@ public sealed partial class ExplorationOverlayViewModel : OverlayWindowViewModel
 		_runtime = runtime;
 		_status = status;
 		_genusCatalog = genusCatalog;
+		_show = Show;
 		_explorerActive = IsExplorerActive = runtime?.IsActive(ExplorerPluginKey) == true;
 		if (_runtime is not null)
 			_runtime.Changed += OnPluginsChanged;
@@ -85,7 +92,7 @@ public sealed partial class ExplorationOverlayViewModel : OverlayWindowViewModel
 		_stateStore.StateChanged += OnStateChanged;
 		if (_status is not null)
 			_status.StatusChanged += OnStatusChanged;
-		Update(_stateStore.CurrentState);
+		Refresh();
 		if (_catalog is null && _genusCatalog is not null)
 			_ = LoadCatalogAsync(_genusCatalog);
 	}
@@ -101,7 +108,7 @@ public sealed partial class ExplorationOverlayViewModel : OverlayWindowViewModel
 				_catalog = all;
 				_speciesKey = null;
 			}
-			Update(_stateStore.CurrentState);
+			Refresh();
 		}
 		catch (Exception ex)
 		{
@@ -131,27 +138,42 @@ public sealed partial class ExplorationOverlayViewModel : OverlayWindowViewModel
 		base.Dispose();
 	}
 
+	/// <summary>Rebuilds the list and the title from <paramref name="state"/>; posts them only when they changed.</summary>
+	internal void Update(JournalState state) => Rebuild(state);
+
 	/// <summary>
-	/// Rebuilds the list and the title; posts them only when they changed. Built and posted inside the lock, so a
-	/// newer list is never overtaken by an older one.
+	/// Rebuilds from the journal state of the moment. It is read inside the lock: read before, a state published
+	/// meanwhile (journal thread) could be built first and then overtaken by this older one.
 	/// </summary>
-	internal void Update(JournalState state)
+	private void Refresh() => Rebuild(null);
+
+	private void Rebuild(JournalState? state)
 	{
 		lock (_lock)
 		{
+			state ??= _stateStore.CurrentState;
 			var display = OverlayExplorationDisplay.From(state, _explorerActive, _focus, Species(state));
 			var system = OverlaySystemDisplay.From(state, display);
-			if (display.Equals(_built) && system == _builtSystem)
+			var built = _built;
+			if (display.Equals(built.Exploration) && system == built.System)
 				return;
 
-			_built = display;
-			_builtSystem = system;
-			OnUIThread(() =>
-			{
-				Exploration = display;
-				CurrentSystem = system;
-			});
+			_built = new Built(display, system);
+			OnUIThread(_show);
 		}
+	}
+
+	/// <summary>
+	/// Shows the newest list built, not the one of the change that posted it. A change from another thread is
+	/// posted while one from the UI thread shows at once: at startup the journals finish loading (posted, species
+	/// not named yet) while the UI thread reads the genus catalogue (shown at once, species named). The older post
+	/// ran last and the popup kept the list without the species, since nothing changed afterwards to post again.
+	/// </summary>
+	private void Show()
+	{
+		var built = _built;
+		Exploration = built.Exploration;
+		CurrentSystem = built.System;
 	}
 
 	private void OnStateChanged(object? sender, JournalState state) => Update(state);
@@ -188,7 +210,7 @@ public sealed partial class ExplorationOverlayViewModel : OverlayWindowViewModel
 			_focus = focus;
 		}
 
-		Update(_stateStore.CurrentState);
+		Refresh();
 	}
 
 	/// <summary>The Explorer plugin was loaded or unloaded: the mapping column comes or goes at once.</summary>
@@ -210,7 +232,7 @@ public sealed partial class ExplorationOverlayViewModel : OverlayWindowViewModel
 			OnPropertyChanged(nameof(EmptyText));
 		});
 		if (active)
-			Update(_stateStore.CurrentState);
+			Refresh();
 	}
 
 	private static OverlayFocus Focus(GameStatus? status) => status is { } current

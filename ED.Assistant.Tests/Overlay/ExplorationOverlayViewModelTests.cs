@@ -229,6 +229,101 @@ public sealed class ExplorationOverlayViewModelTests
         Assert.Equal(2, catalog.Reads);
     }
 
+    /// <summary>
+    /// At startup the popup comes back while the journals are still read: they finish on their own thread (the
+    /// list is posted, the catalogue not read yet) while the UI thread reads the catalogue (the list with the
+    /// species shows at once). The older post then ran last and the species were gone until the biology changed.
+    /// </summary>
+    [Fact]
+    public async Task Species_StayNamed_WhenAnOlderPostRunsAfterANewerList()
+    {
+        var state = InSystem("Tir", (5, 1));
+        state.Organics.Add(new ScanOrganicEvent
+        {
+            BodyId = 5, SystemAddress = Address, SpeciesId = "$Codex_Ent_Bacterial_12_Name;", Species = "Bacterium Cerbrus",
+            GenusId = "$Codex_Ent_Bacterial_Genus_Name;", Genus = "Bacterium", ScanType = (string)ScanType.Sample
+        });
+        var catalog = new FakeCatalog();
+        var onUIThread = true;
+        var posted = new List<Action>();
+        using var vm = new ExplorationOverlayViewModel(_state, _store, status: _status)
+        {
+            // As the dispatcher: at once on the UI thread, queued from any other
+            OnUIThread = action =>
+            {
+                if (onUIThread)
+                    action();
+                else
+                    posted.Add(action);
+            }
+        };
+        vm.Activate();
+
+        onUIThread = false;
+        _state.Update(state);                    // the journals are read: posted, the species not named yet
+        onUIThread = true;
+        await vm.LoadCatalogAsync(catalog);      // the catalogue is read on the UI thread: shown at once
+        Assert.NotEmpty(posted);
+        foreach (var post in posted)             // the older post runs last
+            post();
+
+        var line = Assert.Single(Assert.Single(vm.Exploration.Rows).Species.Items);
+        Assert.Equal(("Bacterium Cerbrus", "1/3"), (line.Name, line.Status));
+        Assert.Equal("Tir", vm.CurrentSystem.SystemName);
+    }
+
+    /// <summary>A store that publishes a newer state right after the current one was read by another thread.</summary>
+    private sealed class RacingStore(JournalState older) : IJournalStateStore
+    {
+        private JournalState _current = older;
+
+        /// <summary>Published by the "journal thread" as soon as the current state is read.</summary>
+        public JournalState? Newer { get; set; }
+
+        public Task Published { get; private set; } = Task.CompletedTask;
+
+        public event EventHandler<JournalState>? StateChanged;
+
+        public JournalState CurrentState
+        {
+            get
+            {
+                var read = _current;
+                if (Newer is { } newer)
+                {
+                    Newer = null;
+                    Published = Task.Run(() => Update(newer));
+                    // Time for the newer state to be built first, when nothing keeps it out
+                    Published.Wait(TimeSpan.FromMilliseconds(150));
+                }
+                return read;
+            }
+        }
+
+        public void Update(JournalState state)
+        {
+            _current = state;
+            StateChanged?.Invoke(this, state);
+        }
+    }
+
+    [Fact]
+    public async Task AStatePublishedWhileTheListIsRebuilt_IsNotOvertakenByTheOlderOne()
+    {
+        var store = new RacingStore(InSystem("Sol", (1, 2)));
+        using var vm = new ExplorationOverlayViewModel(store, _store, status: _status) { OnUIThread = action => action() };
+        vm.Activate();
+        Assert.Equal("Sol", vm.CurrentSystem.SystemName);
+
+        // Status.json rebuilds the list (a new nearby body) just as the journal publishes the jump to Achenar
+        store.Newer = InSystem("Achenar", (3, 1));
+        _status.Publish(new GameStatus(default, 0, 0, 1, 2, 3, "Sol 1"));
+        await store.Published;
+
+        Assert.Equal("Achenar", vm.CurrentSystem.SystemName);
+        Assert.Equal(3, Assert.Single(vm.Exploration.Rows).BodyId);
+    }
+
     [Fact]
     public void Opacity_IsItsOwn()
     {
