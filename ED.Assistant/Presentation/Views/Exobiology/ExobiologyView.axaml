@@ -8,9 +8,10 @@
              mc:Ignorable="d" d:DesignWidth="1402" d:DesignHeight="780"
              x:Class="ED.Assistant.Presentation.Views.Exobiology.ExobiologyView"
              x:DataType="vm:ExobiologyViewModel">
-    <UserControl.Resources>
+    <!-- The rows of a planet card, picked by type: a species, or several of one genus -->
+    <UserControl.DataTemplates>
         <!-- One species: a header that opens the details (picture, value, spawn rules) -->
-        <DataTemplate x:Key="SpeciesRowTemplate" x:DataType="systemVm:OrganicSignalViewModel">
+        <DataTemplate x:DataType="systemVm:OrganicSignalViewModel">
             <Border Classes="bio-row" Classes.open="{Binding IsExpanded}">
                 <StackPanel>
                     <ToggleButton Classes="bio-row-header" IsChecked="{Binding IsExpanded}">
@@ -132,7 +133,51 @@
                 </StackPanel>
             </Border>
         </DataTemplate>
-    </UserControl.Resources>
+
+        <!-- Species of one genus: the columns of a species row, with the range of values as the price -->
+        <DataTemplate x:DataType="vm:ExobiologySpeciesGroupViewModel">
+            <Border Classes="bio-row bio-genus" Classes.open="{Binding IsExpanded}">
+                <StackPanel>
+                    <ToggleButton Classes="bio-row-header" IsChecked="{Binding IsExpanded}"
+                                  ToolTip.Tip="Show or hide the species of this genus">
+                        <Grid ColumnDefinitions="28,*,Auto,Auto,Auto,24" ColumnSpacing="14"
+                              Classes.medium-value="{Binding IsMediumValue}"
+                              Classes.high-value="{Binding IsHighValue}"
+                              Classes.excluded="{Binding IsExcluded}">
+                            <materialIcons:MaterialIcon Kind="Sprout" Width="22" Height="22" Classes="bio-leaf"/>
+
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                                <TextBlock Classes="ed-text s16 bold bio-name" VerticalAlignment="Center" Text="{Binding Name}"/>
+                                <Border Classes="bio-status">
+                                    <TextBlock Text="{Binding CountText}"/>
+                                </Border>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <TextBlock Classes="ed-text s14 muted" Text="Value:"/>
+                                <TextBlock Classes="ed-text s14 bold bio-value" Text="{Binding ValueText, StringFormat='{}{0} Cr'}"/>
+                            </StackPanel>
+
+                            <Border Grid.Column="3" Background="{StaticResource DividerBrush}" Width="1" Height="18"/>
+
+                            <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                <TextBlock Classes="ed-text s14 muted" Text="Sample distance:"/>
+                                <TextBlock Classes="ed-text s14 bold" Text="{Binding Distance}"/>
+                            </StackPanel>
+
+                            <Panel Grid.Column="5" VerticalAlignment="Center">
+                                <materialIcons:MaterialIcon Kind="ChevronDown" Width="22" Height="22" IsVisible="{Binding !IsExpanded}"/>
+                                <materialIcons:MaterialIcon Kind="ChevronUp" Width="22" Height="22" IsVisible="{Binding IsExpanded}"/>
+                            </Panel>
+                        </Grid>
+                    </ToggleButton>
+
+                    <!-- The species rows are only built once the group is open -->
+                    <ItemsControl IsVisible="{Binding IsExpanded}" Margin="16,0,12,12" ItemsSource="{Binding Species}"/>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.DataTemplates>
 
     <UserControl.Styles>
         <!-- Species rows -->
@@ -575,8 +620,7 @@
                                                 <TextBlock Classes="ed-text s14 muted" Margin="12,8,12,0"
                                                            IsVisible="{Binding !HasCollected}"
                                                            Text="No collected species for this body."/>
-                                                <ItemsControl ItemsSource="{Binding Collected}"
-                                                              ItemTemplate="{StaticResource SpeciesRowTemplate}"/>
+                                                <ItemsControl ItemsSource="{Binding CollectedRows}"/>
                                             </StackPanel>
                                         </StackPanel>
                                     </Border>
@@ -608,8 +652,7 @@
                                                 <TextBlock Classes="ed-text s14 muted" Margin="12,8,12,0"
                                                            IsVisible="{Binding !HasNotCollected}"
                                                            Text="No remaining species for this body."/>
-                                                <ItemsControl ItemsSource="{Binding NotCollected}"
-                                                              ItemTemplate="{StaticResource SpeciesRowTemplate}"/>
+                                                <ItemsControl ItemsSource="{Binding NotCollectedRows}"/>
                                             </StackPanel>
                                         </StackPanel>
                                     </Border>

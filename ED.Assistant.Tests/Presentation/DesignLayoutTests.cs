@@ -495,6 +495,24 @@ public sealed partial class DesignLayoutTests
     }
 
     [Fact]
+    public void Exobiology_SpeciesOfOneGenus_ShareARow_WithTheRangeOfValues()
+    {
+        var view = Load("Presentation/Views/Exobiology/ExobiologyView.axaml");
+
+        var group = Assert.Single(view.Descendants(Avalonia + "Border"),
+            e => (string?)e.Attribute("Classes") == "bio-row bio-genus");
+        var texts = group.Descendants(Avalonia + "TextBlock").Select(e => (string?)e.Attribute("Text")).ToArray();
+        Assert.Contains("{Binding Name}", texts);
+        Assert.Contains("{Binding CountText}", texts);
+        Assert.Contains("{Binding ValueText, StringFormat='{}{0} Cr'}", texts);
+
+        // The species are only built while the group is open
+        var list = Assert.Single(group.Descendants(Avalonia + "ItemsControl"));
+        Assert.Equal("{Binding Species}", (string?)list.Attribute("ItemsSource"));
+        Assert.Equal("{Binding IsExpanded}", (string?)list.Attribute("IsVisible"));
+    }
+
+    [Fact]
     public void Exobiology_Groups_AreCards_LikeTheExobiologyRoute()
     {
         XNamespace icons = "clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia";
@@ -534,7 +552,7 @@ public sealed partial class DesignLayoutTests
 
             // The species live in the card, under a divider, shown only while it is open
             var list = Assert.Single(card.Descendants(Avalonia + "ItemsControl"));
-            Assert.Equal($"{{Binding {g.Group}}}", (string?)list.Attribute("ItemsSource"));
+            Assert.Equal($"{{Binding {g.Group}Rows}}", (string?)list.Attribute("ItemsSource"));
             var body = list.Parent!;
             Assert.Equal(expanded, (string?)body.Attribute("IsVisible"));
             Assert.Equal("bio-group-separator", (string?)body.Elements().First().Attribute("Classes"));
