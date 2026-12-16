@@ -11,9 +11,8 @@ permissions:
 env:
   PROJECT: ED.Assistant/ED.Assistant.csproj
   APP_EXE: ED.Assistant
-  APP_NAME: ED Assistant
   ICON_PNG: ED.Assistant/Assets/logo.png   # 256x256 PNG
-  BUNDLE_ID: com.edassistant.app           # macOS bundle identifier
+  BUNDLE_ID: com.edassistant.app           # AppStream id, also names the .desktop file
   UPDATE_REPO: ${{ github.repository }}    # baked into release builds for the auto-updater
   # The auto-updater only installs assets whose <asset>.sig verifies against this key (see installer/update-signing.sh)
   # Public, so a repository variable works as well as a secret
@@ -205,119 +204,6 @@ jobs:
             ED.Assistant-${{ env.VERSION }}-win-x64.zip
             ED.Assistant-${{ env.VERSION }}-win-x64-setup.exe
 
-  # ─────────────────────────────── macOS (.dmg) ───────────────────────────────
-  # One job builds both architectures (cross-publishing osx-x64 on Apple Silicon is fine).
-  # macOS runners are the scarce ones: every extra macOS job is another place in GitHub's queue,
-  # and a job that is never picked up cancels the whole release.
-  macos:
-    needs: [test, version]
-    runs-on: macos-latest
-    timeout-minutes: 20
-    env:
-      RIDS: osx-arm64 osx-x64   # Apple Silicon + Intel
-      VERSION: ${{ needs.version.outputs.version }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: '10.0.x'
-
-      - name: Publish macOS
-        run: |
-          UPDATE_KEY=$(bash installer/update-signing.sh public-key)
-          for RID in $RIDS; do
-            dotnet publish $PROJECT -c Release -r $RID --self-contained true \
-              -p:AppVersion=$VERSION \
-              -p:UpdateRepository=$UPDATE_REPO \
-              -p:UpdatePublicKey=$UPDATE_KEY \
-              -o publish/$RID
-          done
-
-      # Plugins are RID-less: built once, copied into both app bundles by the next step
-      - name: Bundle plugins
-        run: bash installer/bundle-plugins.sh build/bundled-plugins
-
-      # Same for both architectures, so built once
-      - name: Build icon and Info.plist
-        run: |
-          ICONSET=build/AppIcon.iconset
-          mkdir -p "$ICONSET"
-          for s in 16 32 128 256; do
-            sips -z $s $s "$ICON_PNG" --out "$ICONSET/icon_${s}x${s}.png" > /dev/null
-          done
-          sips -z 32 32   "$ICON_PNG" --out "$ICONSET/icon_16x16@2x.png"   > /dev/null
-          sips -z 64 64   "$ICON_PNG" --out "$ICONSET/icon_32x32@2x.png"   > /dev/null
-          sips -z 256 256 "$ICON_PNG" --out "$ICONSET/icon_128x128@2x.png" > /dev/null
-          iconutil -c icns "$ICONSET" -o build/AppIcon.icns
-
-          cat > build/Info.plist << EOF
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>CFBundleName</key><string>${APP_NAME}</string>
-            <key>CFBundleDisplayName</key><string>${APP_NAME}</string>
-            <key>CFBundleIdentifier</key><string>${BUNDLE_ID}</string>
-            <key>CFBundleVersion</key><string>${VERSION}</string>
-            <key>CFBundleShortVersionString</key><string>${VERSION}</string>
-            <key>CFBundleExecutable</key><string>${APP_EXE}</string>
-            <key>CFBundleIconFile</key><string>AppIcon</string>
-            <key>CFBundlePackageType</key><string>APPL</string>
-            <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-            <key>NSHighResolutionCapable</key><true/>
-            <key>NSPrincipalClass</key><string>NSApplication</string>
-          </dict>
-          </plist>
-          EOF
-
-      - name: Build .app bundles and DMGs
-        run: |
-          for RID in $RIDS; do
-            APP="build/$RID/$APP_NAME.app"
-            mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-            cp -R "publish/$RID/." "$APP/Contents/MacOS/"
-            chmod +x "$APP/Contents/MacOS/$APP_EXE"
-
-            # Plugins resolve their contract from the host (see PluginLoadContext.SharedPrefixes)
-            if [ ! -f "$APP/Contents/MacOS/ED.Assistant.Plugins.Abstractions.dll" ]; then
-              echo "::error::ED.Assistant.Plugins.Abstractions.dll is missing from the $RID app bundle"
-              exit 1
-            fi
-
-            cp build/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
-            cp build/Info.plist "$APP/Contents/Info.plist"
-
-            # In Resources, not MacOS: codesign --deep takes every dotted folder in Contents/MacOS
-            # (ED.Assistant.Plugins.Explorer) for a nested bundle and fails. The app looks here on macOS.
-            cp -R build/bundled-plugins "$APP/Contents/Resources/plugins"
-
-            # Ad-hoc signature (no Apple Developer account needed; required on Apple Silicon)
-            codesign --force --deep --sign - "$APP"
-
-            STAGING="build/$RID/dmg"
-            mkdir -p "$STAGING"
-            cp -R "$APP" "$STAGING/"
-            ln -s /Applications "$STAGING/Applications"   # drag-to-install shortcut
-
-            DMG="ED.Assistant-$VERSION-$RID.dmg"
-            # hdiutil occasionally fails with "Resource busy" on CI, so retry
-            for i in 1 2 3; do
-              hdiutil create -volname "$APP_NAME" -srcfolder "$STAGING" -ov -format UDZO "$DMG" && break
-              echo "hdiutil failed, retrying ($i)..."
-              sleep 5
-            done
-            test -f "$DMG"
-          done
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: ED.Assistant-${{ env.VERSION }}-macos
-          path: ED.Assistant-${{ env.VERSION }}-osx-*.dmg
-
   # ─────────────────────────── Plugins (one zip per plugin) ───────────────────────────
   # Plugins are plain managed assemblies (Avalonia, EF Core etc. come from the host at runtime),
   # so a single framework-dependent build works on every platform.
@@ -387,7 +273,7 @@ jobs:
 
   # ───────────────────────────── Release (all platforms) ─────────────────────────────
   release:
-    needs: [test, version, linux, windows, macos, plugins]
+    needs: [test, version, linux, windows, plugins]
     runs-on: ubuntu-latest
     env:
       VERSION: ${{ needs.version.outputs.version }}
@@ -425,7 +311,6 @@ jobs:
           (Settings → Plugins → folder button shows the exact location):
           - Windows: `%APPDATA%\ed-assistant\plugins`
           - Linux: `~/.config/ed-assistant/plugins`
-          - macOS: `~/Library/Application Support/ed-assistant/plugins`
 
           ### Signatures
           Every file has a matching `.sig` (SHA-256 signature) that ED Assistant checks before installing an update.

@@ -10,9 +10,6 @@ static class DesktopNotifierFactory
         if (OperatingSystem.IsWindows())
             return new WindowsDesktopNotifier();
 #endif
-        if (OperatingSystem.IsMacOS())
-            return new MacDesktopNotifier();
-
         if (OperatingSystem.IsLinux())
             return HyprlandDesktopNotifier.IsRunning
                 ? new HyprlandDesktopNotifier()

@@ -55,12 +55,12 @@ public sealed partial class QuickSearchViewModel : ObservableObject
 
     public QuickSearchEntry? Selected => _selectedIndex >= 0 && _selectedIndex < Results.Count ? Results[_selectedIndex] : null;
 
-    /// <summary>Shown in the search box and the tooltips: ⌘K on macOS.</summary>
-    public static string ShortcutText => OperatingSystem.IsMacOS() ? "⌘K" : "Ctrl+K";
+    /// <summary>Shown in the search box and the tooltips.</summary>
+    public const string ShortcutText = "Ctrl+K";
 
-    /// <summary>Ctrl+K anywhere in the window (⌘K on macOS; Ctrl+K works there too).</summary>
+    /// <summary>Ctrl+K anywhere in the window.</summary>
     public static bool IsShortcut(Key key, KeyModifiers modifiers)
-        => key == Key.K && (modifiers is KeyModifiers.Control or KeyModifiers.Meta);
+        => key == Key.K && modifiers == KeyModifiers.Control;
 
     /// <param name="pages">Every page with its group title (empty for top-level pages), in sidebar order.</param>
     public QuickSearchViewModel(IEnumerable<(NavigationItemViewModel Item, string GroupTitle)> pages)

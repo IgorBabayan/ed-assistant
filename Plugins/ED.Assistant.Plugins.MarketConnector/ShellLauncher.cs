@@ -25,14 +25,14 @@ internal static class ShellLauncher
 
     /// <summary>
     /// Windows: the shell opens folders in Explorer and URLs in the default browser.
-    /// macOS: <c>open</c>. Linux: <c>xdg-open</c>. The target is one argument, never parsed by a shell.
+    /// Linux: <c>xdg-open</c>. The target is one argument, never parsed by a shell.
     /// </summary>
     internal static ProcessStartInfo StartInfo(string target, OSPlatform os)
     {
         if (os == OSPlatform.Windows)
             return new ProcessStartInfo(target) { UseShellExecute = true };
 
-        var info = new ProcessStartInfo(os == OSPlatform.OSX ? "open" : "xdg-open")
+        var info = new ProcessStartInfo("xdg-open")
         {
             UseShellExecute = false,
             CreateNoWindow = true
@@ -42,7 +42,5 @@ internal static class ShellLauncher
     }
 
     private static OSPlatform CurrentOs()
-        => OperatingSystem.IsWindows() ? OSPlatform.Windows
-            : OperatingSystem.IsMacOS() ? OSPlatform.OSX
-            : OSPlatform.Linux;
+        => OperatingSystem.IsWindows() ? OSPlatform.Windows : OSPlatform.Linux;
 }

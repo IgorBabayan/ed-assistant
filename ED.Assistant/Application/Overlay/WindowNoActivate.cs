@@ -11,7 +11,7 @@ namespace ED.Assistant.Application.Overlay;
 /// <item>Windows: the WS_EX_NOACTIVATE extended style, kept through Avalonia's own style updates by a styles callback.
 /// Such a window moves only when the mouse is released unless it follows WM_MOVING itself, so it does.</item>
 /// <item>Linux (X11, XWayland too): WM_HINTS input = False, so the window manager never gives it the focus.</item>
-/// <item>macOS and Wayland-native windows: nothing (no public way for an ordinary window).</item>
+/// <item>Wayland-native windows: nothing (no public way for an ordinary window).</item>
 /// </list>
 /// </summary>
 internal static class WindowNoActivate

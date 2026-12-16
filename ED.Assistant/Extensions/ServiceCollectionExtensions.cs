@@ -65,7 +65,6 @@ internal static class ServiceCollectionExtensions
 		{
 			services.AddSingleton<WindowsPathResolver>()
 				.AddSingleton<LinuxPathResolver>()
-				.AddSingleton<MacPathResolver>()
 				.AddSingleton<IPlatformPathResolver>(_ => PlatformPathResolverFactory.Create());
 			return services;
 		}
@@ -199,11 +198,6 @@ internal static class ServiceCollectionExtensions
 			{
 				services.AddSingleton<IDesktopService, NullDesktopService>()
 					.AddSingleton<IUpdateInstaller, WindowsUpdateInstaller>();
-			}
-			else if (OperatingSystem.IsMacOS())
-			{
-				services.AddSingleton<IDesktopService, NullDesktopService>()
-					.AddSingleton<IUpdateInstaller, MacUpdateInstaller>();
 			}
 			else if (OperatingSystem.IsLinux())
 			{

@@ -1,10 +1,8 @@
 using ED.Assistant.Plugins;
 using ED.Assistant.Plugins.LinuxTextToSpeech;
-using ED.Assistant.Plugins.MacTextToSpeech;
 using ED.Assistant.Plugins.WindowsTextToSpeech;
 using Microsoft.Extensions.DependencyInjection;
 using LinuxProcess = ED.Assistant.Plugins.LinuxTextToSpeech.SpeechProcess;
-using MacProcess = ED.Assistant.Plugins.MacTextToSpeech.SpeechProcess;
 
 namespace ED.Assistant.Tests.Speech;
 
@@ -15,10 +13,6 @@ public sealed class TextToSpeechPluginTests
     [Fact]
     public void WindowsPlugin_RegistersItsEngineOnlyOnWindows()
         => Assert.Equal(OperatingSystem.IsWindows(), RegistersEngine(new WindowsTextToSpeechPlugin()));
-
-    [Fact]
-    public void MacPlugin_RegistersItsEngineOnlyOnMacOS()
-        => Assert.Equal(OperatingSystem.IsMacOS(), RegistersEngine(new MacTextToSpeechPlugin()));
 
     [Fact]
     public void LinuxPlugin_RegistersBothEnginesOnlyOnLinux()
@@ -32,7 +26,7 @@ public sealed class TextToSpeechPluginTests
     [Fact]
     public void Plugins_HaveDistinctIdsAndNoPages()
     {
-        IPlugin[] plugins = [new WindowsTextToSpeechPlugin(), new MacTextToSpeechPlugin(), new LinuxTextToSpeechPlugin()];
+        IPlugin[] plugins = [new WindowsTextToSpeechPlugin(), new LinuxTextToSpeechPlugin()];
 
         Assert.Equal(plugins.Length, plugins.Select(p => p.Id).Distinct().Count());
         Assert.All(plugins, p => Assert.Empty(p.GetPages()));
@@ -41,7 +35,6 @@ public sealed class TextToSpeechPluginTests
     [Fact]
     public void Engines_AreUnavailableOnOtherSystems()
     {
-        Assert.Equal(OperatingSystem.IsMacOS() && File.Exists(MacSayTextToSpeechEngine.SayPath), new MacSayTextToSpeechEngine().IsAvailable);
         if (!OperatingSystem.IsLinux())
         {
             Assert.False(new SpeechDispatcherEngine().IsAvailable);
@@ -59,45 +52,7 @@ public sealed class TextToSpeechPluginTests
     [InlineData(5, 255)]
     public void WordsPerMinute_DoublesAtFastestAndHalvesAtSlowest(int rate, int expected)
     {
-        Assert.Equal(expected, MacProcess.WordsPerMinute(180, rate));
         Assert.Equal(expected, LinuxProcess.WordsPerMinute(180, rate));
-    }
-
-    // ───────────── macOS: say ─────────────
-
-    [Fact]
-    public void Say_Arguments_CarryVoiceRateAndVolume()
-    {
-        var args = MacSayTextToSpeechEngine.BuildArguments("Hello Commander", new SpeechOptions("Daniel", 10, 50));
-
-        Assert.Equal(new[] { "-v", "Daniel", "-r", "360", "[[volm 0.5]] Hello Commander" }, args);
-    }
-
-    [Fact]
-    public void Say_Arguments_DefaultVoice_AndTextStartingWithADash()
-    {
-        var args = MacSayTextToSpeechEngine.BuildArguments("-5 degrees", SpeechOptions.Default);
-
-        Assert.Equal(new[] { "-r", "180", "[[volm 1]] -5 degrees" }, args);
-    }
-
-    [Fact]
-    public void Say_ParseVoices()
-    {
-        const string output = """
-            Albert              en_US    # Hello! My name is Albert.
-            Eddy (English (UK)) en_GB    # Hello! My name is Eddy.
-            Fiona               en-scotland # Hello! My name is Fiona.
-            Bad News            en_US    # Hello! My name is Bad News.
-
-            not a voice line
-            """;
-
-        var voices = MacSayTextToSpeechEngine.ParseVoices(output);
-
-        Assert.Equal(new[] { "Albert", "Eddy (English (UK))", "Fiona", "Bad News" }, voices.Select(v => v.Id));
-        Assert.Equal(new[] { "en-US", "en-GB", "en-scotland", "en-US" }, voices.Select(v => v.Culture));
-        Assert.All(voices, v => Assert.Equal(v.Id, v.Name));
     }
 
     // ───────────── Linux: speech-dispatcher ─────────────

@@ -463,7 +463,7 @@
 			<StackPanel Orientation="Horizontal"
 			            Spacing="14"
 			            VerticalAlignment="Center"
-			            Margin="{OnPlatform '18,0,0,0', macOS='84,0,0,0'}">
+			            Margin="18,0,0,0">
 				<Image Source="/Assets/UI/Art/logo.png" Width="42" Height="39"/>
 				<TextBlock Classes="ed-text s21 bold" VerticalAlignment="Center" Text="Settings"/>
 				<Border Classes="ed-divider vertical" Height="28" VerticalAlignment="Center" Margin="14,0,0,0"/>

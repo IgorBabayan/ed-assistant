@@ -18,7 +18,7 @@ public enum HotkeyModifiers
 	Ctrl = 1,
 	Alt = 2,
 	Shift = 4,
-	/// <summary>Windows key, Super on Linux, Command on macOS.</summary>
+	/// <summary>Windows key, Super on Linux.</summary>
 	Meta = 8
 }
 
@@ -57,9 +57,9 @@ public sealed record HotkeyGesture(HotkeyModifiers Modifiers, char Key, int Func
 			HotkeyModifiers? modifier = part.ToLowerInvariant() switch
 			{
 				"ctrl" or "control" => HotkeyModifiers.Ctrl,
-				"alt" or "option" => HotkeyModifiers.Alt,
+				"alt" => HotkeyModifiers.Alt,
 				"shift" => HotkeyModifiers.Shift,
-				"meta" or "win" or "super" or "cmd" or "command" => HotkeyModifiers.Meta,
+				"meta" or "win" or "super" => HotkeyModifiers.Meta,
 				_ => null
 			};
 
@@ -127,25 +127,4 @@ public sealed record HotkeyGesture(HotkeyModifiers Modifiers, char Key, int Func
 		(Modifiers.HasFlag(HotkeyModifiers.Ctrl) ? 4u : 0) |
 		(Modifiers.HasFlag(HotkeyModifiers.Alt) ? 8u : 0) |
 		(Modifiers.HasFlag(HotkeyModifiers.Meta) ? 64u : 0);
-
-	/// <summary>Carbon cmdKey 256, shiftKey 512, optionKey 2048, controlKey 4096.</summary>
-	public uint MacModifiers =>
-		(Modifiers.HasFlag(HotkeyModifiers.Meta) ? 256u : 0) |
-		(Modifiers.HasFlag(HotkeyModifiers.Shift) ? 512u : 0) |
-		(Modifiers.HasFlag(HotkeyModifiers.Alt) ? 2048u : 0) |
-		(Modifiers.HasFlag(HotkeyModifiers.Ctrl) ? 4096u : 0);
-
-	/// <summary>macOS virtual key code (kVK_ANSI_*, kVK_F*), by key position on an ANSI keyboard.</summary>
-	public uint MacKeyCode => IsFunctionKey ? MacFunctionKeys[FunctionKey - 1] : MacKeys[Key];
-
-	private static readonly uint[] MacFunctionKeys = [0x7A, 0x78, 0x63, 0x76, 0x60, 0x61, 0x62, 0x64, 0x65, 0x6D, 0x67, 0x6F];
-
-	private static readonly Dictionary<char, uint> MacKeys = new()
-	{
-		['A'] = 0x00, ['S'] = 0x01, ['D'] = 0x02, ['F'] = 0x03, ['H'] = 0x04, ['G'] = 0x05, ['Z'] = 0x06, ['X'] = 0x07,
-		['C'] = 0x08, ['V'] = 0x09, ['B'] = 0x0B, ['Q'] = 0x0C, ['W'] = 0x0D, ['E'] = 0x0E, ['R'] = 0x0F, ['Y'] = 0x10,
-		['T'] = 0x11, ['1'] = 0x12, ['2'] = 0x13, ['3'] = 0x14, ['4'] = 0x15, ['6'] = 0x16, ['5'] = 0x17, ['9'] = 0x19,
-		['7'] = 0x1A, ['8'] = 0x1C, ['0'] = 0x1D, ['O'] = 0x1F, ['U'] = 0x20, ['I'] = 0x22, ['P'] = 0x23, ['L'] = 0x25,
-		['J'] = 0x26, ['K'] = 0x28, ['N'] = 0x2D, ['M'] = 0x2E
-	};
 }

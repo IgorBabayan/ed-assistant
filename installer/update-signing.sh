@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Update signing helpers for CI. Needs only openssl (present on the ubuntu, windows and macos runners).
+# Update signing helpers for CI. Needs only openssl (present on the ubuntu and windows runners).
 #
 #   update-signing.sh public-key
 #       Prints $UPDATE_PUBLIC_KEY as single-line base64 DER (SubjectPublicKeyInfo).

@@ -11,7 +11,7 @@ public sealed class SingleInstanceTests : IDisposable
     private readonly string _lockDirectory =
         Path.Combine(Path.GetTempPath(), "ed-assistant-tests", Guid.NewGuid().ToString("N"));
 
-    // Short: on macOS the pipe is a socket whose path is capped at 104 bytes
+    // Short: on Linux the pipe is a socket whose path is capped at 108 bytes
     private readonly string _pipeName = "eda-t-" + Guid.NewGuid().ToString("N")[..12];
 
     public void Dispose()

@@ -8,7 +8,7 @@
              x:Class="ED.Assistant.Presentation.Views.Shell.QuickSearchView"
              x:DataType="vm:QuickSearchViewModel">
 	<!--
-		Quick search (Ctrl+K / ⌘K): a command palette over the whole window. Type part of a page name,
+		Quick search (Ctrl+K): a command palette over the whole window. Type part of a page name,
 		Up / Down to choose, Enter to open, Esc or a click outside to close. Hidden (not laid out or
 		rendered) while closed.
 	-->

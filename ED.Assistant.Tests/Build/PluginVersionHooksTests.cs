@@ -54,7 +54,7 @@ public sealed class PluginVersionHooksTests : IDisposable
             e => (string?)e.Attribute("Condition"));
         Assert.True(commands.ContainsKey("git config core.hooksPath .githooks"));
 
-        // Git on Linux and macOS skips a hook without the executable bit, which a Windows commit can drop
+        // Git on Linux skips a hook without the executable bit, which a Windows commit can drop
         Assert.Equal("!$([MSBuild]::IsOSPlatform('Windows'))", commands["chmod +x .githooks/*"]);
     }
 

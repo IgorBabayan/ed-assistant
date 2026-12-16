@@ -21,29 +21,12 @@
         WindowStartupLocation="Manual"
         ExtendClientAreaToDecorationsHint="True"
         ExtendClientAreaTitleBarHeightHint="48"
-        WindowDecorationsTheme="{DynamicResource ExplorationOverlayWindowDecorations}"
+        WindowDecorationsTheme="{DynamicResource OverlayWindowDecorations}"
         TransparencyLevelHint="Transparent"
         Background="Transparent">
 	<!-- The exobiology & explorer popup: the current system's planets with their biology, and their mapping while
 	     the Explorer plugin runs. Always kept above the game; opens in the top left corner the first time.
-	     Same title bar as the overlay (it moves the window), under the OS close button. -->
-	<Window.Resources>
-		<!-- OS close button drawn over our title bar: no OS title text, no full-screen button -->
-		<ControlTheme x:Key="ExplorationOverlayWindowDecorations"
-		              TargetType="WindowDrawnDecorations"
-		              BasedOn="{StaticResource {x:Type WindowDrawnDecorations}}">
-			<Style Selector="^ /template/ Panel#PART_TitleTextPanel > TextBlock">
-				<Setter Property="IsVisible" Value="False"/>
-			</Style>
-			<Style Selector="^ /template/ Button#PART_FullScreenButton">
-				<Setter Property="IsVisible" Value="False"/>
-			</Style>
-			<Style Selector="^ /template/ StackPanel#PART_OverlayPanel > Button">
-				<Setter Property="Height" Value="NaN"/>
-			</Style>
-		</ControlTheme>
-	</Window.Resources>
-
+	     Same title bar as the overlay (it moves and closes the window). -->
 	<Border Classes="overlay"
 	        Opacity="{Binding Opacity}">
 		<StackPanel Spacing="10">

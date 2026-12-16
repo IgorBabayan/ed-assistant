@@ -11,9 +11,9 @@
         <!-- Shown in Settings > Plugins (read without loading the assembly) -->
         <AssemblyTitle>Neural Text-to-Speech</AssemblyTitle>
         <Description>Speaks ED Assistant announcements with natural-sounding offline voices (Piper, Kokoro) through sherpa-onnx. Voice models are added in its Settings tab.</Description>
-        <!-- Operating systems the plugin runs on (plugin-catalog.json): windows, linux, osx -->
-        <EdPluginPlatforms>windows;linux;osx</EdPluginPlatforms>
-        <Version>1.2.0</Version>
+        <!-- Operating systems the plugin runs on (plugin-catalog.json): windows, linux -->
+        <EdPluginPlatforms>windows;linux</EdPluginPlatforms>
+        <Version>1.2.1</Version>
     </PropertyGroup>
 
     <ItemGroup>
@@ -38,14 +38,18 @@
         <PackageReference Include="PortAudioSharp2" Version="1.0.6"/>
     </ItemGroup>
 
-    <!-- sherpa-onnx brings native runtimes for every platform it supports. The app ships for
-         win-x64, linux-x64/arm64 and osx-x64/arm64 only: leave the others out of the package
+    <!-- sherpa-onnx and PortAudio bring native runtimes for every platform they support. The plugin
+         runs on win-x64 and linux-x64/arm64 only: leave the others out of the package
          (a direct reference with ExcludeAssets="all" overrides the transitive one). -->
     <ItemGroup>
         <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.android-arm64" Version="2.0.3" ExcludeAssets="all"/>
         <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.android-x64" Version="2.0.3" ExcludeAssets="all"/>
         <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.win-x86" Version="2.0.3" ExcludeAssets="all"/>
         <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.win-arm64" Version="2.0.3" ExcludeAssets="all"/>
+        <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.osx-arm64" Version="2.0.3" ExcludeAssets="all"/>
+        <PackageReference Include="org.k2fsa.sherpa.onnx.runtime.osx-x64" Version="2.0.3" ExcludeAssets="all"/>
+        <PackageReference Include="org.k2fsa.portaudio.runtime.osx-arm64" Version="1.0.6" ExcludeAssets="all"/>
+        <PackageReference Include="org.k2fsa.portaudio.runtime.osx-x64" Version="1.0.6" ExcludeAssets="all"/>
     </ItemGroup>
 
     <ItemGroup>

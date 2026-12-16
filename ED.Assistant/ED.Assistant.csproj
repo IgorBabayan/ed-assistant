@@ -125,7 +125,7 @@
 
     <!-- Enables the repository's git hooks (.githooks: a changed plugin gets a higher <Version> before
          commit and push, so CI's plugin version check passes) once per clone, and again when they
-         change; skipped in CI. Git on Linux and macOS skips a hook without the executable bit, which a
+         change; skipped in CI. Git on Linux skips a hook without the executable bit, which a
          commit made on Windows can drop: the build sets it. -->
     <PropertyGroup>
         <EdRepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</EdRepoRoot>

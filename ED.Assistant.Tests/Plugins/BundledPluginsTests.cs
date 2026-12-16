@@ -147,14 +147,8 @@ public sealed class BundledPluginsTests : IDisposable
     }
 
     [Fact]
-    public void Source_IsNextToTheExecutable_OrInTheMacBundlesResources()
-    {
-        var app = Path.Combine(_folder.FullName, "ED Assistant.app", "Contents", "MacOS");
-
-        Assert.Equal(Path.Combine(app, "plugins"), BundledPlugins.SourceFor(app, macOS: false));
-        Assert.Equal(Path.Combine(_folder.FullName, "ED Assistant.app", "Contents", "Resources", "plugins"),
-            BundledPlugins.SourceFor(app + Path.DirectorySeparatorChar, macOS: true));
-    }
+    public void Source_IsNextToTheExecutable()
+        => Assert.Equal(Path.Combine(AppContext.BaseDirectory, "plugins"), BundledPlugins.DefaultSource);
 
     [Theory]
     [InlineData("1.2.0", "1.2.0")]

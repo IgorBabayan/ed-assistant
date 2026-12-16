@@ -8,9 +8,9 @@
         <!-- Shown in Settings > Addons (read without loading the assembly) -->
         <AssemblyTitle>Noctalia Notifications</AssemblyTitle>
         <Description>Shows desktop notifications through the Noctalia shell (Linux).</Description>
-        <!-- Operating systems the plugin runs on (plugin-catalog.json): windows, linux, osx -->
+        <!-- Operating systems the plugin runs on (plugin-catalog.json): windows, linux -->
         <EdPluginPlatforms>linux</EdPluginPlatforms>
-        <Version>1.0.0</Version>
+        <Version>1.0.1</Version>
     </PropertyGroup>
 
     <ItemGroup>

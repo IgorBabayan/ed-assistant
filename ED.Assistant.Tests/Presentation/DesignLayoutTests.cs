@@ -809,9 +809,9 @@ public sealed partial class DesignLayoutTests
     }
 
     [Theory]
-    [InlineData("Presentation/Views/Overlay/OverlayWindow.axaml", "CenterScreen", "OverlayWindowDecorations")]
-    [InlineData("Presentation/Views/Overlay/ExplorationOverlayWindow.axaml", "Manual", "ExplorationOverlayWindowDecorations")]
-    public void OverlayWindows_AreAlwaysOnTop_AndMovedByTheirOwnTitleBar(string path, string startup, string decorations)
+    [InlineData("Presentation/Views/Overlay/OverlayWindow.axaml", "CenterScreen")]
+    [InlineData("Presentation/Views/Overlay/ExplorationOverlayWindow.axaml", "Manual")]
+    public void OverlayWindows_AreAlwaysOnTop_AndMovedByTheirOwnTitleBar(string path, string startup)
     {
         var window = Load(path);
 
@@ -822,10 +822,10 @@ public sealed partial class DesignLayoutTests
         Assert.Equal("Height", (string?)window.Attribute("SizeToContent"));
         Assert.Equal("{Binding Opacity}", (string?)window.Descendants(Avalonia + "Border").First().Attribute("Opacity"));
 
-        // Closed by the native button, as every window of the app; moved by the shared title bar
+        // Same look on Windows and Linux: no native buttons or frame, moved and closed by the shared title bar
         Assert.Null(window.Attribute("WindowDecorations"));
         Assert.Equal("True", (string?)window.Attribute("ExtendClientAreaToDecorationsHint"));
-        Assert.Equal($"{{DynamicResource {decorations}}}", (string?)window.Attribute("WindowDecorationsTheme"));
+        Assert.Equal("{DynamicResource OverlayWindowDecorations}", (string?)window.Attribute("WindowDecorationsTheme"));
         var titleBar = Assert.Single(window.Descendants(), e => e.Name.LocalName == "OverlayTitleBar");
         Assert.Equal("TitleBar", (string?)titleBar.Attribute("WindowDecorationProperties.ElementRole"));
     }
@@ -840,8 +840,9 @@ public sealed partial class DesignLayoutTests
         Assert.Equal("Transparent", (string?)root.Attribute("Background"));
 
         var buttons = bar.Descendants(Avalonia + "Button").ToArray();
-        // Opacity only: the pin is gone, the windows are always on top
-        Assert.Equal(new[] { "{Binding CycleOpacityCommand}" }, buttons.Select(b => (string?)b.Attribute("Command")));
+        // Opacity and close: the pin is gone, the windows are always on top
+        Assert.Equal(new[] { "{Binding CycleOpacityCommand}", "OnCloseClick" },
+            buttons.Select(b => (string?)b.Attribute("Command") ?? (string?)b.Attribute("Click")));
         Assert.DoesNotContain(bar.Descendants(), e => ((string?)e.Attribute("Kind"))?.StartsWith("Pin") == true);
         Assert.All(buttons, b => Assert.Equal("User", (string?)b.Attribute("WindowDecorationProperties.ElementRole")));
 

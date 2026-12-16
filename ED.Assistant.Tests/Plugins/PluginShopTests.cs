@@ -86,11 +86,11 @@ public sealed class PluginShopTests : IDisposable
 
     [Theory]
     [InlineData(null, "linux", true)]
-    [InlineData(new string[0], "osx", true)]
+    [InlineData(new string[0], "windows", true)]
     [InlineData(new[] { "windows" }, "windows", true)]
     [InlineData(new[] { "Windows" }, "windows", true)]
     [InlineData(new[] { "windows" }, "linux", false)]
-    [InlineData(new[] { "linux", "osx" }, "osx", true)]
+    [InlineData(new[] { "windows", "linux" }, "linux", true)]
     public void SupportsPlatform(string[]? platforms, string platform, bool expected)
         => Assert.Equal(expected, PluginShopCatalog.SupportsPlatform(platforms, platform));
 

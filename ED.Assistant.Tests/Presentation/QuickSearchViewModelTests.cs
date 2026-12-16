@@ -157,7 +157,7 @@ public sealed class QuickSearchViewModelTests
 
     [Theory]
     [InlineData(Key.K, KeyModifiers.Control, true)]
-    [InlineData(Key.K, KeyModifiers.Meta, true)]
+    [InlineData(Key.K, KeyModifiers.Meta, false)]
     [InlineData(Key.K, KeyModifiers.None, false)]
     [InlineData(Key.K, KeyModifiers.Control | KeyModifiers.Shift, false)]
     [InlineData(Key.P, KeyModifiers.Control, false)]

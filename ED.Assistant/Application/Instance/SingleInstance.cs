@@ -43,8 +43,8 @@ internal sealed class SingleInstance : IDisposable
 	public static string DefaultPipeName => PipeNameFor(Environment.UserName);
 
 	/// <summary>
-	/// One pipe per user: on Linux and macOS pipes are sockets in the shared temp folder. Short on purpose,
-	/// macOS caps a socket path at 104 bytes and its temp folder is already long.
+	/// One pipe per user: on Linux pipes are sockets in the shared temp folder. Short on purpose,
+	/// a socket path is capped at 108 bytes and the temp folder counts too.
 	/// </summary>
 	internal static string PipeNameFor(string userName)
 	{
@@ -89,7 +89,7 @@ internal sealed class SingleInstance : IDisposable
 		Directory.CreateDirectory(lockDirectory);
 		try
 		{
-			// FileShare.None is a sharing lock on Windows and flock(LOCK_EX) on Linux/macOS; the file is never
+			// FileShare.None is a sharing lock on Windows and flock(LOCK_EX) on Linux; the file is never
 			// deleted, since deleting it would let two copies lock two different files of the same name
 			var stream = new FileStream(IOPath.Combine(lockDirectory, LockFileName), FileMode.OpenOrCreate,
 				FileAccess.ReadWrite, FileShare.None, bufferSize: 1, FileOptions.None);
@@ -204,7 +204,7 @@ internal sealed class SingleInstance : IDisposable
 	}
 
 	/// <summary>
-	/// On Linux/macOS a pipe is a socket file in the temp folder, and a crashed copy leaves it behind, which would
+	/// On Linux a pipe is a socket file in the temp folder, and a crashed copy leaves it behind, which would
 	/// stop the server from binding. Holding the lock means no live copy uses it.
 	/// </summary>
 	private void RemoveStaleSocket()
