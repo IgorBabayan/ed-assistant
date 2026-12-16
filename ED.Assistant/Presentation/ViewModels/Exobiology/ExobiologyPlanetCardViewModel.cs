@@ -17,6 +17,8 @@ public sealed partial class ExobiologyPlanetCardViewModel : ObservableObject
 		Planet = planet;
 		Collected = collected;
 		NotCollected = notCollected;
+		CollectedRows = ExobiologySpeciesGroupViewModel.Rows(collected);
+		NotCollectedRows = ExobiologySpeciesGroupViewModel.Rows(notCollected);
 		HidePartialPredictions = hidePartialPredictions;
 		IsCollectedExpanded = collected.Count > 0;
 	}
@@ -29,6 +31,15 @@ public sealed partial class ExobiologyPlanetCardViewModel : ObservableObject
 	public IReadOnlyList<OrganicSignalViewModel> Collected { get; }
 
 	public IReadOnlyList<OrganicSignalViewModel> NotCollected { get; }
+
+	/// <summary>
+	/// <see cref="Collected"/> as listed: a species (<see cref="OrganicSignalViewModel"/>), or several of one genus
+	/// (<see cref="ExobiologySpeciesGroupViewModel"/>).
+	/// </summary>
+	public IReadOnlyList<object> CollectedRows { get; }
+
+	/// <summary><see cref="NotCollected"/> as listed, like <see cref="CollectedRows"/>.</summary>
+	public IReadOnlyList<object> NotCollectedRows { get; }
 
 	/// <summary>Cards start open; the page remembers the ones closed.</summary>
 	[ObservableProperty]

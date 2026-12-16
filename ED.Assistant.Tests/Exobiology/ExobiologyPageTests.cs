@@ -89,65 +89,190 @@ public sealed class ExobiologyPageTests
         Assert.Contains(nameof(OrganicSignalViewModel.ImageId), changed);
     }
 
-    [Fact]
-    public void Species_GreenFirst_ThenYellow_ThenTheRest_EachMostValuableFirst()
-    {
-        OrganicSignalViewModel Predicted(string name, decimal value, bool excluded = false) =>
-            new() { SpeciesId = name, Name = name, IsPrediction = true, IsExcluded = excluded, Type = "Predicted", Value = value };
-        OrganicSignalViewModel Sampled(string name, decimal value) =>
-            new() { SpeciesId = name, Name = name, CollectedCount = 1, Value = value };
+    private static OrganicSignalViewModel Predicted(string name, decimal value, string genus = "", bool excluded = false, string distance = "—") =>
+        new()
+        {
+            SpeciesId = name, Name = name, GenusId = genus, BiologyType = name.Split(' ')[0], IsPrediction = true,
+            IsExcluded = excluded, Type = excluded ? "Excluded by DSS" : "Predicted", Value = value, Distance = distance
+        };
 
+    private static OrganicSignalViewModel Sampled(string name, decimal value, string genus = "", int samples = 1) =>
+        new() { SpeciesId = name, Name = name, GenusId = genus, BiologyType = name.Split(' ')[0], CollectedCount = samples, Value = value };
+
+    private static ExobiologyPlanetCardViewModel Card(params OrganicSignalViewModel[] species)
+    {
+        var planet = new OrganicPlanetViewModel { BodyId = 7, Name = "Tir 7", SignalCount = species.Length };
+        foreach (var s in species)
+            planet.Signals.Add(s);
+        return Assert.Single(ExobiologyFilter.Apply([planet], null, null, null, null, false));
+    }
+
+    // "Stratum[Stratum Paleas, Stratum Tectonicas]" for a group, the name for a species
+    private static string[] Rows(IEnumerable<object> rows) =>
+    [
+        .. rows.Select(r => r is ExobiologySpeciesGroupViewModel g
+            ? $"{g.Name}[{string.Join(", ", Names(g.Species))}]"
+            : ((OrganicSignalViewModel)r).DisplayName)
+    ];
+
+    [Fact]
+    public void Species_SampledFirst_ExcludedLast_NotOrderedByValue()
+    {
         var ordered = ExobiologyDisplayBuilder.Order(
         [
-            Predicted("Other low", 1_000_000),
-            Predicted("Excluded high", 19_010_000, excluded: true),
-            Predicted("Medium low", 5_000_000),
-            Sampled("Sampled other", 2_000_000),
-            Predicted("High low", 10_000_001),
-            Predicted("Other high", 4_999_999),
-            Sampled("Sampled high", 12_000_000),
-            Predicted("Medium high", 10_000_000),
-            Predicted("High high", 19_010_000),
-            Sampled("Sampled medium", 7_000_000)
+            Predicted("A low", 1_000_000),
+            Predicted("B excluded", 19_010_000, excluded: true),
+            Predicted("C high", 19_010_000),
+            Sampled("D sampled low", 2_000_000),
+            Predicted("E medium", 7_000_000),
+            Sampled("F sampled high", 12_000_000)
         ]);
 
-        // Sampled first, excluded last; within each: green, yellow, the rest, most valuable first
-        Assert.Equal(new[]
-        {
-            "Sampled high", "Sampled medium", "Sampled other",
-            "High high", "High low", "Medium high", "Medium low", "Other high", "Other low",
-            "Excluded high"
-        }, ordered.Select(s => s.Name));
+        Assert.Equal(new[] { "D sampled low", "F sampled high", "A low", "C high", "E medium", "B excluded" },
+            ordered.Select(s => s.Name));
+    }
+
+    [Fact]
+    public void Group_SpeciesOfOneGenus_InBothSections_KeepingTheOrder()
+    {
+        var card = Card(
+            Sampled("Bacterium Aurasus", 1_000_000, "bacterium"),
+            Predicted("Bacterium Cerbrus", 1_689_800, "bacterium"),
+            Predicted("Stratum Paleas", 1_362_000, "stratum"),
+            Predicted("Tussock Frigus", 1_000_000, "tussock"),
+            Predicted("Stratum Tectonicas", 19_010_800, "stratum"));
+
+        // A genus split over the two sections is no group: one species in each
+        Assert.Equal(new[] { "Bacterium Aurasus" }, Rows(card.CollectedRows));
+        Assert.Equal(new[] { "Bacterium Cerbrus", "Stratum[Stratum Paleas, Stratum Tectonicas]", "Tussock Frigus" },
+            Rows(card.NotCollectedRows));
+
+        // The pill still counts species, not rows
+        Assert.Equal("4 species", card.NotCollectedSummary);
+
+        Assert.Equal(new[] { "Osseus[Osseus Discus, Osseus Fractus]" },
+            Rows(Card(Sampled("Osseus Discus", 12_934_900, "osseus"), Sampled("Osseus Fractus", 4_027_800, "osseus")).CollectedRows));
+    }
+
+    [Fact]
+    public void Group_ShowsTheRangeOfValues()
+    {
+        var group = Assert.IsType<ExobiologySpeciesGroupViewModel>(Assert.Single(Card(
+            Predicted("Stratum Tectonicas", 19_010_800, "stratum", distance: "500 m"),
+            Predicted("Stratum Paleas", 1_362_000, "stratum", distance: "500 m"),
+            Predicted("Stratum Unknown", 0, "stratum")).NotCollectedRows));
+
+        Assert.Equal("Stratum", group.Name);
+        Assert.Equal("3 species", group.CountText);
+        Assert.Equal("1.36 M - 19.01 M", group.ValueText);
+        Assert.Equal("500 m", group.Distance);
+        Assert.True(group.IsHighValue);
+        Assert.False(group.IsExpanded);
     }
 
     [Theory]
-    [InlineData(4_999_999, false, 2)]
-    [InlineData(5_000_000, false, 1)]
-    [InlineData(10_000_000, false, 1)]
-    [InlineData(10_000_001, false, 0)]
-    [InlineData(19_010_000, true, 2)]
-    public void ValueRank_FollowsTheValueColour(long value, bool excluded, int rank)
+    [InlineData(1_362_000, 1_362_000, "1.36 M", false, false)]
+    [InlineData(1_000_000, 4_999_999, "1 M - 5 M", false, false)]
+    [InlineData(1_000_000, 10_000_000, "1 M - 10 M", true, false)]
+    [InlineData(1_000_000, 10_000_001, "1 M - 10 M", false, true)]
+    [InlineData(0, 0, "—", false, false)]
+    public void Group_ValueAndColour(long one, long two, string text, bool medium, bool high)
     {
-        Assert.Equal(rank, new OrganicSignalViewModel { Value = value, IsExcluded = excluded }.ValueRank);
+        var group = new ExobiologySpeciesGroupViewModel("stratum",
+            [Predicted("Stratum Paleas", one), Predicted("Stratum Tectonicas", two)]);
+
+        Assert.Equal(text, group.ValueText);
+        Assert.Equal(medium, group.IsMediumValue);
+        Assert.Equal(high, group.IsHighValue);
     }
 
     [Fact]
-    public void Filter_KeepsTheValueOrderInBothGroups()
+    public void Group_ExcludedSpecies_AreLeftOutOfTheRange_UnlessAllAre()
     {
-        var planet = new OrganicPlanetViewModel { BodyId = 7, Name = "Tir 7", SignalCount = 4 };
-        foreach (var signal in ExobiologyDisplayBuilder.Order(
-                 [
-                     new OrganicSignalViewModel { SpeciesId = "a", Name = "A", CollectedCount = 1, Value = 1_000_000 },
-                     new OrganicSignalViewModel { SpeciesId = "b", Name = "B", CollectedCount = 2, Value = 15_000_000 },
-                     new OrganicSignalViewModel { SpeciesId = "c", Name = "C", IsPrediction = true, Type = "Predicted", Value = 6_000_000 },
-                     new OrganicSignalViewModel { SpeciesId = "d", Name = "D", IsPrediction = true, Type = "Predicted", Value = 11_000_000 }
-                 ]))
-            planet.Signals.Add(signal);
+        var mixed = new ExobiologySpeciesGroupViewModel("stratum",
+        [
+            Predicted("Stratum Paleas", 1_362_000), Predicted("Stratum Limaxus", 1_500_000),
+            Predicted("Stratum Tectonicas", 19_010_800, excluded: true)
+        ]);
+        Assert.False(mixed.IsExcluded);
+        Assert.Equal("1.36 M - 1.5 M", mixed.ValueText);
 
-        var card = Assert.Single(ExobiologyFilter.Apply([planet], null, null, null, null, false));
+        var excluded = new ExobiologySpeciesGroupViewModel("stratum",
+            [Predicted("Stratum Paleas", 1_362_000, excluded: true), Predicted("Stratum Tectonicas", 19_010_800, excluded: true)]);
+        Assert.True(excluded.IsExcluded);
+        Assert.Equal("1.36 M - 19.01 M", excluded.ValueText);
+        Assert.False(excluded.IsHighValue);
+    }
 
-        Assert.Equal(new[] { "B", "A" }, card.Collected.Select(s => s.Name));
-        Assert.Equal(new[] { "D", "C" }, card.NotCollected.Select(s => s.Name));
+    [Fact]
+    public void Group_GoesByTheGenus_NotByTheFirstWord()
+    {
+        var card = Card(
+            Predicted("Roseum Anemone", 1_499_900, "sphere"),
+            Predicted("Roseum Bioluminescent Anemone", 1_499_900, "sphere"),
+            Predicted("Roseum Brain Tree", 1_593_700, "brancae"),
+            Predicted("Roseum Sinuous Tubers", 1_514_500, "tube"),
+            Predicted("Viride Brain Tree", 1_593_700, "brancae"));
+
+        Assert.Equal(new[]
+        {
+            "Anemone[Roseum Anemone, Roseum Bioluminescent Anemone]",
+            "Brain Tree[Roseum Brain Tree, Viride Brain Tree]",
+            "Roseum Sinuous Tubers"
+        }, Rows(card.NotCollectedRows));
+    }
+
+    [Fact]
+    public void Group_OfOneSpeciesInTwoVariants_IsNamedAfterTheGenus()
+        => Assert.Equal("Stratum", new ExobiologySpeciesGroupViewModel("stratum",
+            [Sampled("Stratum Tectonicas", 19_010_800), Sampled("Stratum Tectonicas", 19_010_800)]).Name);
+
+    [Fact]
+    public void Group_UnknownGenus_StaysAsRows()
+        => Assert.Equal(2, Card(new OrganicSignalViewModel { Type = "Fungoida" }, new OrganicSignalViewModel { Type = "Osseus" })
+            .NotCollectedRows.OfType<OrganicSignalViewModel>().Count());
+
+    [Fact]
+    public void Page_RemembersTheOpenedGroups_AndTheirRows()
+    {
+        static IReadOnlyList<OrganicPlanetViewModel> Build()
+        {
+            var planet = new OrganicPlanetViewModel { BodyId = 7, Name = "Tir 7", SignalCount = 1 };
+            planet.Signals.Add(Predicted("Stratum Paleas", 1_362_000, "stratum"));
+            planet.Signals.Add(Predicted("Stratum Tectonicas", 19_010_800, "stratum"));
+            return [planet];
+        }
+
+        static ExobiologySpeciesGroupViewModel Group(ExobiologyViewModel page) =>
+            Assert.IsType<ExobiologySpeciesGroupViewModel>(Assert.Single(page.Planets[0].NotCollectedRows));
+
+        var expansion = new MemoryExpansionStore();
+        using (var vm = CreateViewModel(expansion: expansion))
+        {
+            vm.Show(42, Build());
+            Group(vm).IsExpanded = true;
+            Group(vm).Species[1].IsExpanded = true;
+
+            // Every journal line rebuilds the groups
+            vm.Apply(Build());
+            Assert.True(Group(vm).IsExpanded);
+            Assert.True(Group(vm).Species[1].IsExpanded);
+        }
+
+        // The next run
+        using var again = CreateViewModel(expansion: expansion);
+        again.Show(42, Build());
+        Assert.True(Group(again).IsExpanded);
+
+        // Closed again: back to the default, nothing kept
+        Group(again).Species[1].IsExpanded = false;
+        Group(again).IsExpanded = false;
+        Assert.Empty(expansion.Keys);
+
+        // Another system starts with it closed
+        Group(again).IsExpanded = true;
+        again.Show(43, Build());
+        Assert.False(Group(again).IsExpanded);
     }
 
     [Fact]

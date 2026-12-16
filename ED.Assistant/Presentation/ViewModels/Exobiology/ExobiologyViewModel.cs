@@ -31,6 +31,7 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 	// the expansion store (one system at a time) so it outlives the page and the run
 	private long? _expansionSystem;
 	private readonly HashSet<string> _expandedSignals = new(StringComparer.OrdinalIgnoreCase);
+	private readonly HashSet<string> _expandedGenera = new(StringComparer.OrdinalIgnoreCase);
 	private readonly HashSet<int> _collapsedPlanets = [];
 	private readonly HashSet<int> _collapsedCollected = [];
 	private readonly HashSet<int> _collapsedNotCollected = [];
@@ -246,6 +247,10 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 				row.IsExpanded = _expandedSignals.Contains(SignalKey(card.BodyId, row));
 				row.PropertyChanged += OnRowChanged;
 			}
+
+			// The groups belong to the card and go with it: nothing to detach later
+			WatchGroups(card.BodyId, CollectedPart, card.CollectedRows);
+			WatchGroups(card.BodyId, NotCollectedPart, card.NotCollectedRows);
 		}
 
 		foreach (var old in Planets)
@@ -294,19 +299,44 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 		if (card is null)
 			return;
 
-		var key = SignalKey(card.BodyId, row);
-		var changed = row.IsExpanded ? _expandedSignals.Add(key) : _expandedSignals.Remove(key);
-		if (changed && _expansionSystem is { } system)
-			_expansion.SetExpanded(ExpansionKey(system, SignalPart, key), row.IsExpanded, defaultValue: false);
+		RememberOpened(_expandedSignals, SignalPart, SignalKey(card.BodyId, row), row.IsExpanded);
 	}
+
+	private void WatchGroups(int bodyId, string section, IReadOnlyList<object> rows)
+	{
+		foreach (var row in rows)
+		{
+			if (row is not ExobiologySpeciesGroupViewModel group)
+				continue;
+
+			var key = GenusKey(bodyId, section, group);
+			group.IsExpanded = _expandedGenera.Contains(key);
+			group.PropertyChanged += (_, e) =>
+			{
+				if (e.PropertyName == nameof(ExobiologySpeciesGroupViewModel.IsExpanded))
+					RememberOpened(_expandedGenera, GenusPart, key, group.IsExpanded);
+			};
+		}
+	}
+
+	private void RememberOpened(HashSet<string> expanded, string part, string key, bool isExpanded)
+	{
+		var changed = isExpanded ? expanded.Add(key) : expanded.Remove(key);
+		if (changed && _expansionSystem is { } system)
+			_expansion.SetExpanded(ExpansionKey(system, part, key), isExpanded, defaultValue: false);
+	}
+
+	private static string GenusKey(int bodyId, string section, ExobiologySpeciesGroupViewModel group) =>
+		$"{bodyId}:{section}:{group.Key}";
 
 	private static string SignalKey(int bodyId, OrganicSignalViewModel row) => $"{bodyId}:{row.Key}";
 
-	// Planet cards and their groups start open, species rows closed
+	// Planet cards and their sections start open, species rows and the groups of one genus closed
 	internal const string PlanetPart = "planet";
 	internal const string CollectedPart = "collected";
 	internal const string NotCollectedPart = "not-collected";
 	internal const string SignalPart = "signal";
+	internal const string GenusPart = "genus";
 
 	private const string ExpansionPrefix = "exobiology/";
 
@@ -322,6 +352,7 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 	private void RestoreExpansion(long? system)
 	{
 		_expandedSignals.Clear();
+		_expandedGenera.Clear();
 		_collapsedPlanets.Clear();
 		_collapsedCollected.Clear();
 		_collapsedNotCollected.Clear();
@@ -346,6 +377,13 @@ public sealed partial class ExobiologyViewModel : LoadableViewModel
 			{
 				if (isExpanded)
 					_expandedSignals.Add(id.ToString());
+				continue;
+			}
+
+			if (part.SequenceEqual(GenusPart))
+			{
+				if (isExpanded)
+					_expandedGenera.Add(id.ToString());
 				continue;
 			}
 
