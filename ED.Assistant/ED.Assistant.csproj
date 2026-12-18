@@ -19,6 +19,15 @@
         <InformationalVersion>$(AppVersion)</InformationalVersion>
     </PropertyGroup>
 
+    <!-- Release publishes for a runtime (CI: dotnet publish -c Release -r <rid>) are compiled ahead of time
+         (ReadyToRun): the app's, Avalonia's and EF Core's code starts as native code instead of being
+         JIT-compiled on every start. The JIT stays in the package, and it has to: plugins are managed
+         assemblies loaded while the app runs, which Native AOT (PublishAot) can't do at all. Debug and
+         RID-less builds are not touched. -->
+    <PropertyGroup Condition="'$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' != ''">
+        <PublishReadyToRun>true</PublishReadyToRun>
+    </PropertyGroup>
+
     <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('win'))">
         <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
         <!-- lets ubuntu-latest build the Windows target -->
