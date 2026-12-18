@@ -84,6 +84,18 @@ jobs:
             -p:UpdatePublicKey=$UPDATE_KEY \
             -o publish/linux-x64
 
+      # ED.Assistant.csproj compiles Release publishes ahead of time (ReadyToRun). If that is ever lost the app
+      # still works, only starts slower, so nothing else would notice. The Windows publish goes through the same
+      # project condition; its assemblies are inside the single-file exe, so the loose Linux ones are checked.
+      - name: Check ReadyToRun
+        run: >
+          python3 installer/check-readytorun.py
+          publish/linux-x64/ED.Assistant.dll
+          publish/linux-x64/ED.Assistant.Plugins.Abstractions.dll
+          publish/linux-x64/Avalonia.Base.dll
+          publish/linux-x64/Avalonia.Controls.dll
+          publish/linux-x64/Microsoft.EntityFrameworkCore.dll
+
       # Installed into the user's plugins folder on first start; the rest are download-only
       - name: Bundle plugins
         run: bash installer/bundle-plugins.sh publish/linux-x64/plugins
